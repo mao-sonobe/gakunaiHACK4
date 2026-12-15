@@ -191,6 +191,7 @@
       "stuck_point": "...",
       "good_point": "...",
       "free_text": "...",
+      "target_page": null,
       "category": "usability",
       "device_type": "mobile",
       "pins": [
@@ -209,7 +210,7 @@
     }
   ],
   "meta": {
-    "unlock": { "mode": "one_for_one", "locked_count": 1, "available_credits": 0, "next_action": "他の作品に1件レビューを書くと、もう1件読めます" }
+    "unlock": { "mode": "one_for_one", "locked_count": 1, "available_credits": 0, "next_action": "まだレビューしていない作品に1件書くと、古い順にもう1件読めます" }
   }
 }
 ```
@@ -239,6 +240,30 @@
   4. レビューされた作品の作者全員に`review.received`の通知
   5. `projects.review_count`を1増やす
 - 提出後、AIでの分類（`category`）は非同期で行います（失敗しても提出は成功のまま）
+- レスポンスには、提出完了の画面（S-09）で出すために、レビュアーが作者になっている作品ごとの結果を入れます。作品がなければ`my_projects`は空の配列です
+
+```json
+{
+  "data": {
+    "review": { "id": "120", "status": "submitted", "editable_until": "..." },
+    "counted_for_credit": true,
+    "my_projects": [
+      { "slug": "warikan", "title": "わりかんメモ", "result": "unlocked_one" }
+    ]
+  }
+}
+```
+
+`result`は次のどれかです。
+
+| 値 | 意味 |
+| --- | --- |
+| `unlocked_one` | 1対1方式で、レビューが1件解放された |
+| `unlocked_all` | 全解放方式で、初めてのクレジットになり、すべて読めるようになった |
+| `nothing_locked` | 読めないレビューがない（クレジットは未使用で残る、または全解放方式ですでに読める） |
+| `no_credit` | 同じ作品への2件目なので、クレジットが増えなかった |
+
+読めないレビューがなければ、2件目でも`nothing_locked`を返します。
 
 ### POST /projects/{slug}/update-logs
 
