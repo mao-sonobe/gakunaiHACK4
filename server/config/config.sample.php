@@ -30,4 +30,16 @@ return [
     ],
     // 大学のメールのドメイン（docs/04_api.md の POST /auth/register）
     'campus_email_domains' => ['stu.example.ac.jp'],
+    'ai' => [
+        // 改善提案のプロンプトに入れる量の上限（docs/07_ai.mdの3章）
+        'prompt' => [
+            'max_total_chars' => 120000,
+            'max_reviews' => 30,
+            'max_description_chars' => 2000,
+            'max_tree_lines' => 300,
+            'max_files' => 10,
+            'max_file_lines' => 400,
+            'max_file_total_chars' => 60000,
+        ],
+    ],
 ];
