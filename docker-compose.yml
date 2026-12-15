@@ -1,0 +1,21 @@
+# ローカル開発用。php:8.2-apache（:8080）と mariadb:10.6
+services:
+  app:
+    build: docker/php
+    ports: ["8080:80"]
+    volumes: [".:/var/www/app"]
+    depends_on: [db]
+  db:
+    image: mariadb:10.6
+    # 手元のMySQLとぶつからないよう、ホストには出さない（app からは db:3306 でつながる）
+    environment:
+      MARIADB_DATABASE: fbp
+      MARIADB_USER: fbp
+      MARIADB_PASSWORD: fbp
+      MARIADB_ROOT_PASSWORD: root
+    command: ["--character-set-server=utf8mb4", "--collation-server=utf8mb4_unicode_ci"]
+    volumes:
+      - db-data:/var/lib/mysql
+      - ./docker/mariadb/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+volumes:
+  db-data:

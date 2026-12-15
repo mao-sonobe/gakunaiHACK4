@@ -23,7 +23,9 @@
 ```bash
 cp server/config/config.sample.php server/config/config.php
 docker compose up -d
+make install                 # PHPのライブラリ（composer install）
 make migrate && make seed
+curl localhost:8080/api/health   # {"data":{"ok":true,...}} が返れば動いている
 ```
 
 ## デプロイ
