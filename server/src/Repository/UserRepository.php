@@ -1,0 +1,53 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Fbp\Repository;
+
+use PDO;
+
+final class UserRepository
+{
+    public function __construct(private PDO $pdo)
+    {
+    }
+
+    /** @return array<string, mixed>|null */
+    public function findByEmail(string $email): ?array
+    {
+        $st = $this->pdo->prepare('SELECT * FROM users WHERE email = ? AND deleted_at IS NULL');
+        $st->execute([$email]);
+        return $st->fetch() ?: null;
+    }
+
+    /** @return array<string, mixed>|null */
+    public function findById(int $id): ?array
+    {
+        $st = $this->pdo->prepare('SELECT * FROM users WHERE id = ? AND deleted_at IS NULL');
+        $st->execute([$id]);
+        return $st->fetch() ?: null;
+    }
+
+    public function emailExists(string $email): bool
+    {
+        $st = $this->pdo->prepare('SELECT 1 FROM users WHERE email = ?');
+        $st->execute([$email]);
+        return (bool)$st->fetchColumn();
+    }
+
+    public function create(string $email, string $passwordHash, string $displayName, string $affiliation): int
+    {
+        $this->pdo->prepare('INSERT INTO users (email, password_hash, display_name, affiliation) VALUES (?, ?, ?, ?)')
+            ->execute([$email, $passwordHash, $displayName, $affiliation]);
+        return (int)$this->pdo->lastInsertId();
+    }
+
+    public function recordLogin(int $id, string $at, ?string $newHash): void
+    {
+        if ($newHash !== null) {
+            $this->pdo->prepare('UPDATE users SET last_login_at = ?, password_hash = ? WHERE id = ?')->execute([$at, $newHash, $id]);
+            return;
+        }
+        $this->pdo->prepare('UPDATE users SET last_login_at = ? WHERE id = ?')->execute([$at, $id]);
+    }
+}

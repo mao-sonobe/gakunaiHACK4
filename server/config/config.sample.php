@@ -28,6 +28,14 @@ return [
         'password' => 'change-me-please',
         'display_name' => '運営',
     ],
+    // 回数や文字数の上限（docs/08_business_rules.md の5章）
+    'limits' => [
+        'login_max' => 5,
+        'login_window_sec' => 900,
+        'password_min' => 10,
+        'display_name_max' => 50,
+        'session_lifetime_sec' => 14 * 24 * 3600,
+    ],
     // 大学のメールのドメイン（docs/04_api.md の POST /auth/register）
     'campus_email_domains' => ['stu.example.ac.jp'],
 ];

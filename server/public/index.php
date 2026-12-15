@@ -3,16 +3,23 @@
 declare(strict_types=1);
 
 // すべての /api/* の入口（docs/02_architecture.md の5.1）
+use Fbp\Controller\AuthController;
 use Fbp\Controller\SystemController;
 use Fbp\Http\App;
 use Fbp\Http\Csrf;
 use Fbp\Http\Request;
 use Fbp\Http\Router;
+use Fbp\Repository\RateLimitRepository;
 use Fbp\Repository\SystemRepository;
+use Fbp\Repository\UserRepository;
+use Fbp\Service\AuthService;
+use Fbp\Service\PasswordPolicy;
+use Fbp\Service\RateLimiter;
 use Fbp\Support\Clock;
 use Fbp\Support\Config;
 use Fbp\Support\Db;
 use Fbp\Support\Logger;
+use Fbp\Support\Session;
 
 $root = dirname(__DIR__);
 is_file($root . '/vendor/autoload.php') ? require $root . '/vendor/autoload.php' : require $root . '/src/autoload.php';
@@ -21,9 +28,13 @@ $config = Config::load($root . '/config/config.php');
 $clock = new Clock();
 $logger = new Logger($root . '/storage/logs', bin2hex(random_bytes(8)), $clock);
 
+// 最後の操作から14日（docs/09_security_privacy.md の2章）
+$sessionLifetime = (int)$config->get('limits.session_lifetime_sec', 14 * 24 * 3600);
+ini_set('session.gc_maxlifetime', (string)$sessionLifetime);
+ini_set('session.use_strict_mode', '1');
 session_name('fbp_sid');
 session_set_cookie_params([
-    'lifetime' => 0,
+    'lifetime' => $sessionLifetime,
     'path' => (string)$config->get('app.base_path', '/'),
     'secure' => (bool)$config->get('app.secure_cookie', true),
     'httponly' => true,
@@ -33,11 +44,24 @@ session_start();
 
 $pdo = Db::connect($config->require('db'));
 $csrf = new Csrf($_SESSION);
-$system = new SystemController(new SystemRepository($pdo), $csrf);
+$session = new Session($_SESSION, static fn () => session_regenerate_id(true));
+$auth = new AuthService(
+    new UserRepository($pdo),
+    new RateLimiter(new RateLimitRepository($pdo), $clock),
+    $session,
+    $config,
+    $clock,
+    PasswordPolicy::fromFile((int)$config->get('limits.password_min', 10), $root . '/resources/common-passwords.txt'),
+);
+$system = new SystemController(new SystemRepository($pdo));
+$authController = new AuthController($auth, $csrf);
 
 $router = new Router();
 $router->add('GET', '/health', [$system, 'health']);
-$router->add('GET', '/auth/me', [$system, 'me']);
+$router->add('GET', '/auth/me', [$authController, 'me']);
+$router->add('POST', '/auth/register', [$authController, 'register']);
+$router->add('POST', '/auth/login', [$authController, 'login']);
+$router->add('POST', '/auth/logout', [$authController, 'logout']);
 
 $request = Request::fromGlobals(rtrim((string)$config->get('app.base_path', ''), '/') . '/api');
 (new App($router, $csrf, $logger))->handle($request)->send();
