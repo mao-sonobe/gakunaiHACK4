@@ -1,0 +1,8 @@
+.git
+**/node_modules
+server/vendor
+server/config/config.php
+server/storage/uploads/*
+server/storage/logs/*
+.env
+poc
