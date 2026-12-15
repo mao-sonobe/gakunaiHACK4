@@ -1,0 +1,448 @@
+# 03. データベース設計
+
+MySQL 5.7以上（MariaDB 10.3以上）を前提にします。文字コードは`utf8mb4`、照合順序は`utf8mb4_unicode_ci`、エンジンは`InnoDB`です。日時はすべてUTCで保存し、表示するときに日本時間に直します。
+
+## 1. ER図
+
+```mermaid
+erDiagram
+  users ||--o{ project_members : ""
+  projects ||--o{ project_members : ""
+  projects ||--o{ project_origins : ""
+  projects ||--o{ project_tags : ""
+  tags ||--o{ project_tags : ""
+  users ||--o{ user_tags : ""
+  tags ||--o{ user_tags : ""
+  projects ||--o{ project_images : ""
+  projects ||--o{ project_invites : ""
+
+  projects ||--o{ reviews : "レビューされる"
+  users ||--o{ reviews : "書く"
+  reviews ||--o{ review_pins : ""
+  reviews ||--o{ review_helpful : ""
+  reviews ||--o| review_unlocks : ""
+  reviews ||--o{ review_reports : ""
+  reviews ||--o{ review_sessions : ""
+
+  projects ||--o{ behavior_sessions : ""
+  behavior_sessions ||--o{ behavior_events : ""
+  reviews |o--o{ behavior_sessions : "レビュー中の行動"
+  projects ||--o{ behavior_daily : ""
+  projects ||--o{ behavior_click_cells : ""
+
+  projects ||--o{ update_logs : ""
+  update_logs ||--o{ update_log_reviews : ""
+  reviews ||--o{ update_log_reviews : ""
+
+  projects ||--o{ ai_suggestions : ""
+  ai_suggestions ||--o{ ai_suggestion_items : ""
+
+  projects ||--o{ repo_snapshots : ""
+  users ||--o{ notifications : ""
+  events ||--o{ event_entries : ""
+  projects ||--o{ event_entries : ""
+```
+
+## 2. テーブル一覧
+
+| 分類 | テーブル | 内容 |
+| --- | --- | --- |
+| ユーザー | `users` | アカウント |
+| | `user_tags` | ユーザーの得意な技術 |
+| | `email_verifications` | メール確認のトークン |
+| | `password_resets` | パスワード再設定のトークン |
+| 作品 | `projects` | 作品 |
+| | `project_members` | 作品のチームメンバー（作者） |
+| | `project_invites` | チームへの招待 |
+| | `project_origins` | ウィジェットを許可するオリジン |
+| | `project_tags` | 作品の技術タグ |
+| | `project_images` | スクリーンショット |
+| | `tags` | 技術タグのマスター |
+| | `repo_snapshots` | GitHubから取った情報の履歴 |
+| レビュー | `reviews` | レビュー本体 |
+| | `review_pins` | 付箋 |
+| | `review_helpful` | 「役に立った」 |
+| | `review_unlocks` | どのレビューが解放されたか |
+| | `review_reports` | 通報 |
+| | `review_sessions` | ウィジェットでレビューするときの一時トークン |
+| 行動ログ | `behavior_sessions` | 作品を使った1回分のまとまり |
+| | `behavior_events` | 生ログ（180日で削除） |
+| | `behavior_daily` | 作品・画面・日ごとの集計 |
+| | `behavior_click_cells` | クリック位置の集計（ヒートマップ用） |
+| 改善 | `update_logs` | 更新ログ |
+| | `update_log_reviews` | 更新ログと対応したレビューの関係 |
+| | `ai_suggestions` | AIへの依頼1回分 |
+| | `ai_suggestion_items` | AIが出した改善候補 |
+| その他 | `notifications` | 通知 |
+| | `events` | 改善を評価するイベント（後で使う） |
+| | `event_entries` | イベントへのエントリー |
+| | `settings` | 解放ルールなどの設定 |
+| | `jobs` | 定期処理の最終実行時刻 |
+| | `rate_limits` | 回数制限のカウンター |
+| | `audit_logs` | 運営の操作記録 |
+
+## 3. テーブル定義
+
+型の`BIGINT UNSIGNED`は`BIGINT U`、`DATETIME(3)`は`DT(3)`と略しています。`created_at`と`updated_at`はほぼ全テーブルにあるので、ないものだけ書いています。
+
+### 3.1 users
+
+| カラム | 型 | NULL | 既定値 | 説明 |
+| --- | --- | --- | --- | --- |
+| id | BIGINT U | NO | AUTO_INCREMENT | 主キー |
+| email | VARCHAR(255) | NO | | 小文字にして保存。UNIQUE |
+| password_hash | VARCHAR(255) | NO | | `password_hash()`（bcrypt）の結果 |
+| display_name | VARCHAR(50) | NO | | 表示名 |
+| role | ENUM('member','admin') | NO | 'member' | 権限 |
+| affiliation | ENUM('campus','alumni','pending') | NO | 'pending' | 学内、OB・OG、承認待ち |
+| grade | TINYINT U | YES | NULL | 学年（任意） |
+| bio | VARCHAR(300) | YES | NULL | 自己紹介 |
+| email_verified_at | DT(3) | YES | NULL | メール確認日時 |
+| notify_email | TINYINT(1) | NO | 1 | メール通知を受け取るか |
+| last_login_at | DT(3) | YES | NULL | |
+| deleted_at | DT(3) | YES | NULL | 退会日時（論理削除） |
+| created_at / updated_at | DT(3) | NO | CURRENT_TIMESTAMP(3) | |
+
+インデックス：`UNIQUE(email)`
+
+### 3.2 tags / user_tags / project_tags
+
+`tags`
+
+| カラム | 型 | 説明 |
+| --- | --- | --- |
+| id | INT U | 主キー |
+| name | VARCHAR(50) | 表示名（React、FastAPIなど）。UNIQUE |
+| slug | VARCHAR(50) | 小文字英数字。UNIQUE |
+| category | ENUM('language','framework','infra','ai','other') | 絞り込み用 |
+
+`user_tags`：`user_id`、`tag_id`。主キーは`(user_id, tag_id)`。
+`project_tags`：`project_id`、`tag_id`。主キーは`(project_id, tag_id)`、`INDEX(tag_id)`。
+
+### 3.3 projects
+
+| カラム | 型 | NULL | 既定値 | 説明 |
+| --- | --- | --- | --- | --- |
+| id | BIGINT U | NO | AUTO_INCREMENT | |
+| slug | VARCHAR(64) | NO | | URL用。UNIQUE |
+| title | VARCHAR(80) | NO | | 作品名 |
+| summary | VARCHAR(140) | NO | | 一覧に出す概要 |
+| description | TEXT | YES | NULL | 説明（Markdown） |
+| deploy_url | VARCHAR(500) | NO | | デプロイ先 |
+| repo_url | VARCHAR(500) | YES | NULL | GitHubリポジトリ |
+| repo_owner | VARCHAR(100) | YES | NULL | `repo_url`から取り出す |
+| repo_name | VARCHAR(100) | YES | NULL | |
+| origin_type | ENUM('hackathon','personal','class','other') | NO | 'hackathon' | 出どころ |
+| origin_label | VARCHAR(100) | YES | NULL | 例：第4回学内ハッカソン |
+| visibility | ENUM('public','private') | NO | 'public' | |
+| widget_key | CHAR(32) | NO | | ウィジェット用の公開キー。UNIQUE |
+| widget_connected_at | DT(3) | YES | NULL | ウィジェットから初めて通信が来た日時 |
+| tracking_enabled | TINYINT(1) | NO | 1 | 行動ログを取るか（作者が切れる） |
+| last_commit_at | DT(3) | YES | NULL | GitHubの最終コミット |
+| last_update_log_at | DT(3) | YES | NULL | 最後の更新ログ |
+| repo_synced_at | DT(3) | YES | NULL | 最後にGitHubと同期した日時 |
+| review_count | INT U | NO | 0 | 提出済みレビュー数（集計用キャッシュ） |
+| created_by | BIGINT U | NO | | `users.id` |
+| deleted_at | DT(3) | YES | NULL | |
+
+インデックス：`UNIQUE(slug)`、`UNIQUE(widget_key)`、`INDEX(visibility, deleted_at, created_at)`、`INDEX(review_count)`、`INDEX(last_commit_at)`
+
+### 3.4 project_members / project_invites
+
+`project_members`
+
+| カラム | 型 | 説明 |
+| --- | --- | --- |
+| project_id | BIGINT U | |
+| user_id | BIGINT U | |
+| role | ENUM('owner','member') | ownerは作品の削除とメンバー管理ができる |
+| joined_at | DT(3) | |
+
+主キー：`(project_id, user_id)`、`INDEX(user_id)`
+
+`project_invites`
+
+| カラム | 型 | 説明 |
+| --- | --- | --- |
+| id | BIGINT U | |
+| project_id | BIGINT U | |
+| email | VARCHAR(255) | 招待先 |
+| token_hash | CHAR(64) | トークンのSHA-256。生のトークンはメールのURLにだけ入れる |
+| invited_by | BIGINT U | |
+| expires_at | DT(3) | 7日後 |
+| accepted_at | DT(3) NULL | |
+
+### 3.5 project_origins / project_images
+
+`project_origins`：`id`、`project_id`、`origin VARCHAR(255)`（`https://example.vercel.app`のようにスキーム＋ホスト＋ポートだけ）。`UNIQUE(project_id, origin)`、`INDEX(origin)`。
+`project_images`：`id`、`project_id`、`path VARCHAR(255)`（`storage/uploads/`からの相対パス）、`width`、`height`、`sort_order TINYINT`。
+
+### 3.6 repo_snapshots
+
+| カラム | 型 | 説明 |
+| --- | --- | --- |
+| id | BIGINT U | |
+| project_id | BIGINT U | |
+| fetched_at | DT(3) | |
+| default_branch | VARCHAR(100) | |
+| last_commit_at | DT(3) NULL | |
+| commits_last_30d | INT U | 直近30日のコミット数 |
+| is_public | TINYINT(1) | 取得時点で公開か |
+| error | VARCHAR(255) NULL | 取得に失敗した理由 |
+
+継続度の分析に使うので、上書きせず履歴として残します。`INDEX(project_id, fetched_at)`
+
+### 3.7 reviews
+
+| カラム | 型 | NULL | 既定値 | 説明 |
+| --- | --- | --- | --- | --- |
+| id | BIGINT U | NO | | |
+| project_id | BIGINT U | NO | | |
+| reviewer_id | BIGINT U | NO | | |
+| status | ENUM('draft','submitted','hidden') | NO | 'draft' | hiddenは運営が非表示にしたもの |
+| stuck_point | TEXT | YES | NULL | 詰まったところ |
+| good_point | TEXT | YES | NULL | 良かったところ |
+| one_fix | TEXT | YES | NULL | 1つ直すなら（提出時は必須、20字以上） |
+| free_text | TEXT | YES | NULL | 自由記述 |
+| category | ENUM('bug','usability','feature','performance','other') | YES | NULL | AIが分類 |
+| device_type | ENUM('pc','mobile','tablet','unknown') | NO | 'unknown' | |
+| browser | VARCHAR(50) | YES | NULL | |
+| via_widget | TINYINT(1) | NO | 0 | 作品の画面上で書いたか |
+| is_anonymous | TINYINT(1) | NO | 0 | |
+| author_status | ENUM('none','planned','done','wontfix') | NO | 'none' | 作者の対応状況 |
+| counts_for_credit | TINYINT(1) | NO | 0 | 解放の数に数えるか（同じ作品で2件目以降は0） |
+| submitted_at | DT(3) | YES | NULL | |
+| editable_until | DT(3) | YES | NULL | 提出から24時間 |
+
+インデックス：`INDEX(project_id, status, submitted_at)`、`INDEX(reviewer_id, status)`、`INDEX(reviewer_id, project_id)`
+
+### 3.8 review_pins
+
+| カラム | 型 | 説明 |
+| --- | --- | --- |
+| id | BIGINT U | |
+| review_id | BIGINT U | |
+| page_url | VARCHAR(1000) | 付箋を貼った画面のURL（クエリのトークンは除く） |
+| page_path | VARCHAR(500) | パスだけ。集計用 |
+| selector | VARCHAR(1000) | 要素のCSSセレクター |
+| el_x_ratio | DECIMAL(6,5) | 要素の中の位置（0〜1） |
+| el_y_ratio | DECIMAL(6,5) | |
+| page_x | INT | ページ全体での位置（px） |
+| page_y | INT | |
+| viewport_w | SMALLINT U | 画面の幅 |
+| viewport_h | SMALLINT U | |
+| comment | TEXT | 付箋のコメント（1字以上500字以下） |
+| screenshot_path | VARCHAR(255) NULL | スクリーンショット画像 |
+| sort_order | SMALLINT U | 貼った順 |
+
+`INDEX(review_id)`
+
+### 3.9 review_helpful / review_reports
+
+`review_helpful`：`review_id`、`user_id`、`created_at`。主キー`(review_id, user_id)`。作者だけが付けられます。
+
+`review_reports`：`id`、`review_id`、`reporter_id`、`reason ENUM('abuse','spam','personal_info','other')`、`detail VARCHAR(500)`、`resolved_at`、`resolved_by`、`resolution ENUM('hidden','kept') NULL`。
+
+### 3.10 review_unlocks
+
+| カラム | 型 | 説明 |
+| --- | --- | --- |
+| review_id | BIGINT U | 主キー。解放されたレビュー |
+| project_id | BIGINT U | |
+| reason | ENUM('credit','all_mode','exempt','admin') | 解放の理由 |
+| credit_review_id | BIGINT U NULL | 1対1方式で、どのレビュー（作者側が書いたもの）と引き換えたか |
+| unlocked_at | DT(3) | |
+
+`INDEX(project_id)`、`UNIQUE(project_id, credit_review_id)`（1件のクレジットは、1つの作品の中では1回しか使えない）
+
+解放は作品（チーム）単位です。チームの誰かが他の作品にレビューを書くと、チーム全員がそのクレジットを使えます。詳しくは[08_business_rules.md](08_business_rules.md)。
+
+### 3.11 review_sessions
+
+| カラム | 型 | 説明 |
+| --- | --- | --- |
+| id | BIGINT U | |
+| review_id | BIGINT U | 下書きレビュー |
+| project_id | BIGINT U | |
+| reviewer_id | BIGINT U | |
+| token_hash | CHAR(64) | URLに付ける一時トークンのSHA-256 |
+| expires_at | DT(3) | 発行から15分。ウィジェットが受け取ると、そこから3時間に延長 |
+| activated_at | DT(3) NULL | ウィジェットが初めて使った日時 |
+
+`UNIQUE(token_hash)`
+
+### 3.12 behavior_sessions
+
+| カラム | 型 | 説明 |
+| --- | --- | --- |
+| id | BIGINT U | |
+| project_id | BIGINT U | |
+| session_uid | CHAR(36) | ウィジェットが作るUUID。sessionStorageに保存 |
+| review_id | BIGINT U NULL | レビュー中なら下書きのID |
+| device_type | ENUM('pc','mobile','tablet','unknown') | |
+| viewport_w / viewport_h | SMALLINT U | 最初の画面サイズ |
+| started_at | DT(3) | |
+| last_seen_at | DT(3) | |
+| page_count | SMALLINT U | 見た画面の数 |
+| event_count | INT U | |
+
+`UNIQUE(project_id, session_uid)`、`INDEX(project_id, started_at)`、`INDEX(review_id)`
+
+IPアドレスとユーザーエージェントの生の値は保存しません。
+
+### 3.13 behavior_events
+
+| カラム | 型 | 説明 |
+| --- | --- | --- |
+| id | BIGINT U | |
+| project_id | BIGINT U | |
+| session_id | BIGINT U | |
+| type | ENUM('pageview','click','scroll','leave','error') | |
+| page_path | VARCHAR(500) | クエリとハッシュは除く |
+| selector | VARCHAR(500) NULL | clickのとき |
+| x_ratio / y_ratio | DECIMAL(6,5) NULL | 画面に対するクリック位置（0〜1） |
+| scroll_depth | TINYINT U NULL | 0〜100（%） |
+| duration_ms | INT U NULL | leaveのとき、その画面にいた時間 |
+| occurred_at | DT(3) | ブラウザでの発生時刻 |
+
+`INDEX(project_id, occurred_at)`、`INDEX(session_id, occurred_at)`
+
+一番データが増えるテーブルです。生ログは180日で消し、`behavior_daily`と`behavior_click_cells`に集計を残します。
+
+### 3.14 behavior_daily / behavior_click_cells
+
+`behavior_daily`
+
+| カラム | 型 | 説明 |
+| --- | --- | --- |
+| project_id | BIGINT U | |
+| date | DATE | 日本時間の日付 |
+| page_path | VARCHAR(500) | |
+| sessions | INT U | その画面を見たセッション数 |
+| pageviews | INT U | |
+| avg_duration_ms | INT U | |
+| avg_scroll_depth | TINYINT U | |
+| exits | INT U | その画面で離脱した数 |
+
+主キー：`(project_id, date, page_path(191))`
+
+`behavior_click_cells`：`project_id`、`page_path`、`device_class ENUM('pc','mobile')`、`cell_x TINYINT`（0〜19）、`cell_y TINYINT`（0〜19）、`clicks INT`。画面を20×20に区切ったヒートマップです。主キー：`(project_id, page_path(191), device_class, cell_x, cell_y)`
+
+### 3.15 update_logs / update_log_reviews
+
+`update_logs`
+
+| カラム | 型 | 説明 |
+| --- | --- | --- |
+| id | BIGINT U | |
+| project_id | BIGINT U | |
+| author_id | BIGINT U | |
+| title | VARCHAR(100) | |
+| body | TEXT | Markdown |
+| change_url | VARCHAR(500) NULL | コミットやPRのURL |
+| published_at | DT(3) | |
+
+`update_log_reviews`：`update_log_id`、`review_id`。主キー`(update_log_id, review_id)`、`INDEX(review_id)`。
+
+### 3.16 ai_suggestions / ai_suggestion_items
+
+`ai_suggestions`
+
+| カラム | 型 | 説明 |
+| --- | --- | --- |
+| id | BIGINT U | |
+| project_id | BIGINT U | |
+| requested_by | BIGINT U | |
+| status | ENUM('queued','running','done','failed') | |
+| model | VARCHAR(64) | 使ったモデル名 |
+| input_summary | JSON | 入力に使ったレビュー件数、ファイル数、文字数など |
+| input_tokens / output_tokens | INT U NULL | |
+| raw_output | MEDIUMTEXT NULL | 検証前の出力（調査用、30日で消す） |
+| error | VARCHAR(500) NULL | |
+| started_at / finished_at | DT(3) NULL | |
+
+`INDEX(project_id, created_at)`
+
+`ai_suggestion_items`
+
+| カラム | 型 | 説明 |
+| --- | --- | --- |
+| id | BIGINT U | |
+| suggestion_id | BIGINT U | |
+| rank | TINYINT U | 優先度の順位（1が最優先） |
+| title | VARCHAR(120) | |
+| rationale | TEXT | 理由 |
+| evidence_review_ids | JSON | 根拠にしたレビューのID |
+| evidence_behavior | TEXT NULL | 根拠にした行動データの説明 |
+| consistency | ENUM('consistent','not_reached','unclear') | レビューと行動ログが合っているか |
+| consistency_note | VARCHAR(300) NULL | |
+| related_files | JSON | 関係しそうなファイルのパス |
+| steps | JSON | 手順（文字列の配列） |
+| prompt | TEXT | 作者が自分のAIツールに貼るためのプロンプト |
+| effort | ENUM('S','M','L') | 手間の目安 |
+| decision | ENUM('none','adopted','skipped') | 作者の判断 |
+| decided_at | DT(3) NULL | |
+
+### 3.17 notifications
+
+| カラム | 型 | 説明 |
+| --- | --- | --- |
+| id | BIGINT U | |
+| user_id | BIGINT U | 受け取る人 |
+| type | VARCHAR(40) | `review.received`、`update_log.published`、`review.helpful`、`project.reminder`など |
+| payload | JSON | 表示に使う値（作品名、リンク先など） |
+| read_at | DT(3) NULL | |
+| emailed_at | DT(3) NULL | |
+
+`INDEX(user_id, read_at, created_at)`
+
+### 3.18 events / event_entries
+
+今回は入れ物だけ作ります。`events`：`id`、`name`、`description`、`entry_starts_at`、`entry_ends_at`、`held_at`、`status ENUM('draft','open','closed','done')`。`event_entries`：`id`、`event_id`、`project_id`、`note TEXT`、`submitted_at`、`UNIQUE(event_id, project_id)`。
+
+### 3.19 settings / jobs / rate_limits / audit_logs
+
+`settings`：`key VARCHAR(64)`（主キー）、`value JSON`。初期値は次のとおりです。
+
+| key | 初期値 | 説明 |
+| --- | --- | --- |
+| `unlock.mode` | `"all_after_one"` | `all_after_one`（1件書けば全部）か`one_for_one`（1件ごとに1件） |
+| `unlock.exempt_roles` | `["admin"]` | 解放ルールの対象外にする書き手 |
+| `unlock.alumni_counts` | `true` | OB・OGのレビューもロック対象にするか |
+| `review.min_one_fix_chars` | `20` | |
+| `review.edit_hours` | `24` | |
+| `ai.daily_limit_per_project` | `3` | |
+| `ai.model` | `"claude-sonnet-5-5"` | 導入時にAnthropicのドキュメントで最新のモデル名を確認する |
+| `tracking.retention_days` | `180` | |
+| `reminder.days_since_update` | `30` | |
+
+`jobs`：`name`（主キー）、`last_started_at`、`last_finished_at`、`last_status`、`last_error`。
+`rate_limits`：`bucket VARCHAR(100)`（`ai:project:12`、`login:ip-hash`など）、`window_start DT`、`count INT`。主キー`(bucket, window_start)`。
+`audit_logs`：`id`、`actor_id`、`action`、`target_type`、`target_id`、`meta JSON`、`created_at`。
+
+## 4. マイグレーション
+
+- `server/migrations/`に`0001_init.sql`、`0002_xxx.sql`のように番号順で置きます
+- 適用済みの番号は`schema_migrations(version, applied_at)`に記録します
+- `php bin/migrate.php`で未適用のものを順に流します。SSHがない場合は、同じSQLをphpMyAdminから流します
+- 一度サーバーに流したファイルは書き換えません。変えるときは新しい番号のファイルを足します
+
+## 5. 初期データ
+
+- `tags`：React、Next.js、Vue、TypeScript、JavaScript、Python、FastAPI、Flask、Django、PHP、Laravel、Go、Firebase、Supabase、PostgreSQL、MySQL、Vercel、Render、OpenAI API、Claude API、Gemini API、Power Platform、Unity、その他
+- `settings`：上の表の初期値
+- 運営アカウント1件（メールアドレスとパスワードは`config.php`から読む）
+
+## 6. 容量の見積もり
+
+| データ | 1件 | 件数（1年） | 合計 |
+| --- | --- | --- | --- |
+| behavior_events | 約200バイト | 1日1万件×100作品×180日（上限） | 最大約36GB |
+| 付箋のスクリーンショット | 約150KB（JPEG、幅1280pxに縮小） | 3,000枚 | 約450MB |
+
+行動ログは上限まで行くと共用サーバーでは重すぎます。実際はほとんどの作品で1日数百件と見込んでいますが、次の対策を入れます。
+
+- 1セッションあたりのイベント数を500件までにする
+- スクロールは25%刻みでしか記録しない
+- 1作品1日あたり2万件を超えたら、それ以降はサンプリング（10件に1件）する
+- 保存期間を設定で短くできるようにする

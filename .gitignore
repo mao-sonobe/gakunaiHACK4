@@ -1,0 +1,36 @@
+# 秘密の設定
+server/config/config.php
+.env
+.env.*
+!.env.example
+
+# ビルド結果
+server/public/index.html
+server/public/assets/
+server/public/widget.js
+server/public/widget-shot.js
+dist/
+web/dist/
+widget/dist/
+
+# 依存
+node_modules/
+server/vendor/
+
+# 実行時のデータ
+server/storage/uploads/*
+server/storage/logs/*
+server/storage/cache/*
+!server/storage/**/.gitkeep
+
+# 分析
+analysis/data/
+analysis/.ipynb_checkpoints/
+*.csv
+*.sql.gz
+
+# エディタ・OS
+.DS_Store
+.idea/
+.vscode/
+*.swp
