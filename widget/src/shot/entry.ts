@@ -23,6 +23,7 @@ window.__FBP_SHOT__ = async () => {
       doc.querySelectorAll("input, textarea, select, [contenteditable]").forEach((el) => {
         if (!isTextEntry(el)) return;
         if (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement) el.value = el.value ? "●".repeat(Math.min(el.value.length, 12)) : "";
+        else if (el.tagName === "SELECT") el.querySelectorAll("option").forEach((o) => (o.textContent = "●●●"));
         else if ((el as HTMLElement).isContentEditable) (el as HTMLElement).textContent = "●●●";
       });
       doc.querySelectorAll<HTMLElement>("[data-fbp-ignore]").forEach((el) => {

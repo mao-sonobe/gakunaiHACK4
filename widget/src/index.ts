@@ -10,13 +10,14 @@ declare global {
 }
 
 const script = document.currentScript as HTMLScriptElement | null;
+// レビュー用のトークンは、読み込んだらすぐURLから消す（待つあいだに履歴や送信元として漏れないように）
+const token = window.__FBP__ ? null : takeReviewToken();
 
 async function boot() {
   if (window.__FBP__) return;
   window.__FBP__ = { version: "0.1.0-poc" };
   const cfg = readConfig(script);
   if (!cfg) return;
-  const token = takeReviewToken();
   const api = createApi(cfg, token);
   const { review } = await api.session(sessionUid());
   if (review) mountReviewBar(createShell(), review, api, cfg.scriptBase);

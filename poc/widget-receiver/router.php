@@ -143,7 +143,9 @@ function createPin(PDO $db, string $origin): void
     $b = body();
     $p = projectFor($db, (string)($b['widget_key'] ?? ''), $origin);
     if (!$p) { fail(403, 'forbidden', 'ウィジェットのキーが合いません'); return; }
-    if (!reviewForToken($db, (int)$p['id'], (string)($b['review_token'] ?? ''))) {
+    // 保存先のレビューは本文のreview_idではなく、トークンから決める（ほかの人のレビューに足せないように）
+    $s = reviewForToken($db, (int)$p['id'], (string)($b['review_token'] ?? ''));
+    if (!$s) {
         fail(403, 'forbidden', 'レビューの期限が切れました。プラットフォームから開き直してください'); return;
     }
     $comment = trim((string)($b['comment'] ?? ''));
@@ -159,23 +161,28 @@ function createPin(PDO $db, string $origin): void
     $db->prepare('INSERT INTO review_pins (review_id, page_url, page_path, selector, el_x_ratio, el_y_ratio,
                   page_x, page_y, viewport_w, viewport_h, scroll_x, scroll_y, comment, created_at)
                   VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)')
-        ->execute([(int)$b['review_id'], $pageUrl, parse_url($pageUrl, PHP_URL_PATH) ?: '/',
+        ->execute([(int)$s['review_id'], $pageUrl, parse_url($pageUrl, PHP_URL_PATH) ?: '/',
             mb_substr((string)($b['selector'] ?? ''), 0, 1000), clamp01($rx), clamp01($ry),
             (int)$px, (int)$py, (int)$vw, (int)$vh, (int)$sx, (int)$sy, $comment, time()]);
     json(201, ['id' => (string)$db->lastInsertId()]);
 }
 
-function pinOwnedBy(PDO $db, int $pinId, string $origin): bool
+/** 付箋が、送られてきたウィジェットのキーとレビューのトークンのレビューのものか */
+function pinOwnedBy(PDO $db, int $pinId, string $origin, array $b): bool
 {
-    $st = $db->prepare('SELECT 1 FROM review_pins pin JOIN reviews r ON r.id = pin.review_id
-                        JOIN project_origins o ON o.project_id = r.project_id WHERE pin.id = ? AND o.origin = ?');
-    $st->execute([$pinId, $origin]);
+    $p = projectFor($db, (string)($b['widget_key'] ?? ''), $origin);
+    if (!$p) return false;
+    $s = reviewForToken($db, (int)$p['id'], (string)($b['review_token'] ?? ''));
+    if (!$s) return false;
+    $st = $db->prepare('SELECT 1 FROM review_pins WHERE id = ? AND review_id = ?');
+    $st->execute([$pinId, $s['review_id']]);
     return (bool)$st->fetchColumn();
 }
 
 function saveShot(PDO $db, string $origin, int $pinId): void
 {
-    if (!pinOwnedBy($db, $pinId, $origin)) { fail(404, 'not_found', '付箋がありません'); return; }
+    // multipartなので、キーとトークンはフォームの項目で受け取る
+    if (!pinOwnedBy($db, $pinId, $origin, $_POST)) { fail(404, 'not_found', '付箋がありません'); return; }
     $f = $_FILES['image'] ?? null;
     if (!$f || $f['error'] !== UPLOAD_ERR_OK || $f['size'] > SHOT_MAX_BYTES) {
         fail(422, 'validation_failed', '画像は1MB以下のJPEGで送ってください'); return;
@@ -189,7 +196,7 @@ function saveShot(PDO $db, string $origin, int $pinId): void
 
 function deletePin(PDO $db, string $origin, int $pinId): void
 {
-    if (!pinOwnedBy($db, $pinId, $origin)) { fail(404, 'not_found', '付箋がありません'); return; }
+    if (!pinOwnedBy($db, $pinId, $origin, body())) { fail(404, 'not_found', '付箋がありません'); return; }
     $db->prepare('DELETE FROM review_pins WHERE id = ?')->execute([$pinId]);
     @unlink(__DIR__ . "/data/shot-$pinId.jpg");
     json(204);

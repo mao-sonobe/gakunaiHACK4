@@ -41,6 +41,8 @@ export function createApi(cfg: WidgetConfig, token: string | null) {
     createPin: async (pin: PinInput): Promise<string> => (await post("/widget/pins", pin)).id,
     uploadShot: async (pinId: string, blob: Blob) => {
       const form = new FormData();
+      form.append("widget_key", cfg.key);
+      form.append("review_token", token ?? "");
       form.append("image", blob, "shot.jpg");
       const res = await fetch(`${cfg.apiBase}/widget/pins/${pinId}/screenshot`, {
         method: "POST",

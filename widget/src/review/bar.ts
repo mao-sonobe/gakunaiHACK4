@@ -29,7 +29,7 @@ export function mountReviewBar(shell: Shell, review: ReviewInfo, api: Api, scrip
     exitPin = startPinMode(shell, {
       nextNumber: () => count + 1,
       save: async (draft, comment) => {
-        const id = await api.createPin({ review_id: review.id, page_url: location.href, comment, ...draft });
+        const id = await api.createPin({ review_id: review.id, page_url: location.origin + location.pathname, comment, ...draft });
         count += 1;
         render();
         const blob = await takeScreenshot(scriptBase);
