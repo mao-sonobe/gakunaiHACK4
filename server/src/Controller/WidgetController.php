@@ -38,6 +38,15 @@ final class WidgetController
         return $this->run($request, fn (string $o) => Response::data($this->widget->session($request->json(), $o)));
     }
 
+    /** ページを離れるときは sendBeacon（text/plain）で来るので、本文は Content-Type によらず JSON として読む */
+    public function events(Request $request): Response
+    {
+        return $this->run($request, function (string $o) use ($request): Response {
+            $this->widget->events($request->json(), $o);
+            return Response::noContent();
+        });
+    }
+
     public function createPin(Request $request): Response
     {
         return $this->run($request, fn (string $o) => Response::json($this->widget->createPin($request->json(), $o), 201));

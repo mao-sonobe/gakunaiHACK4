@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Fbp\Service;
 
+use Fbp\Repository\BehaviorRepository;
 use Fbp\Repository\ReviewRepository;
 
 /**
@@ -13,7 +14,7 @@ final class ReviewPresenter
 {
     private const TEASER_CHARS = 20;
 
-    public function __construct(private ReviewRepository $reviews, private UnlockService $unlock)
+    public function __construct(private ReviewRepository $reviews, private UnlockService $unlock, private BehaviorRepository $behavior)
     {
     }
 
@@ -26,6 +27,7 @@ final class ReviewPresenter
         $ids = array_map(static fn ($r) => (int)$r['id'], $rows);
         $pins = $this->reviews->pinsFor($ids);
         $helpful = $this->reviews->helpfulFor($ids, $projectId);
+        $behavior = $this->behavior->forReviews($ids);
         $data = [];
         $locked = 0;
         foreach ($rows as $r) {
@@ -66,7 +68,7 @@ final class ReviewPresenter
                 ], $pins[$id] ?? []),
                 'helpful' => isset($helpful[$id]),
                 'author_status' => $r['author_status'],
-                'behavior' => null,
+                'behavior' => $behavior[$id] ?? null,
             ];
         }
         $credits = $this->unlock->availableCredits($state);

@@ -47,6 +47,8 @@ return [
         'screenshot_max_bytes' => 1024 * 1024,
         'screenshot_max_width' => 1280,
         'widget_per_minute' => 120,
+        'events_per_request' => 50,
+        'events_per_session' => 500,
         'session_lifetime_sec' => 14 * 24 * 3600,
         'invite_valid_days' => 7,
     ],

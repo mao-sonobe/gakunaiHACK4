@@ -1,0 +1,85 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Fbp\Repository;
+
+use PDO;
+
+/** 行動ログ（docs/03_database.md の3.12〜3.13、docs/06_widget.md の5章） */
+final class BehaviorRepository
+{
+    public function __construct(private PDO $pdo)
+    {
+    }
+
+    /** セッションを作るか、最後に見た時刻を進める。レビュー中ならレビューと結びつける */
+    public function upsertSession(int $projectId, string $uid, ?int $reviewId, string $device, int $vw, int $vh, string $now): int
+    {
+        $this->pdo->prepare('INSERT INTO behavior_sessions (project_id, session_uid, review_id, device_type, viewport_w, viewport_h, started_at, last_seen_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+            ON DUPLICATE KEY UPDATE id = LAST_INSERT_ID(id), last_seen_at = VALUES(last_seen_at), review_id = COALESCE(review_id, VALUES(review_id))')
+            ->execute([$projectId, $uid, $reviewId, $device, $vw, $vh, $now, $now]);
+        return (int)$this->pdo->lastInsertId();
+    }
+
+    public function eventCount(int $sessionId): int
+    {
+        $st = $this->pdo->prepare('SELECT event_count FROM behavior_sessions WHERE id = ?');
+        $st->execute([$sessionId]);
+        return (int)$st->fetchColumn();
+    }
+
+    /** まとめて1回の INSERT にする（docs/04_api.md の POST /widget/events） @param list<array<string, mixed>> $rows */
+    public function insertEvents(int $projectId, int $sessionId, array $rows): void
+    {
+        if ($rows === []) {
+            return;
+        }
+        $values = [];
+        $params = [];
+        foreach ($rows as $r) {
+            $values[] = '(?, ?, ?, ?, ?, ?, ?, ?, ?, ?)';
+            array_push($params, $projectId, $sessionId, $r['type'], $r['page_path'], $r['selector'], $r['x_ratio'], $r['y_ratio'],
+                $r['scroll_depth'], $r['duration_ms'], $r['occurred_at']);
+        }
+        $this->pdo->prepare('INSERT INTO behavior_events (project_id, session_id, type, page_path, selector, x_ratio, y_ratio, scroll_depth, duration_ms, occurred_at)
+            VALUES ' . implode(', ', $values))->execute($params);
+    }
+
+    public function bumpSession(int $sessionId, int $events, int $pageviews, string $now): void
+    {
+        $this->pdo->prepare('UPDATE behavior_sessions SET event_count = event_count + ?, page_count = page_count + ?, last_seen_at = ? WHERE id = ?')
+            ->execute([$events, $pageviews, $now, $sessionId]);
+    }
+
+    /**
+     * レビューを書いた人が、作品をどこまで使ったか（docs/04_api.md の behavior）
+     * @param list<int> $reviewIds
+     * @return array<int, array{reached_pages: list<string>, duration_sec: int}>
+     */
+    public function forReviews(array $reviewIds): array
+    {
+        if ($reviewIds === []) {
+            return [];
+        }
+        $in = implode(',', array_fill(0, count($reviewIds), '?'));
+        $out = [];
+        $st = $this->pdo->prepare("SELECT review_id, SUM(TIMESTAMPDIFF(SECOND, started_at, last_seen_at)) AS sec
+            FROM behavior_sessions WHERE review_id IN ({$in}) GROUP BY review_id");
+        $st->execute($reviewIds);
+        foreach ($st->fetchAll() as $r) {
+            $out[(int)$r['review_id']] = ['reached_pages' => [], 'duration_sec' => (int)$r['sec']];
+        }
+        $st = $this->pdo->prepare("SELECT s.review_id, e.page_path, MIN(e.occurred_at) AS first_at
+            FROM behavior_sessions s JOIN behavior_events e ON e.session_id = s.id
+            WHERE s.review_id IN ({$in}) AND e.type = 'pageview'
+            GROUP BY s.review_id, e.page_path ORDER BY s.review_id, first_at");
+        $st->execute($reviewIds);
+        foreach ($st->fetchAll() as $r) {
+            $out[(int)$r['review_id']]['reached_pages'][] = $r['page_path'];
+            $out[(int)$r['review_id']]['duration_sec'] ??= 0;
+        }
+        return $out;
+    }
+}

@@ -6,10 +6,12 @@ namespace Fbp\Tests\Db;
 
 use DateTimeImmutable;
 use Fbp\Http\HttpException;
+use Fbp\Repository\BehaviorRepository;
 use Fbp\Repository\ProjectRepository;
 use Fbp\Repository\RateLimitRepository;
 use Fbp\Repository\ReviewRepository;
 use Fbp\Repository\WidgetRepository;
+use Fbp\Service\BehaviorService;
 use Fbp\Service\RateLimiter;
 use Fbp\Service\WidgetService;
 use Fbp\Support\Clock;
@@ -38,6 +40,7 @@ final class WidgetServiceTest extends ReviewTestCase
             new Config(['app' => ['url' => 'https://fbp.example']]),
             $clock,
             $this->dir,
+            new BehaviorService(new BehaviorRepository($this->pdo), new Config([]), $clock),
         );
     }
 
