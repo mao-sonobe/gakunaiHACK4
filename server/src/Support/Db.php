@@ -6,7 +6,7 @@ namespace Fbp\Support;
 
 use PDO;
 
-/** PDOの作成だけを受け持つ。SQLはRepositoryの中にだけ書く（CLAUDE.md） */
+/** PDOの作成だけを受け持つ。SQLはRepositoryの中にだけ書く（CLAUDE.md）。ここのSET NAMESは接続の設定なので例外 */
 final class Db
 {
     /** @param array{dsn: string, user?: string, password?: string} $cfg */

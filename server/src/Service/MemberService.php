@@ -25,6 +25,7 @@ final class MemberService
         private Mailer $mailer,
         private Config $config,
         private Clock $clock,
+        private RateLimiter $limiter,
     ) {
     }
 
@@ -39,8 +40,10 @@ final class MemberService
         if ($this->invites->isMemberEmail((int)$p['id'], $email)) {
             throw new HttpException(409, 'conflict', 'この人はすでにメンバーです');
         }
+        // 学外を含むどのアドレスにも送れるので、1人1日の回数を止める（docs/08_business_rules.mdの5章）
+        $this->limiter->consume('invite:user:' . $user['id'], $this->config->int('limits.invites_per_day'), 86400);
         $token = bin2hex(random_bytes(32));
-        $days = (int)$this->config->get('limits.invite_valid_days', 7);
+        $days = $this->config->int('limits.invite_valid_days');
         $expires = $this->clock->now()->modify('+' . $days . ' days');
         $this->invites->create((int)$p['id'], $email, hash('sha256', $token), (int)$user['id'], $expires->format(self::DB_TIME));
 
@@ -62,6 +65,10 @@ final class MemberService
         }
         $now = $this->clock->now()->format(self::DB_TIME);
         $invite = $this->invites->findUsable(hash('sha256', $token), $now) ?? throw HttpException::notFound();
+        // メンバーは届いたレビューを読めるので、URLを見ただけの別の人には受けさせない
+        if (strtolower((string)$invite['email']) !== strtolower((string)$user['email'])) {
+            throw HttpException::notFound();
+        }
         if (!$this->invites->accept((int)$invite['id'], (int)$invite['project_id'], (int)$user['id'], $now)) {
             throw HttpException::notFound();
         }
@@ -73,11 +80,12 @@ final class MemberService
     public function remove(string $slug, array $user, int $userId): void
     {
         $p = $this->ownedProject($slug, $user);
-        $role = $this->projects->memberRole((int)$p['id'], $userId) ?? throw HttpException::notFound();
-        if ($role === 'owner' && $this->invites->ownerCount((int)$p['id']) <= 1) {
+        if ($this->projects->memberRole((int)$p['id'], $userId) === null) {
+            throw HttpException::notFound();
+        }
+        if (!$this->invites->removeMember((int)$p['id'], $userId)) {
             throw new HttpException(409, 'conflict', '最後のownerは外せません');
         }
-        $this->invites->removeMember((int)$p['id'], $userId);
     }
 
     /** @param array<string, mixed> $user @return array<string, mixed> */

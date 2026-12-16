@@ -23,6 +23,11 @@ final class HttpException extends \RuntimeException
         return new self(400, 'bad_request', $message);
     }
 
+    public static function serverError(): self
+    {
+        return new self(500, 'server_error', 'サーバーでエラーが起きました。時間をおいてお試しください');
+    }
+
     public static function unauthenticated(): self
     {
         return new self(401, 'unauthenticated', 'ログインしてください');
