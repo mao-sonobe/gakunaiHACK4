@@ -23,6 +23,16 @@ final class RateLimiter
         }
     }
 
+    /** 1回足してから数え、max 回を超えたら 429（同時のリクエストでも上限を超えない） */
+    public function consume(string $bucket, int $max, int $windowSec): void
+    {
+        $this->hit($bucket);
+        $since = $this->clock->now()->modify("-{$windowSec} seconds")->format('Y-m-d H:i:00');
+        if ($this->repo->count($bucket, $since) > $max) {
+            throw new HttpException(429, 'rate_limited', '回数の上限に達しました。しばらく待ってからお試しください', [], $windowSec);
+        }
+    }
+
     public function hit(string $bucket): void
     {
         $this->repo->hit($bucket, $this->clock->now()->format('Y-m-d H:i:00'));

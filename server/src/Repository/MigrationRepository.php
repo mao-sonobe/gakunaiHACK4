@@ -29,8 +29,19 @@ final class MigrationRepository
             if (isset($done[$version])) {
                 continue;
             }
-            foreach (self::statements((string)file_get_contents($file)) as $sql) {
-                $this->pdo->exec($sql);
+            foreach (self::statements((string)file_get_contents($file)) as $i => $sql) {
+                try {
+                    $this->pdo->exec($sql);
+                } catch (\PDOException $e) {
+                    // DDLは自動でコミットされるので、それまでの文は残る。どこで止まったかを伝える
+                    throw new \RuntimeException(sprintf(
+                        '%sの%d文目で失敗しました（%s）。それより前の文で作られたものは残っています。'
+                        . 'docs/03_database.mdの「マイグレーションが途中で失敗したとき」を見て、残ったものを消してから流し直してください',
+                        basename($file),
+                        $i + 1,
+                        $e->getMessage()
+                    ), 0, $e);
+                }
             }
             $this->pdo->prepare('INSERT INTO schema_migrations (version) VALUES (?)')->execute([$version]);
             $applied[] = basename($file);
