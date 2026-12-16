@@ -297,6 +297,19 @@
 - レスポンスは、書いた本人向けのレビュー（`ReviewPresenter::forWriter`）です。`editable_until`（編集できる期限）を含みます
 - 提出完了の画面（S-09）で、自分の作品がどうなったかを出すときは、画面が提出の前と後で`GET /me/unlock-status`を呼び、作品ごとの`locked_count`を比べます。提出のレスポンスには入れません
 
+### GET /recommendations/review-targets
+
+S-01の帯とS-09の提出後に出す、レビューを待っている作品です。点数の出し方は[10_analytics.md](10_analytics.md)の5章です。
+
+```json
+{ "data": [ { "id": "12", "slug": "ofukuro", "title": "おふくろの味", "...": "GET /projects の1件と同じ", "recommendation": { "score": 0.8123, "tech": 1.0, "few_reviews": 0.5, "recency": 0.4615 } } ] }
+```
+
+- `limit`：件数。既定は3件、上限は10件（`config.php`の`limits.recommend_targets_default`と`limits.recommend_targets_max`）
+- 除外するもの：自分がメンバーの作品、自分が提出済み（非表示になったものも含む）の作品、非公開、削除済み。下書きだけの作品は除外しない（書きかけを思い出してもらうため）
+- 点数を計算する候補は、新しく登録された順に200件まで（`limits.recommend_candidates_max`）
+- `recommendation`は点数とその内訳（技術の近さ、レビューの少なさ、新しさ。どれも0〜1）。画面で「得意な技術が近い」のような理由を出すときに使えます
+
 ### POST /projects/{slug}/update-logs
 
 ```json
