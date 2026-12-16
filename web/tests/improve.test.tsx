@@ -117,6 +117,21 @@ describe("S-08 改善タブ", () => {
     expect(screen.getByRole("button", { name: "改善提案を作る" })).toBeDisabled();
     expect(screen.getByText(/候補1件/)).toBeInTheDocument();
   });
+
+  it("改善提案のAPIがまだないときは、準備中と出してボタンを止める", async () => {
+    mockFetch({
+      "GET /auth/me": loggedIn,
+      "GET /projects/ofukuro": () => ({ status: 200, body: { data: project } }),
+      "GET /projects/ofukuro/suggestions": () => ({
+        status: 404,
+        body: { error: { code: "not_found", message: "見つかりません", fields: {} } },
+      }),
+      "GET /projects/ofukuro/update-logs": () => ({ status: 200, body: { data: [] } }),
+    });
+    renderAt("/projects/ofukuro/dashboard?tab=improve");
+    expect(await screen.findByText(/AI改善提案は準備中です/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "改善提案を作る" })).toBeDisabled();
+  });
 });
 
 describe("S-11 AI改善提案", () => {
