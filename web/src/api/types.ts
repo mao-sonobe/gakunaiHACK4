@@ -165,6 +165,8 @@ export type SuggestionStatus = "queued" | "running" | "done" | "failed";
 
 export interface SuggestionItem {
   id: string;
+  /** 1が最優先 */
+  rank: number;
   title: string;
   rationale: string;
   evidence_review_ids: string[];
@@ -175,8 +177,10 @@ export interface SuggestionItem {
   steps: string[];
   prompt: string;
   effort: "S" | "M" | "L";
-  decision: "adopted" | "dismissed" | null;
+  decision: SuggestionDecision;
 }
+
+export type SuggestionDecision = "adopted" | "skipped" | null;
 
 export interface Suggestion {
   id: string;
@@ -185,6 +189,9 @@ export interface Suggestion {
   /** 作成中に出す「レビュー5件、ファイル12個を読んでいます」の数 */
   review_count: number | null;
   file_count: number | null;
+  /** GitHubのリポジトリを読めたか。入力を集め終わるまでは null */
+  repo_read: boolean | null;
+  failure_reason: "ai_unavailable" | "invalid_output" | null;
   overall: string | null;
   items: SuggestionItem[];
 }
@@ -196,8 +203,10 @@ export interface UpdateLog {
   title: string;
   body: string;
   change_url: string | null;
-  created_at: string;
-  review_ids: string[];
+  author: { id: string; display_name: string };
+  /** 対応したレビューの数 */
+  review_count: number;
+  published_at: string;
 }
 
 export interface UpdateLogInput {

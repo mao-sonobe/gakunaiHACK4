@@ -54,10 +54,13 @@ const done: Suggestion = {
   created_at: "2026-12-16T00:00:00Z",
   review_count: 2,
   file_count: 5,
+  repo_read: true,
+  failure_reason: null,
   overall: "登録まわりの分かりにくさが目立ちます",
   items: [
     {
       id: "7",
+      rank: 1,
       title: "登録のあとに完了メッセージを出す",
       rationale: "2人が登録できたか分からなかったと書いています",
       evidence_review_ids: ["88"],
@@ -99,18 +102,18 @@ describe("S-08 改善タブ", () => {
     expect(calls.filter((c) => c.key === "POST /projects/ofukuro/suggestions")).toHaveLength(1);
   });
 
-  it("今日の回数を使い切ったら、ボタンを押せない", async () => {
+  it("月の上限に達したら、理由を出してボタンを押せなくする", async () => {
     mockFetch({
       "GET /auth/me": loggedIn,
       "GET /projects/ofukuro": () => ({ status: 200, body: { data: project } }),
       "GET /projects/ofukuro/suggestions": () => ({
         status: 200,
-        body: { data: [done], meta: { remaining_today: 0 } },
+        body: { data: [done], meta: { remaining_today: 0, limit_reason: "monthly" } },
       }),
       "GET /projects/ofukuro/update-logs": () => ({ status: 200, body: { data: [] } }),
     });
     renderAt("/projects/ofukuro/dashboard?tab=improve");
-    expect(await screen.findByText("今日はあと0回作れます")).toBeInTheDocument();
+    expect(await screen.findByText("今月はAIの利用上限に達しました")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "改善提案を作る" })).toBeDisabled();
     expect(screen.getByText(/候補1件/)).toBeInTheDocument();
   });
@@ -162,11 +165,13 @@ describe("S-11 AI改善提案", () => {
       "GET /projects/ofukuro": () => ({ status: 200, body: { data: project } }),
       "GET /suggestions/45": () => ({
         status: 200,
-        body: { data: { ...done, status: "failed", items: [] } },
+        body: { data: { ...done, status: "failed", failure_reason: "ai_unavailable", items: [] } },
       }),
     });
     renderAt("/projects/ofukuro/suggestions/45");
-    expect(await screen.findByRole("alert")).toHaveTextContent("届いたレビューはそのまま読めます");
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("AIのサービスにつながりませんでした");
+    expect(alert).toHaveTextContent("届いたレビューはそのまま読めます");
   });
 });
 
@@ -176,6 +181,7 @@ describe("S-10 更新ログ", () => {
       checkUpdateLogInput({ title: " ", body: "", change_url: "http://x", review_ids: [] }),
     ).toEqual({
       title: "タイトルを入力してください",
+      body: "本文を入力してください",
       change_url: "https://で始まるURLを入力してください",
     });
   });
@@ -201,17 +207,7 @@ describe("S-10 更新ログ", () => {
       }),
       "POST /projects/ofukuro/update-logs": () => ({
         status: 201,
-        body: {
-          data: {
-            id: "1",
-            title: "t",
-            body: "",
-            change_url: null,
-            created_at: "2026-12-16T00:00:00Z",
-            review_ids: ["88"],
-          },
-          meta: { notified_count: 1 },
-        },
+        body: { data: { id: "1", notified_reviewers: 1 } },
       }),
     });
     renderAt("/projects/ofukuro/update-logs/new");
@@ -222,6 +218,7 @@ describe("S-10 更新ログ", () => {
     expect(screen.getAllByRole("checkbox")).toHaveLength(1);
 
     await user.type(screen.getByLabelText(/タイトル/), "完了メッセージを出すようにした");
+    await user.type(screen.getByLabelText(/^本文/), "登録のあとに表示を足しました");
     await user.click(box);
     await user.click(screen.getByRole("button", { name: "投稿する" }));
     expect(await screen.findByText("1人のレビュアーに通知しました。")).toBeInTheDocument();
@@ -229,7 +226,7 @@ describe("S-10 更新ログ", () => {
       const sent = calls.find((c) => c.key === "POST /projects/ofukuro/update-logs");
       expect(body(sent?.init)).toEqual({
         title: "完了メッセージを出すようにした",
-        body: "",
+        body: "登録のあとに表示を足しました",
         change_url: "",
         review_ids: ["88"],
       });
