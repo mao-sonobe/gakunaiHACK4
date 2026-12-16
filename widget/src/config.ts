@@ -2,7 +2,7 @@
 export type WidgetConfig = {
   key: string;
   apiBase: string; // 例: https://<platform>/api
-  scriptBase: string; // widget-shot.js を読む場所
+  scriptBase: string; // widget-shot.jsを読む場所
   tracking: boolean; // data-fbp-tracking="off" で行動ログを取らない
   consentNone: boolean; // data-fbp-consent="none"：作品側で同意を取っているので表示しない
   spa: boolean; // data-fbp-spa="off" で画面遷移を拾わない

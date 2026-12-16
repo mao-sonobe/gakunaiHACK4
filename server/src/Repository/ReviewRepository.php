@@ -51,7 +51,7 @@ final class ReviewRepository
         return (int)$this->pdo->lastInsertId();
     }
 
-    /** @param array<string, mixed> $fields EDITABLE の項目だけ */
+    /** @param array<string, mixed> $fields EDITABLEの項目だけ */
     public function updateFields(int $id, array $fields): void
     {
         $fields = array_intersect_key($fields, array_flip(self::EDITABLE));
@@ -98,7 +98,7 @@ final class ReviewRepository
         $this->pdo->prepare('UPDATE projects SET review_count = review_count + 1 WHERE id = ?')->execute([$projectId]);
     }
 
-    /** 同時に提出されても二重に解放しないよう、作品の行をロックする（docs/08_business_rules.md の1.4） @param list<int> $projectIds */
+    /** 同時に提出されても二重に解放しないよう、作品の行をロックする（docs/08_business_rules.mdの1.4） @param list<int> $projectIds */
     public function lockProjects(array $projectIds): void
     {
         $ids = array_values(array_unique(array_map('intval', $projectIds)));

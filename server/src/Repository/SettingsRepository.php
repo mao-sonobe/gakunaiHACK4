@@ -6,7 +6,7 @@ namespace Fbp\Repository;
 
 use PDO;
 
-/** settings テーブルの値（JSON）を読む（docs/03_database.md の3.19） */
+/** settingsテーブルの値（JSON）を読む（docs/03_database.mdの3.19） */
 final class SettingsRepository
 {
     public function __construct(private PDO $pdo)

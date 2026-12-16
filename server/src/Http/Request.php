@@ -19,7 +19,7 @@ final class Request
         public readonly array $query = [],
         public readonly array $headers = [],
         public readonly string $body = '',
-        /** @var array<string, mixed> multipart のフォーム（$_POST） */
+        /** @var array<string, mixed> multipartのフォーム（$_POST） */
         public readonly array $form = [],
         /** @var array<string, mixed> アップロード（$_FILES） */
         public readonly array $files = [],

@@ -1,4 +1,4 @@
-// session_uid とレビュー用トークン。トークンは URL から消してから使う（docs/06_widget.md の4章）
+// session_uidとレビュー用トークン。トークンはURLから消してから使う（docs/06_widget.mdの4章）
 const TOKEN_KEY = "__fbp_t";
 const UID_KEY = "__fbp_uid";
 

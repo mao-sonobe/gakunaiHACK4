@@ -1,4 +1,4 @@
-// プラットフォームへの送信。Cookie は使わない（docs/04_api.md）
+// プラットフォームへの送信。Cookieは使わない（docs/04_api.md）
 import type { WidgetConfig } from "./config";
 import type { BehaviorEvent } from "./tracker/queue";
 
@@ -39,7 +39,7 @@ export function createApi(cfg: WidgetConfig, token: string | null) {
           consent: "unknown",
         })
       ).data,
-    /** 行動ログ。ページを離れるときは sendBeacon（text/plain なのでプリフライトなし） */
+    /** 行動ログ。ページを離れるときはsendBeacon（text/plainなのでプリフライトなし） */
     events: async (sessionUid: string, events: BehaviorEvent[], beacon: boolean) => {
       const body = JSON.stringify({
         widget_key: cfg.key,
