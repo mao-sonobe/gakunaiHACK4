@@ -35,10 +35,19 @@ final class UserRepository
         return (bool)$st->fetchColumn();
     }
 
-    public function create(string $email, string $passwordHash, string $displayName, string $affiliation): int
+    /** 同じメールがすでにあるとき（同時の登録など）は null */
+    public function create(string $email, string $passwordHash, string $displayName, string $affiliation): ?int
     {
-        $this->pdo->prepare('INSERT INTO users (email, password_hash, display_name, affiliation) VALUES (?, ?, ?, ?)')
-            ->execute([$email, $passwordHash, $displayName, $affiliation]);
+        try {
+            $this->pdo->prepare('INSERT INTO users (email, password_hash, display_name, affiliation) VALUES (?, ?, ?, ?)')
+                ->execute([$email, $passwordHash, $displayName, $affiliation]);
+        } catch (\PDOException $e) {
+            // 1062 = 重複キー（uq_users_email）
+            if (($e->errorInfo[1] ?? null) === 1062) {
+                return null;
+            }
+            throw $e;
+        }
         return (int)$this->pdo->lastInsertId();
     }
 
