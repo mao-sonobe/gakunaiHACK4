@@ -12,6 +12,7 @@ export function startTracker(queue: Queue, host: HTMLElement | null, opts: { spa
   let path = currentPath();
   let enteredAt = Date.now();
   let reached = new Set<number>();
+  let away = false;
   const now = () => Date.now();
 
   const pageview = () => queue.push({ t: "pageview", path, at: now() });
@@ -20,7 +21,7 @@ export function startTracker(queue: Queue, host: HTMLElement | null, opts: { spa
   const onRoute = () => {
     const next = currentPath();
     if (next === path) return;
-    leave();
+    if (!away) leave();
     path = next;
     enteredAt = now();
     reached = new Set();
@@ -52,13 +53,20 @@ export function startTracker(queue: Queue, host: HTMLElement | null, opts: { spa
     }
   };
 
+  // タブを閉じるときはvisibilitychangeとpagehideの両方が起きる。次に見えるまで、leaveは1回だけ記録する
   const onHide = () => {
-    if (document.visibilityState === "hidden") {
-      leave();
-      enteredAt = now();
-      void queue.flush(true);
-    }
+    if (away) return;
+    leave();
+    away = true;
+    void queue.flush(true);
   };
+  // 戻ってきたら、その時点から滞在時間を数え直す（pageviewは出し直さない）
+  const onShow = () => {
+    if (!away) return;
+    away = false;
+    enteredAt = now();
+  };
+  const onVisibility = () => (document.visibilityState === "hidden" ? onHide() : onShow());
 
   // SPAの画面遷移：pushStateとreplaceStateを包み、popstateとhashchangeも見る
   const restore: Array<() => void> = [];
@@ -78,8 +86,9 @@ export function startTracker(queue: Queue, host: HTMLElement | null, opts: { spa
   const passive = { capture: true, passive: true } as const;
   addEventListener("pointerdown", onPointer, passive);
   addEventListener("scroll", onScroll, { passive: true });
-  document.addEventListener("visibilitychange", onHide);
+  document.addEventListener("visibilitychange", onVisibility);
   addEventListener("pagehide", onHide);
+  addEventListener("pageshow", onShow);
 
   pageview();
   onScroll();
@@ -90,7 +99,8 @@ export function startTracker(queue: Queue, host: HTMLElement | null, opts: { spa
     removeEventListener("hashchange", onRoute);
     removeEventListener("pointerdown", onPointer, passive);
     removeEventListener("scroll", onScroll);
-    document.removeEventListener("visibilitychange", onHide);
+    document.removeEventListener("visibilitychange", onVisibility);
     removeEventListener("pagehide", onHide);
+    removeEventListener("pageshow", onShow);
   };
 }

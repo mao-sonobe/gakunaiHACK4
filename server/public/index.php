@@ -119,19 +119,20 @@ try {
     // 開発ではstorage/mail/ に書き出し、本番はSMTP（config.phpのmail.driver）
     $mailer = MailerFactory::make($config, $root, $clock);
     $notificationService = new NotificationService(new NotificationRepository($pdo), $mailer, $config, $clock);
-    $projectController = new ProjectController(new ProjectService($projectRepository, $config), $auth);
+    $github = new HttpGitHubClient((string)$config->get('github.token', ''));
+    $projectController = new ProjectController(new ProjectService($projectRepository, $config, $github), $auth);
+    $settingsRepository = new SettingsRepository($pdo);
+    $unlockService = new UnlockService(new UnlockRepository($pdo), $settingsRepository);
     $memberController = new MemberController(
-        new MemberService($projectRepository, new InviteRepository($pdo), $mailer, $config, $clock),
+        new MemberService($projectRepository, new InviteRepository($pdo), $mailer, $config, $clock, new RateLimiter(new RateLimitRepository($pdo), $clock), $unlockService),
         $auth,
     );
     $repoController = new RepoController(
-        new RepoSyncService($projectRepository, new RepoSnapshotRepository($pdo), new HttpGitHubClient((string)$config->get('github.token', '')), $clock),
+        new RepoSyncService($projectRepository, new RepoSnapshotRepository($pdo), $github, $clock, new RateLimiter(new RateLimitRepository($pdo), $clock), $config),
         $auth,
     );
 
     $reviewRepository = new ReviewRepository($pdo);
-    $settingsRepository = new SettingsRepository($pdo);
-    $unlockService = new UnlockService(new UnlockRepository($pdo), $settingsRepository);
     $reviewService = new ReviewService(
         $reviewRepository,
         $projectRepository,

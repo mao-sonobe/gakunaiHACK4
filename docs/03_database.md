@@ -185,9 +185,9 @@ erDiagram
 | project_id | BIGINT U | |
 | fetched_at | DT(3) | |
 | default_branch | VARCHAR(100) | |
-| last_commit_at | DT(3) NULL | |
-| commits_last_30d | INT U | 直近30日のコミット数 |
-| is_public | TINYINT(1) | 取得時点で公開か |
+| last_commit_at | DT(3) NULL | 既定のブランチの最新のコミットの日時（ほかのブランチへのpushは数えない）。空のリポジトリはNULL |
+| commits_last_30d | INT U | 既定のブランチの、直近30日のコミット数 |
+| is_public | TINYINT(1) NULL | 取得時点で公開か。通信に失敗して分からなかったときはNULL |
 | error | VARCHAR(255) NULL | 取得に失敗した理由 |
 
 継続度の分析に使うので、上書きせず履歴として残します。`INDEX(project_id, fetched_at)`
@@ -395,6 +395,7 @@ IPアドレスとユーザーエージェントの生の値は保存しません
 | payload | JSON | 表示に使う値（作品名、リンク先など） |
 | read_at | DT(3) NULL | |
 | emailed_at | DT(3) NULL | |
+| email_failed_at | DT(3) NULL | メールを送れなかった時刻。時間をおいてもう一度試す |
 
 `INDEX(user_id, read_at, created_at)`
 

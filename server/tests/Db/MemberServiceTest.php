@@ -7,12 +7,20 @@ namespace Fbp\Tests\Db;
 use DateTimeImmutable;
 use DateTimeZone;
 use Fbp\Http\HttpException;
+use Fbp\Mail\FileMailer;
 use Fbp\Mail\Mailer;
+use Fbp\Mail\MailerFactory;
+use Fbp\Mail\UnavailableMailer;
 use Fbp\Repository\InviteRepository;
 use Fbp\Repository\ProjectRepository;
+use Fbp\Repository\RateLimitRepository;
+use Fbp\Repository\SettingsRepository;
+use Fbp\Repository\UnlockRepository;
 use Fbp\Repository\UserRepository;
 use Fbp\Service\MemberService;
 use Fbp\Service\ProjectService;
+use Fbp\Service\RateLimiter;
+use Fbp\Service\UnlockService;
 use Fbp\Support\Clock;
 use Fbp\Support\Config;
 
@@ -34,12 +42,15 @@ final class MemberServiceTest extends DbTestCase
                 $this->sent[] = ['to' => $to, 'subject' => $subject, 'body' => $body];
             }
         };
+        $clock = new Clock(new DateTimeImmutable($now, new DateTimeZone('UTC')));
         return new MemberService(
             new ProjectRepository($this->pdo),
             new InviteRepository($this->pdo),
             $mailer,
-            new Config(['app' => ['url' => 'http://localhost:8080']]),
-            new Clock(new DateTimeImmutable($now, new DateTimeZone('UTC'))),
+            new Config(['app' => ['url' => 'http://localhost:8080'], 'limits' => ['invites_per_day' => 3]]),
+            $clock,
+            new RateLimiter(new RateLimitRepository($this->pdo), $clock),
+            new UnlockService(new UnlockRepository($this->pdo), new SettingsRepository($this->pdo)),
         );
     }
 
@@ -104,9 +115,16 @@ final class MemberServiceTest extends DbTestCase
         } catch (HttpException $e) {
             self::assertSame(404, $e->status);
         }
-        $this->service()->accept($token, $b);
+        // 招待したアドレスと違うアカウントでは受けられない
         try {
             $this->service()->accept($token, $c);
+            self::fail('別の人が受けられました');
+        } catch (HttpException $e) {
+            self::assertSame(404, $e->status);
+        }
+        $this->service()->accept($token, $b);
+        try {
+            $this->service()->accept($token, $b);
             self::fail('2回使えました');
         } catch (HttpException $e) {
             self::assertSame(404, $e->status);
@@ -128,6 +146,42 @@ final class MemberServiceTest extends DbTestCase
             }
         }
         self::assertSame([], $this->sent);
+    }
+
+    public function test削除された作品の招待は受けられずメンバーにもならない(): void
+    {
+        $owner = $this->user('a@stu.example.ac.jp');
+        $p = $this->project($owner);
+        $this->service()->invite($p['slug'], $owner, ['email' => 'b@stu.example.ac.jp']);
+        $this->pdo->prepare('UPDATE projects SET deleted_at = NOW(3) WHERE id = ?')->execute([$p['id']]);
+        $b = $this->user('b@stu.example.ac.jp');
+        try {
+            $this->service()->accept($this->tokenFromMail(), $b);
+            self::fail('例外が出ませんでした');
+        } catch (HttpException $e) {
+            self::assertSame(404, $e->status);
+        }
+        self::assertNull($this->roleOf($p, $b));
+    }
+
+    public function test招待は1人1日の回数まで(): void
+    {
+        $owner = $this->user('a@stu.example.ac.jp');
+        $p = $this->project($owner);
+        for ($i = 0; $i < 3; $i++) {
+            $this->service()->invite($p['slug'], $owner, ['email' => "u{$i}@stu.example.ac.jp"]);
+        }
+        $this->expectExceptionMessage('回数の上限に達しました');
+        $this->service()->invite($p['slug'], $owner, ['email' => 'u3@stu.example.ac.jp']);
+    }
+
+    public function testメールの設定がなければ本番では送れないと返す(): void
+    {
+        $clock = new Clock();
+        self::assertInstanceOf(UnavailableMailer::class, MailerFactory::make(new Config([]), '/tmp', $clock));
+        self::assertInstanceOf(FileMailer::class, MailerFactory::make(new Config(['app' => ['secure_cookie' => false]]), '/tmp', $clock));
+        $this->expectException(HttpException::class);
+        (new UnavailableMailer())->send('a@example.com', 's', 'b');
     }
 
     public function test非公開の作品はメンバー以外には404(): void
