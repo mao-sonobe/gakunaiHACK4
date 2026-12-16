@@ -71,7 +71,7 @@ cd widget && npm install && npm run dev    # :5174、examples/ のサンプル�
 
 ### 2.3 本番に合わせる
 
-- 手元と本番（EC2）は同じ`docker/php/Dockerfile`を使います
+- 手元は`docker/php/Dockerfile`（ソースをマウントする）、本番（EC2）は`docker/php/Dockerfile.prod`（ソースをイメージに入れる）を使います。PHPのバージョンと拡張はそろえます
 - PHPの拡張は一般的なもの（`pdo_mysql`、`mbstring`、`gd`、`curl`、`json`、`fileinfo`）だけにします。共用サーバーに移すことになっても動くようにするためです
 
 ## 3. コーディング規約
@@ -132,17 +132,10 @@ cd widget && npm install && npm run dev    # :5174、examples/ のサンプル�
 ## 6. ビルドとデプロイ
 
 ```bash
-make build    # web と widget をビルドし、server/ と合わせて dist/ にまとめる
-make package  # dist/ を zip にする（SFTPで上げる用）
+make build    # webとwidgetをビルドし、server/public/に入れる（手元で確かめるとき）
 ```
 
-`dist/`の中身：
-
-```
-dist/
-├── public/   # → サーバーの公開ディレクトリへ
-└── app/      # → 公開ディレクトリの外へ（src, migrations, bin, vendor, config.sample.php）
-```
+本番では、`docker/php/Dockerfile.prod`の中で同じビルドをします。サーバーに`dist/`を送る必要はありません。共用サーバーに移すときは、`server/`をSFTPで上げ、`public/`だけを公開ディレクトリに、ほか（`src`、`migrations`、`bin`、`vendor`、`config`、`storage`）はその外に置きます。
 
 デプロイの手順は[02_architecture.md](02_architecture.md)の5.2です。EC2の条件（6章）が分かったら`README.md`に詳しく書きます。
 

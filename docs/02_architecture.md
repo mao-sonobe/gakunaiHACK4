@@ -67,7 +67,7 @@ flowchart LR
 | HTTPS | Caddy（Let's Encryptの証明書を自動で取る） | 設定が少なく、証明書の更新を忘れない | nginx + certbot |
 | サーバー言語 | PHP 8.1以上（フレームワークなし、Composer） | 最初は石橋先生の共用サーバー（PHPのみ）を前提に作り始めた。EC2とDockerに変えた今も、作った分を生かしてPHPで進める。HTTPの処理は常駐なしでも動く作りを保ち、共用サーバーにも移せるようにする | Python（Flask、FastAPI）、Node.js。AIや分析の部分だけPythonのコンテナに分けることもできる |
 | ルーティング | `public/index.php`に全リクエストを集め、自前の小さなルーターで振り分ける | `.htaccess`の`mod_rewrite`だけで動く | — |
-| DB | MySQL 5.7以上またはMariaDB 10.3以上。PDOで接続 | 共用サーバーで一般的。PDOならSQLiteにも切り替えやすい | SQLite（MySQLが使えない場合） |
+| DB | MariaDB 10.6（コンテナ）。PDOで接続 | 手元と本番で同じものを使える。共用サーバーでも一般的なMySQL系なので、移すときも書き換えが少ない | MySQL 8.0 |
 | フロントエンド | React 18 + TypeScript + Vite | チームが慣れている。ビルドすると静的ファイルになるので、webコンテナから配れる | — |
 | UIの部品 | Tailwind CSS + 自前の部品 | 依存を増やさず、デザインをそろえやすい | — |
 | 状態管理・通信 | TanStack Query | APIの取得とキャッシュを任せられる | fetchのみ |
@@ -159,7 +159,7 @@ LLMの応答には数十秒かかることがあります。APIは「受け付�
 
 ### 5.1 EC2の構成
 
-`compose.prod.yml`（手元用の`docker-compose.yml`に、本番用の設定を足したもの）で次のコンテナを動かします。
+`compose.prod.yml`で次のコンテナを動かします。手元用の`docker-compose.yml`とは別のファイルで、重ねずに`compose.prod.yml`だけを指定します。
 
 | コンテナ | 中身 | 外に開くか |
 | --- | --- | --- |
@@ -169,6 +169,8 @@ LLMの応答には数十秒かかることがあります。APIは「受け付�
 | scheduler | 1分ごとに`php bin/cron.php`を動かし、5.3の定期処理のうち時間が来たものを実行する | 開かない |
 | db | MariaDB 10.6。データはボリュームに保存する | 開かない |
 
+- 画面（`web/`）とウィジェット（`widget/`）のビルド結果と`server/vendor/`はGitに入れないので、`docker/php/Dockerfile.prod`のビルドの中で`npm run build`と`composer install --no-dev`をして、イメージに入れます
+- webから見た接続元は、すべてproxyのIPアドレスになります。接続元のIPアドレスを使う処理（IPごとの回数制限など）を作るときは、Caddyが付ける`X-Forwarded-For`を、接続元がproxyのときだけ信じます。HTTPSかどうかも`X-Forwarded-Proto`で見ます。今のログインの回数制限はメールアドレスごと、ウィジェットはオリジンごとに数えるので、IPアドレスは使いません
 - 設定ファイル（`config.php`）とAPIキーはEC2の中にだけ置き、リポジトリには入れません
 - アップロード画像とログは、ボリュームに保存します
 - EC2のセキュリティグループで開けるのは、22（SSH、接続元を絞る）、80、443だけです
@@ -176,8 +178,8 @@ LLMの応答には数十秒かかることがあります。APIは「受け付�
 ### 5.2 デプロイの手順
 
 1. EC2にSSHで入り、リポジトリを`git pull`する
-2. `docker compose -f compose.prod.yml up -d --build`
-3. DBを変えたときは`docker compose exec web php bin/migrate.php`
+2. `docker compose -f compose.prod.yml up -d --build`（画面、ウィジェット、PHPのライブラリのビルドもこの中で行う）
+3. DBを変えたときは`docker compose -f compose.prod.yml exec web php bin/migrate.php`
 
 慣れてきたら、GitHub Actionsから同じ手順を動かす形にします。手順は[11_dev_guide.md](11_dev_guide.md)と`README.md`に書きます。
 
@@ -189,9 +191,22 @@ LLMの応答には数十秒かかることがあります。APIは「受け付�
 | 行動ログ集計 | 1時間に1回 | 生ログを作品・画面・日ごとに集計する |
 | 行動ログ削除 | 1日1回 | 180日より古い生ログを消す |
 | 思い出し通知 | 1日1回 | 最終更新から30日たった作品の作者に通知する |
-| バックアップ | 1日1回 | DBをダンプして保存する |
+| バックアップ | 1日1回 | DBをダンプし、EC2の外にも保存する（下の「バックアップ」） |
 
-schedulerコンテナが動かします。二重に動かないよう、`jobs`テーブルで最終実行時刻と実行中かどうかを管理します。共用サーバーに移したときは、APIへのアクセス時か、外からの`/api/cron/run`で同じ処理を動かします。
+schedulerコンテナが動かします。二重に動かないよう、`jobs`テーブルで最終実行時刻と実行中かどうかを管理します（[03_database.md](03_database.md)の3.19）。共用サーバーに移したときは、APIへのアクセス時か、外からの`/api/cron/run`で同じ処理を動かします。
+
+#### バックアップ
+
+webのイメージにはDBをダンプする道具がないので、dbコンテナの`mariadb-dump`を使い、EC2のcronから1日1回動かします。
+
+```bash
+docker compose -f compose.prod.yml exec -T db sh -c 'exec mariadb-dump --single-transaction -ufbp -p"$MARIADB_PASSWORD" fbp' | gzip > backup/fbp-$(date +%F).sql.gz
+```
+
+- 同じEC2の中だけに置くと、インスタンスが壊れたときにデータを失うので、EC2の外にも送ります。送り先（S3など）は6章の確認が済んだら決めます
+- 送り先が決まるまでは、運営が週に1回、ダンプを手元にコピーします。個人情報が入るので、リポジトリや共有フォルダには置きません
+- 付箋のスクリーンショット（`uploads`のボリューム）も同じ日に固めて送ります
+- 戻せるかを、公開の前に1度、手元のDBで確かめます
 
 ## 6. EC2について確認が必要なこと
 
