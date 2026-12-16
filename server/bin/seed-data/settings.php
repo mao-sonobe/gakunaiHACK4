@@ -12,6 +12,8 @@ return [
     'ai.daily_limit_per_project' => 3,
     'ai.model' => 'claude-sonnet-5-5',
     'tracking.retention_days' => 180,
-    'reminder.days_since_update' => 30,
+    'reminder.days_since_update' => 14,
+    'reminder.interval_days' => 30,
+    'project.dormant_days' => 90,
     'mcp.per_minute' => 30,
 ];

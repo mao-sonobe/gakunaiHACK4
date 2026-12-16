@@ -430,7 +430,9 @@ IPアドレスとユーザーエージェントの生の値は保存しません
 | `ai.daily_limit_per_project` | `3` | |
 | `ai.model` | `"claude-sonnet-5-5"` | 導入時にAnthropicのドキュメントで最新のモデル名を確認する |
 | `tracking.retention_days` | `180` | |
-| `reminder.days_since_update` | `30` | |
+| `reminder.days_since_update` | `14` | 最後の活動からこの日数なにもなければ、止まりそうな作品として通知する（[08_business_rules.md](08_business_rules.md)の4.1） |
+| `reminder.interval_days` | `30` | 同じ作品への通知の間隔 |
+| `project.dormant_days` | `90` | 最後の活動からこの日数なにもなければ休止中 |
 | `mcp.per_minute` | `30` | MCP（`/api/mcp`）を1人が1分に呼べる回数 |
 
 `jobs`：`name`（主キー）、`last_started_at`、`last_finished_at`、`last_status`、`last_error`。`last_finished_at`が`last_started_at`より前（またはNULL）なら実行中とみなし、次を始めません。行を`FOR UPDATE`で押さえてから確かめます。処理の途中で落ちたときに永久に止まらないよう、`last_started_at`から決まった時間（`config.php`の`jobs.stale_sec`、既定30分。GitHub同期は長め）が過ぎたら、止まったものとみなして次を始めます。
