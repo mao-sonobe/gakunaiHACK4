@@ -35,6 +35,7 @@ return [
         'password_min' => 10,
         'display_name_max' => 50,
         'session_lifetime_sec' => 14 * 24 * 3600,
+        'invite_valid_days' => 7,
     ],
     // 大学のメールのドメイン（docs/04_api.md の POST /auth/register）
     'campus_email_domains' => ['stu.example.ac.jp'],

@@ -93,6 +93,14 @@ final class ProjectRepository
         return $st->fetch() ?: null;
     }
 
+    /** @return array<string, mixed>|null */
+    public function findById(int $id): ?array
+    {
+        $st = $this->pdo->prepare('SELECT * FROM projects WHERE id = ? AND deleted_at IS NULL');
+        $st->execute([$id]);
+        return $st->fetch() ?: null;
+    }
+
     public function memberRole(int $projectId, int $userId): ?string
     {
         $st = $this->pdo->prepare('SELECT role FROM project_members WHERE project_id = ? AND user_id = ?');

@@ -4,17 +4,21 @@ declare(strict_types=1);
 
 // すべての /api/* の入口（docs/02_architecture.md の5.1）
 use Fbp\Controller\AuthController;
+use Fbp\Controller\MemberController;
 use Fbp\Controller\ProjectController;
 use Fbp\Controller\SystemController;
 use Fbp\Http\App;
 use Fbp\Http\Csrf;
 use Fbp\Http\Request;
 use Fbp\Http\Router;
+use Fbp\Mail\FileMailer;
+use Fbp\Repository\InviteRepository;
 use Fbp\Repository\ProjectRepository;
 use Fbp\Repository\RateLimitRepository;
 use Fbp\Repository\SystemRepository;
 use Fbp\Repository\UserRepository;
 use Fbp\Service\AuthService;
+use Fbp\Service\MemberService;
 use Fbp\Service\PasswordPolicy;
 use Fbp\Service\ProjectService;
 use Fbp\Service\RateLimiter;
@@ -58,7 +62,13 @@ $auth = new AuthService(
 );
 $system = new SystemController(new SystemRepository($pdo));
 $authController = new AuthController($auth, $csrf);
-$projectController = new ProjectController(new ProjectService(new ProjectRepository($pdo), $config), $auth);
+$projectRepository = new ProjectRepository($pdo);
+$projectController = new ProjectController(new ProjectService($projectRepository, $config), $auth);
+// SMTPを入れるまでは storage/mail/ に書き出す
+$memberController = new MemberController(
+    new MemberService($projectRepository, new InviteRepository($pdo), new FileMailer($root . '/storage/mail', $clock), $config, $clock),
+    $auth,
+);
 
 $router = new Router();
 $router->add('GET', '/health', [$system, 'health']);
@@ -71,6 +81,9 @@ $router->add('GET', '/projects', [$projectController, 'index']);
 $router->add('POST', '/projects', [$projectController, 'create']);
 $router->add('GET', '/projects/{slug}', [$projectController, 'show']);
 $router->add('PATCH', '/projects/{slug}', [$projectController, 'update']);
+$router->add('POST', '/projects/{slug}/invites', [$memberController, 'invite']);
+$router->add('POST', '/invites/{token}/accept', [$memberController, 'accept']);
+$router->add('DELETE', '/projects/{slug}/members/{userId}', [$memberController, 'remove']);
 
 $request = Request::fromGlobals(rtrim((string)$config->get('app.base_path', ''), '/') . '/api');
 (new App($router, $csrf, $logger))->handle($request)->send();
