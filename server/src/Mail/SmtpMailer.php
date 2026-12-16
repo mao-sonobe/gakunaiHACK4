@@ -6,7 +6,7 @@ namespace Fbp\Mail;
 
 use PHPMailer\PHPMailer\PHPMailer;
 
-/** 本番用：SMTPで送る（PHPMailer）。設定は config.php の mail（docs/02_architecture.md の技術選定） */
+/** 本番用：SMTPで送る（PHPMailer）。設定はconfig.phpのmail（docs/02_architecture.mdの技術選定） */
 final class SmtpMailer implements Mailer
 {
     /** @param array{host: string, port?: int, user?: string, password?: string, secure?: string, from: string, from_name?: string} $cfg */

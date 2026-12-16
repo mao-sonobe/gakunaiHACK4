@@ -10,7 +10,7 @@ describe("privacy", () => {
     expect(isTextEntry(check)).toBe(false);
     expect(isTextEntry(ta)).toBe(true);
   });
-  it("data-fbp-ignore の子孫も対象", () => {
+  it("data-fbp-ignoreの子孫も対象", () => {
     document.body.innerHTML = `<div data-fbp-ignore><p><span>個人情報</span></p></div>`;
     expect(isIgnored(document.querySelector("span"))).toBe(true);
   });

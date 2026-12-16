@@ -1,4 +1,4 @@
-// widget-shot.js：付箋を貼るときだけ読み込む。見えている範囲を撮り、幅1280pxまでの JPEG にする
+// widget-shot.js：付箋を貼るときだけ読み込む。見えている範囲を撮り、幅1280pxまでのJPEGにする
 import html2canvas from "html2canvas";
 import { isTextEntry } from "../util/privacy";
 
@@ -21,7 +21,7 @@ window.__FBP_SHOT__ = async () => {
     scale: Math.min(1, 1280 / innerWidth) * (devicePixelRatio > 1 ? 1 : 1),
     ignoreElements: (el) => el.tagName === "FBP-WIDGET",
     onclone: (doc) => {
-      // 入力欄の中身は ● にし、data-fbp-ignore は灰色で塗る（docs/06_widget.md の6.2）
+      // 入力欄の中身は ● にし、data-fbp-ignoreは灰色で塗る（docs/06_widget.mdの6.2）
       doc.querySelectorAll("input, textarea, select, [contenteditable]").forEach((el) => {
         if (!isTextEntry(el)) return;
         if (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement) el.value = el.value ? "●".repeat(Math.min(el.value.length, 12)) : "";

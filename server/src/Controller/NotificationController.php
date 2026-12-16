@@ -34,7 +34,7 @@ final class NotificationController
         $b = $request->json();
         if (array_key_exists('notify_email', $b)) {
             if (!is_bool($b['notify_email'])) {
-                throw HttpException::validation(['notify_email' => 'true か false で送ってください']);
+                throw HttpException::validation(['notify_email' => 'trueかfalseで送ってください']);
             }
             $this->notifications->setEmail($user, $b['notify_email']);
         }

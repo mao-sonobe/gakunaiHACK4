@@ -1,4 +1,4 @@
-# HTTPS を受けて web に渡す。証明書は Caddy が自動で取って更新する
+# HTTPSを受けてwebに渡す。証明書はCaddyが自動で取って更新する
 {$SITE_ADDRESS} {
 	encode gzip
 	reverse_proxy web:80

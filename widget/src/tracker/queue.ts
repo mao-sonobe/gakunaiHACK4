@@ -1,4 +1,4 @@
-// 送信待ちのキュー（docs/06_widget.md の5.3）：5秒ごとか20件たまったら送る。1セッション500件まで。失敗したら1回だけ再送して捨てる
+// 送信待ちのキュー（docs/06_widget.mdの5.3）：5秒ごとか20件たまったら送る。1セッション500件まで。失敗したら1回だけ再送して捨てる
 export type BehaviorEvent =
   | { t: "pageview"; path: string; at: number }
   | { t: "click"; path: string; sel: string; x: number; y: number; at: number }

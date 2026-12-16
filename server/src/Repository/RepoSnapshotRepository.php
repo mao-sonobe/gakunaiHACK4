@@ -6,7 +6,7 @@ namespace Fbp\Repository;
 
 use PDO;
 
-/** repo_snapshots への記録と、projects の最終コミット日の更新（docs/03_database.md の3.6） */
+/** repo_snapshotsへの記録と、projectsの最終コミット日の更新（docs/03_database.mdの3.6） */
 final class RepoSnapshotRepository
 {
     public function __construct(private PDO $pdo)

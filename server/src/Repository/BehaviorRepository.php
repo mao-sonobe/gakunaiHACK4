@@ -6,7 +6,7 @@ namespace Fbp\Repository;
 
 use PDO;
 
-/** 行動ログ（docs/03_database.md の3.12〜3.13、docs/06_widget.md の5章） */
+/** 行動ログ（docs/03_database.mdの3.12〜3.13、docs/06_widget.mdの5章） */
 final class BehaviorRepository
 {
     public function __construct(private PDO $pdo)
@@ -30,7 +30,7 @@ final class BehaviorRepository
         return (int)$st->fetchColumn();
     }
 
-    /** まとめて1回の INSERT にする（docs/04_api.md の POST /widget/events） @param list<array<string, mixed>> $rows */
+    /** まとめて1回のINSERTにする（docs/04_api.mdのPOST /widget/events） @param list<array<string, mixed>> $rows */
     public function insertEvents(int $projectId, int $sessionId, array $rows): void
     {
         if ($rows === []) {
@@ -54,7 +54,7 @@ final class BehaviorRepository
     }
 
     /**
-     * レビューを書いた人が、作品をどこまで使ったか（docs/04_api.md の behavior）
+     * レビューを書いた人が、作品をどこまで使ったか（docs/04_api.mdのbehavior）
      * @param list<int> $reviewIds
      * @return array<int, array{reached_pages: list<string>, duration_sec: int}>
      */
