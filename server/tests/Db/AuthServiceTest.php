@@ -150,4 +150,24 @@ final class AuthServiceTest extends DbTestCase
         // 15分たてば、正しいパスワードで入れる
         self::assertSame('A', $this->auth('2026-12-15 03:16:00')->login('a@example.com', 'correct horse battery')['display_name']);
     }
+
+    public function testプロフィールは確かめてから保存し入力エラーなら何も変えない(): void
+    {
+        $auth = $this->auth('2026-12-15 03:00:00', ['display_name_max' => 50, 'bio_max' => 300]);
+        $u = $auth->register('s2512345@stu.example.ac.jp', 'correct horse battery', 'まお');
+        foreach ([['display_name' => ['x']], ['bio' => 1], ['grade' => '3.5'], ['grade' => 7], ['grade' => true], ['display_name' => null], ['display_name' => ' ']] as $bad) {
+            try {
+                $auth->checkProfile($u, $bad);
+                self::fail('入力エラーになるはず：' . json_encode($bad));
+            } catch (HttpException $e) {
+                self::assertSame(422, $e->status);
+            }
+        }
+        $saved = $auth->saveProfile($u, $auth->checkProfile($u, ['grade' => '3', 'bio' => ' よろしく ']));
+        self::assertSame('まお', $saved['display_name']);
+        self::assertSame(3, (int)$saved['grade']);
+        self::assertSame('よろしく', $saved['bio']);
+        self::assertNull($auth->checkProfile($saved, ['bio' => ''])['bio']);
+        self::assertNull($auth->checkProfile($saved, ['bio' => null])['bio']);
+    }
 }

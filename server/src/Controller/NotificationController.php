@@ -32,12 +32,14 @@ final class NotificationController
     {
         $user = $this->auth->requireCurrentUser();
         $b = $request->json();
+        // 先に全部の項目を確かめる。どれかが入力エラーなら、メール通知の設定も変えない
+        if (array_key_exists('notify_email', $b) && !is_bool($b['notify_email'])) {
+            throw HttpException::validation(['notify_email' => 'trueかfalseで送ってください']);
+        }
+        $profile = $this->auth->checkProfile($user, $b);
         if (array_key_exists('notify_email', $b)) {
-            if (!is_bool($b['notify_email'])) {
-                throw HttpException::validation(['notify_email' => 'trueかfalseで送ってください']);
-            }
             $this->notifications->setEmail($user, $b['notify_email']);
         }
-        return Response::data(AuthController::present($this->auth->updateProfile($user, $b)));
+        return Response::data(AuthController::present($this->auth->saveProfile($user, $profile)));
     }
 }
