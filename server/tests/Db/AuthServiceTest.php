@@ -21,9 +21,9 @@ final class AuthServiceTest extends DbTestCase
     private array $data = [];
     private int $regenerated = 0;
 
-    private function auth(string $now = '2026-12-15 03:00:00'): AuthService
+    private function auth(string $now = '2026-12-15 03:00:00', array $limits = []): AuthService
     {
-        $config = new Config(['campus_email_domains' => ['stu.example.ac.jp'], 'limits' => ['login_max' => 5, 'login_window_sec' => 900]]);
+        $config = new Config(['campus_email_domains' => ['stu.example.ac.jp'], 'limits' => $limits + ['login_max' => 5, 'login_window_sec' => 900]]);
         $clock = new Clock(new DateTimeImmutable($now));
         return new AuthService(
             new UserRepository($this->pdo),
@@ -76,6 +76,53 @@ final class AuthServiceTest extends DbTestCase
         self::assertNull($auth->currentUser());
     }
 
+    public function testログインに成功すると失敗の回数は数え直しになりIDも作り直す(): void
+    {
+        $this->auth()->register('a@example.com', 'correct horse battery', 'A');
+        for ($round = 0; $round < 2; $round++) {
+            for ($i = 0; $i < 4; $i++) {
+                try {
+                    $this->auth()->login('a@example.com', 'wrong password!');
+                    self::fail('例外が出ませんでした');
+                } catch (HttpException $e) {
+                    self::assertSame(401, $e->status);
+                }
+            }
+            $this->auth()->login('a@example.com', 'correct horse battery');
+        }
+        $before = $this->regenerated;
+        $this->auth()->login('a@example.com', 'correct horse battery');
+        $this->auth()->logout();
+        self::assertSame($before + 2, $this->regenerated);
+    }
+
+    public function testメールの書き方を変えても回数制限をすり抜けられない(): void
+    {
+        $this->auth()->register('a@example.com', 'correct horse battery', 'A');
+        // DBの照合ではどちらもa@example.comに当たるが、正しいパスワードでも入れない
+        foreach (['á@example.com', 'ａ@example.com'] as $email) {
+            try {
+                $this->auth()->login($email, 'correct horse battery');
+                self::fail('例外が出ませんでした');
+            } catch (HttpException $e) {
+                self::assertSame(401, $e->status);
+            }
+        }
+    }
+
+    public function test同時の登録で重複したらnullを返す(): void
+    {
+        $users = new UserRepository($this->pdo);
+        self::assertIsInt($users->create('a@example.com', 'h', 'A', 'pending'));
+        self::assertNull($users->create('a@example.com', 'h', 'A2', 'pending'));
+    }
+
+    public function test表示名の上限は設定を大きくしてもDBの列の長さまで(): void
+    {
+        $this->expectException(HttpException::class);
+        $this->auth(limits: ['display_name_max' => 80])->register('a@example.com', 'correct horse battery', str_repeat('あ', 51));
+    }
+
     public function testログイン失敗は15分に5回まで(): void
     {
         $this->auth()->register('a@example.com', 'correct horse battery', 'A');
@@ -91,6 +138,14 @@ final class AuthServiceTest extends DbTestCase
             self::fail('6回目は止まるはずです');
         } catch (HttpException $e) {
             self::assertSame(429, $e->status);
+            // 最初の1分の枠（03:00）が期間から外れる03:16まで
+            self::assertSame(960, $e->retryAfter);
+        }
+        try {
+            $this->auth('2026-12-15 03:14:00')->login('a@example.com', 'correct horse battery');
+            self::fail('まだ止まるはずです');
+        } catch (HttpException $e) {
+            self::assertSame(120, $e->retryAfter);
         }
         // 15分たてば、正しいパスワードで入れる
         self::assertSame('A', $this->auth('2026-12-15 03:16:00')->login('a@example.com', 'correct horse battery')['display_name']);
