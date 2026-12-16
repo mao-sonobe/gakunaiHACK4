@@ -75,8 +75,9 @@ final class UnlockService
      * @param array<string, mixed> $review 提出したレビュー
      * @param array<string, mixed> $reviewer 書いた人（users の行）
      * @param list<int> $reviewerProjects 書いた人がメンバーになっている作品
+     * @return array<int, int> 1対1方式で新しく解放した件数（作品ID => 件数）
      */
-    public function afterSubmit(array $review, array $reviewer, bool $gotCredit, array $reviewerProjects): void
+    public function afterSubmit(array $review, array $reviewer, bool $gotCredit, array $reviewerProjects): array
     {
         $reviewId = (int)$review['id'];
         $projectId = (int)$review['project_id'];
@@ -84,23 +85,26 @@ final class UnlockService
             $this->unlocks->insert($reviewId, $projectId, 'exempt', null);
         }
         if ($this->mode() !== self::ONE) {
-            return;
+            return [];
         }
+        $unlocked = [];
         // B. 作品に新しいレビューが届いた：未使用のクレジットがあればすぐ解放する
-        $this->useCreditsFor($projectId);
+        $unlocked[$projectId] = $this->useCreditsFor($projectId);
         // A. 書いた人がクレジットを得た：その人が入っている各作品で、いちばん古い未解放を1件解放する
         if ($gotCredit) {
             foreach ($reviewerProjects as $p) {
                 if ($p !== $projectId) {
-                    $this->useCreditsFor($p);
+                    $unlocked[$p] = $this->useCreditsFor($p);
                 }
             }
         }
+        return array_filter($unlocked);
     }
 
-    /** 未使用のクレジットを、古い順に未解放のレビューへ割り当てる */
-    private function useCreditsFor(int $projectId): void
+    /** 未使用のクレジットを、古い順に未解放のレビューへ割り当てる。解放した件数を返す */
+    private function useCreditsFor(int $projectId): int
     {
+        $count = 0;
         $used = $this->unlocks->usedCreditIds($projectId);
         foreach ($this->unlocks->credits($projectId) as $credit) {
             if (isset($used[$credit])) {
@@ -108,9 +112,11 @@ final class UnlockService
             }
             $target = $this->unlocks->oldestLocked($projectId);
             if ($target === null) {
-                return;
+                return $count;
             }
             $this->unlocks->insert($target, $projectId, 'credit', $credit);
+            $count++;
         }
+        return $count;
     }
 }

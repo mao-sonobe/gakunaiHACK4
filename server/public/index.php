@@ -7,6 +7,7 @@ use Fbp\Controller\AuthController;
 use Fbp\Controller\MemberController;
 use Fbp\Controller\RepoController;
 use Fbp\Controller\ReviewController;
+use Fbp\Controller\NotificationController;
 use Fbp\Controller\WidgetController;
 use Fbp\Controller\FileController;
 use Fbp\GitHub\HttpGitHubClient;
@@ -18,12 +19,13 @@ use Fbp\Http\HttpException;
 use Fbp\Http\Request;
 use Fbp\Http\Response;
 use Fbp\Http\Router;
-use Fbp\Mail\FileMailer;
+use Fbp\Mail\MailerFactory;
 use Fbp\Repository\InviteRepository;
 use Fbp\Repository\ProjectRepository;
 use Fbp\Repository\RepoSnapshotRepository;
 use Fbp\Repository\RateLimitRepository;
 use Fbp\Repository\UnlockRepository;
+use Fbp\Repository\NotificationRepository;
 use Fbp\Repository\WidgetRepository;
 use Fbp\Repository\BehaviorRepository;
 use Fbp\Repository\SettingsRepository;
@@ -37,6 +39,7 @@ use Fbp\Service\PasswordPolicy;
 use Fbp\Service\ProjectService;
 use Fbp\Service\RateLimiter;
 use Fbp\Service\UnlockService;
+use Fbp\Service\NotificationService;
 use Fbp\Service\WidgetService;
 use Fbp\Service\BehaviorService;
 use Fbp\Service\ReviewService;
@@ -98,10 +101,12 @@ try {
     $system = new SystemController(new SystemRepository($pdo));
     $authController = new AuthController($auth, $csrf);
     $projectRepository = new ProjectRepository($pdo);
+    // 開発では storage/mail/ に書き出し、本番は SMTP（config.php の mail.driver）
+    $mailer = MailerFactory::make($config, $root, $clock);
+    $notificationService = new NotificationService(new NotificationRepository($pdo), $mailer, $config, $clock);
     $projectController = new ProjectController(new ProjectService($projectRepository, $config), $auth);
-    // SMTPを入れるまでは storage/mail/ に書き出す
     $memberController = new MemberController(
-        new MemberService($projectRepository, new InviteRepository($pdo), new FileMailer($root . '/storage/mail', $clock), $config, $clock),
+        new MemberService($projectRepository, new InviteRepository($pdo), $mailer, $config, $clock),
         $auth,
     );
     $repoController = new RepoController(
@@ -121,8 +126,10 @@ try {
         $settingsRepository,
         $config,
         $clock,
+        $notificationService,
     );
     $reviewController = new ReviewController($reviewService, $auth);
+    $notificationController = new NotificationController($notificationService, $auth);
     $uploadDir = $root . '/storage/uploads';
     $widgetController = new WidgetController(new WidgetService(
         new WidgetRepository($pdo),
@@ -157,6 +164,9 @@ try {
     $router->add('POST', '/reviews/{id}/submit', [$reviewController, 'submit']);
     $router->add('DELETE', '/reviews/{id}', [$reviewController, 'delete']);
     $router->add('GET', '/me/unlock-status', [$reviewController, 'unlockStatus']);
+    $router->add('GET', '/notifications', [$notificationController, 'index']);
+    $router->add('POST', '/notifications/read', [$notificationController, 'read']);
+    $router->add('PATCH', '/me', [$notificationController, 'updateMe']);
     $router->add('POST', '/projects/{slug}/review-sessions', [$widgetController, 'startSession']);
     $router->add('GET', '/files/pins/{name}', [$fileController, 'pin']);
     foreach (['/widget/session', '/widget/events', '/widget/pins', '/widget/pins/{id}', '/widget/pins/{id}/screenshot'] as $path) {

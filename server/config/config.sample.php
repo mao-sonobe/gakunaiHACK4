@@ -52,6 +52,23 @@ return [
         'session_lifetime_sec' => 14 * 24 * 3600,
         'invite_valid_days' => 7,
     ],
+    // メール：開発は 'file'（storage/mail/ に書き出す）、本番は 'smtp'
+    'mail' => [
+        'driver' => 'file',
+        'smtp' => [
+            'host' => 'smtp.example.com',
+            'port' => 587,
+            'user' => '',
+            'password' => '',
+            'secure' => 'tls',
+            'from' => 'no-reply@example.com',
+            'from_name' => '学内フィードバック',
+        ],
+    ],
+    // 通知メールは、同じ人・同じ種類で、この秒数に1通まで
+    'notifications' => ['email_min_interval_sec' => 3600],
+    // 定期処理の間隔（秒）
+    'jobs' => ['notify_email_interval_sec' => 300, 'repo_sync_interval_sec' => 86400],
     // 大学のメールのドメイン（docs/04_api.md の POST /auth/register）
     'campus_email_domains' => ['stu.example.ac.jp'],
 ];

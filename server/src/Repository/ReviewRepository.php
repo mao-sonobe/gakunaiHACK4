@@ -174,10 +174,4 @@ final class ReviewRepository
         return $st->fetch() ?: null;
     }
 
-    /** @param array<string, mixed> $payload */
-    public function notify(int $userId, string $type, array $payload): void
-    {
-        $this->pdo->prepare('INSERT INTO notifications (user_id, type, payload) VALUES (?, ?, ?)')
-            ->execute([$userId, $type, json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)]);
-    }
 }
