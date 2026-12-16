@@ -25,7 +25,7 @@ final class Csrf
     /** ウィジェット（/widget/*）はCookieを使わないので対象外 */
     public function verify(Request $request): void
     {
-        if (!$request->isStateChanging() || str_starts_with($request->path, '/widget/')) {
+        if (!$request->isStateChanging() || !$request->usesSession()) {
             return;
         }
         $sent = $request->header('X-CSRF-Token') ?? '';

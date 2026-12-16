@@ -78,6 +78,12 @@ final class Request
         return $this->params[$name] ?? '';
     }
 
+    /** Cookieのセッションを使うか。動作確認とウィジェット（/widget/*）は使わないので、セッションのファイルも作らない */
+    public function usesSession(): bool
+    {
+        return $this->path !== '/health' && !str_starts_with($this->path, '/widget/');
+    }
+
     public function isStateChanging(): bool
     {
         return in_array($this->method, ['POST', 'PUT', 'PATCH', 'DELETE'], true);
