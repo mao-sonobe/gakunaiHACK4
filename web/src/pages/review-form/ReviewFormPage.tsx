@@ -138,6 +138,36 @@ function ReviewForm({ review }: { review: MyReview }) {
         </div>
       </header>
 
+      {(review.pins ?? []).length > 0 && (
+        <section aria-labelledby="my-pins" className="flex flex-col gap-2">
+          <h2 id="my-pins" className="text-lg font-bold">
+            作品に貼った付箋（{review.pins?.length}枚）
+          </h2>
+          <ol className="flex flex-col gap-2">
+            {review.pins?.map((pin, i) => (
+              <li key={pin.id} className="flex gap-3 rounded border border-gray-300 bg-white p-2">
+                {pin.screenshot_url && (
+                  <img
+                    src={pin.screenshot_url}
+                    alt={`付箋${i + 1}を貼った画面`}
+                    className="h-20 w-32 rounded object-cover object-top"
+                  />
+                )}
+                <div className="flex flex-col">
+                  <span className="text-sm text-gray-600">
+                    {i + 1}．{pin.page_path}
+                  </span>
+                  <span>{pin.comment}</span>
+                </div>
+              </li>
+            ))}
+          </ol>
+          <p className="text-sm text-gray-600">
+            付箋はそのまま作者に届きます。下には、全体を通して一番伝えたいことを書いてください。
+          </p>
+        </section>
+      )}
+
       {locked ? (
         <p>このレビューは提出から時間がたったので、もう変更できません。</p>
       ) : (

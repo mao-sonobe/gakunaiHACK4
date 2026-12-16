@@ -78,7 +78,8 @@ export function ProjectFormPage() {
     if (Object.keys(found).length > 0) return;
     try {
       const saved = await save.mutateAsync(v);
-      navigate(`/projects/${saved.slug}`);
+      // 登録したら、続けてウィジェットを入れてもらう（S-06 → S-07）
+      navigate(editing ? `/projects/${saved.slug}` : `/projects/${saved.slug}/widget`);
     } catch {
       // エラーは save.error から画面に出す
     }

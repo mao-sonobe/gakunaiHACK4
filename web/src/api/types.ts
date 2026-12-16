@@ -151,7 +151,12 @@ export interface MyReview {
   is_anonymous: boolean;
   submitted_at: string | null;
   editable_until: string | null;
+  /** 作品の上で貼った付箋（ウィジェットから） */
+  pins?: WriterPin[];
 }
+
+/** 書いた本人に返る付箋 */
+export type WriterPin = Pick<ReviewPin, "id" | "page_path" | "comment" | "screenshot_url">;
 
 /** PATCH /reviews/{id} の本文 */
 export type ReviewInput = Pick<
@@ -261,4 +266,22 @@ export interface AppNotification {
   link: string;
   read: boolean;
   created_at: string;
+}
+
+/** S-07 ウィジェットの設定（GET /projects/{slug}/widget） */
+export interface WidgetSettings {
+  widget_key: string;
+  embed_code: string;
+  connected: boolean;
+  connected_at: string | null;
+  last_received_at: string | null;
+  origins: string[];
+  tracking_enabled: boolean;
+}
+
+/** POST /projects/{slug}/review-sessions の返事 */
+export interface ReviewSession {
+  review_id: string;
+  open_url: string;
+  expires_at: string;
 }
