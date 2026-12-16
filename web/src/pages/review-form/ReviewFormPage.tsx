@@ -120,19 +120,21 @@ function ReviewForm({ review }: { review: MyReview }) {
   return (
     <div className="flex flex-col gap-6">
       <header className="flex flex-wrap items-center gap-4">
-        {p.thumbnail_url && (
+        {p?.thumbnail_url && (
           <img src={p.thumbnail_url} alt="" className="h-16 w-28 rounded object-cover" />
         )}
         <div className="flex flex-col gap-1">
-          <h1 className="text-2xl font-bold">{p.title}へのレビュー</h1>
-          <a
-            href={p.deploy_url}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="text-brand underline"
-          >
-            作品を開く（新しいタブ）
-          </a>
+          <h1 className="text-2xl font-bold">{p ? `${p.title}へのレビュー` : "レビューを書く"}</h1>
+          {p && (
+            <a
+              href={p.deploy_url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-brand underline"
+            >
+              作品を開く（新しいタブ）
+            </a>
+          )}
         </div>
       </header>
 
@@ -208,13 +210,14 @@ function ReviewForm({ review }: { review: MyReview }) {
 
 function Submitted({ review }: { review: MyReview }) {
   const { data: targets } = useReviewTargets(true);
-  const next = (targets ?? []).filter((t) => t.slug !== review.project.slug).slice(0, 3);
+  const p = review.project;
+  const next = (targets ?? []).filter((t) => t.slug !== p?.slug).slice(0, 3);
   return (
     <div className="flex flex-col gap-4">
       <h1 className="text-2xl font-bold">ありがとうございます</h1>
       <p role="status">
-        {review.project.title}
-        へのレビューを提出しました。自分の作品を登録していれば、届いたレビューが読めるようになります。
+        {p ? `${p.title}へのレビューを提出しました。` : "レビューを提出しました。"}
+        自分の作品を登録していれば、届いたレビューが読めるようになります。
       </p>
       {next.length > 0 && (
         <section className="flex flex-col gap-2">
@@ -231,9 +234,11 @@ function Submitted({ review }: { review: MyReview }) {
           </ul>
         </section>
       )}
-      <Link to={`/projects/${review.project.slug}`} className="text-brand underline">
-        作品のページに戻る
-      </Link>
+      {p && (
+        <Link to={`/projects/${p.slug}`} className="text-brand underline">
+          作品のページに戻る
+        </Link>
+      )}
     </div>
   );
 }
