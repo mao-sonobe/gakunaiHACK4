@@ -45,7 +45,7 @@ final class WidgetService
         if ($s !== null) {
             if ($s['activated_at'] === null) {
                 // 使い始めたら、そこから3時間に延ばす（docs/03_database.mdの3.11）
-                $hours = (int)$this->config->get('limits.review_session_hours', 3);
+                $hours = $this->config->int('limits.review_session_hours');
                 $this->widget->activateSession((int)$s['id'], $this->now(), $this->clock->now()->modify("+{$hours} hours")->format('Y-m-d H:i:s.v'));
             }
             $review = [
@@ -68,13 +68,9 @@ final class WidgetService
             throw HttpException::forbidden('レビューが合いません。プラットフォームから開き直してください');
         }
         $reviewId = (int)$s['review_id'];
-        $max = (int)$this->config->get('limits.pins_per_review', 30);
-        $count = $this->widget->pinCount($reviewId);
-        if ($count >= $max) {
-            throw HttpException::validation(['comment' => "付箋は1つのレビューに{$max}枚までです"]);
-        }
+        $max = $this->config->int('limits.pins_per_review');
         $comment = trim((string)($b['comment'] ?? ''));
-        $commentMax = (int)$this->config->get('limits.pin_comment_max', 500);
+        $commentMax = $this->config->int('limits.pin_comment_max');
         if ($comment === '' || mb_strlen($comment) > $commentMax) {
             throw HttpException::validation(['comment' => "コメントは1〜{$commentMax}字で書いてください"]);
         }
@@ -86,7 +82,7 @@ final class WidgetService
         [$px, $py] = self::pair($b['page_xy'] ?? null);
         [$vw, $vh] = self::pair($b['viewport'] ?? null);
         [$sx, $sy] = self::pair($b['scroll_xy'] ?? null);
-        $id = $this->widget->createPin([
+        $pin = [
             'review_id' => $reviewId,
             'page_url' => mb_substr($pageUrl, 0, 1000),
             'page_path' => mb_substr((string)(parse_url($pageUrl, PHP_URL_PATH) ?: '/'), 0, 500),
@@ -100,8 +96,15 @@ final class WidgetService
             'scroll_x' => (int)$sx,
             'scroll_y' => (int)$sy,
             'comment' => $comment,
-            'sort_order' => $count + 1,
-        ]);
+        ];
+        // レビューの行を押さえてから数えるので、同時に送られても上限を超えず、順番も重ならない
+        $id = $this->reviews->transaction(function () use ($pin, $reviewId, $max): int {
+            $this->reviews->lockById($reviewId);
+            if ($this->widget->pinCount($reviewId) >= $max) {
+                throw HttpException::validation(['comment' => "付箋は1つのレビューに{$max}枚までです"]);
+            }
+            return $this->widget->createPin($pin + ['sort_order' => $this->widget->lastSortOrder($reviewId) + 1]);
+        });
         return ['id' => (string)$id];
     }
 
@@ -120,16 +123,21 @@ final class WidgetService
     public function saveScreenshot(int $pinId, array $form, ?array $file, string $origin): void
     {
         $this->ownPin($pinId, $form, $origin);
-        $maxBytes = (int)$this->config->get('limits.screenshot_max_bytes', 1024 * 1024);
+        $maxBytes = $this->config->int('limits.screenshot_max_bytes');
         if ($file === null || ($file['error'] ?? 1) !== UPLOAD_ERR_OK || (int)$file['size'] > $maxBytes || !is_file((string)$file['tmp_name'])) {
             throw HttpException::validation(['image' => '画像は1MB以下のJPEGで送ってください']);
         }
         $mime = (new \finfo(FILEINFO_MIME_TYPE))->file((string)$file['tmp_name']);
+        // 縦横だけが巨大な画像は、開くだけでメモリを使い切るので、開く前に大きさを見る
+        $size = @getimagesize((string)$file['tmp_name']);
+        if ($size !== false && $size[0] * $size[1] > $this->config->int('limits.screenshot_max_pixels')) {
+            throw HttpException::validation(['image' => '画像の縦横が大きすぎます']);
+        }
         $src = $mime === 'image/jpeg' ? @imagecreatefromjpeg((string)$file['tmp_name']) : false;
         if ($src === false) {
             throw HttpException::validation(['image' => 'JPEGの画像ではありません']);
         }
-        $maxW = (int)$this->config->get('limits.screenshot_max_width', 1280);
+        $maxW = $this->config->int('limits.screenshot_max_width');
         $w = imagesx($src);
         $h = imagesy($src);
         if ($w > $maxW) {
@@ -160,26 +168,20 @@ final class WidgetService
         $this->reviews->markViaWidget($reviewId);
         $project = $this->projects->findBySlug($slug) ?? throw HttpException::notFound();
         $token = bin2hex(random_bytes(32));
-        $ttl = (int)$this->config->get('limits.review_token_ttl_sec', 900);
+        $ttl = $this->config->int('limits.review_token_ttl_sec');
         $expires = $this->clock->now()->modify("+{$ttl} seconds");
         $this->widget->createSession($reviewId, (int)$project['id'], (int)$user['id'], hash('sha256', $token), $expires->format('Y-m-d H:i:s.v'));
         $url = (string)$project['deploy_url'];
-        $sep = str_contains($url, '?') ? '&' : '?';
-        if (str_contains($url, '#')) {
-            [$url, $hash] = explode('#', $url, 2);
-            $openUrl = $url . $sep . 'fbp_t=' . $token . '#' . $hash;
-        } else {
-            $openUrl = $url . $sep . 'fbp_t=' . $token;
-        }
+        // 区切りは#より前だけで決める（#/home?tab=1のように、ハッシュの中に?がある作品もある）
+        [$base, $hash] = explode('#', $url, 2) + [1 => null];
+        $openUrl = $base . (str_contains($base, '?') ? '&' : '?') . 'fbp_t=' . $token . ($hash === null ? '' : '#' . $hash);
         return ['review_id' => (string)$reviewId, 'open_url' => $openUrl, 'expires_at' => Time::iso($expires->format('Y-m-d H:i:s.v'))];
     }
 
     /** オリジンごとの回数制限（docs/08_business_rules.mdの5章） */
     public function rateLimit(string $origin): void
     {
-        $bucket = 'widget:' . hash('sha256', $origin);
-        $this->limiter->check($bucket, (int)$this->config->get('limits.widget_per_minute', 120), 60);
-        $this->limiter->hit($bucket);
+        $this->limiter->consume('widget:' . hash('sha256', $origin), $this->config->int('limits.widget_per_minute'), 60);
     }
 
     /** widget_keyとOriginの組み合わせが登録されているときだけ受け付ける @param array<string, mixed> $b @return array<string, mixed> */

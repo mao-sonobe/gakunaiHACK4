@@ -14,23 +14,27 @@ final class RateLimiter
     {
     }
 
-    /** 期間内にmax回に達していたら429 */
-    public function check(string $bucket, int $max, int $windowSec): void
-    {
-        $since = $this->clock->now()->modify("-{$windowSec} seconds")->format('Y-m-d H:i:00');
-        if ($this->repo->count($bucket, $since) >= $max) {
-            throw new HttpException(429, 'rate_limited', '回数の上限に達しました。しばらく待ってからお試しください', [], $windowSec);
-        }
-    }
-
     /** 1回足してから数え、max回を超えたら429（同時のリクエストでも上限を超えない） */
     public function consume(string $bucket, int $max, int $windowSec): void
     {
         $this->hit($bucket);
-        $since = $this->clock->now()->modify("-{$windowSec} seconds")->format('Y-m-d H:i:00');
-        if ($this->repo->count($bucket, $since) > $max) {
-            throw new HttpException(429, 'rate_limited', '回数の上限に達しました。しばらく待ってからお試しください', [], $windowSec);
+        $now = $this->clock->now();
+        $windows = $this->repo->windows($bucket, $now->modify("-{$windowSec} seconds")->format('Y-m-d H:i:00'));
+        $total = array_sum($windows);
+        if ($total <= $max) {
+            return;
         }
+        // 古い枠から期間の外に出ていき、次の1回が通るようになるまでの秒数
+        $retryAfter = $windowSec;
+        foreach ($windows as $start => $count) {
+            $total -= $count;
+            if ($total < $max) {
+                $leavesAt = (new \DateTimeImmutable($start, new \DateTimeZone('UTC')))->getTimestamp() + 60 + $windowSec;
+                $retryAfter = max(1, $leavesAt - $now->getTimestamp());
+                break;
+            }
+        }
+        throw new HttpException(429, 'rate_limited', '回数の上限に達しました。しばらく待ってからお試しください', [], $retryAfter);
     }
 
     public function hit(string $bucket): void

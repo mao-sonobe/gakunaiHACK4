@@ -83,7 +83,12 @@ final class UnlockService
         if ($this->isExempt($reviewer)) {
             $this->unlocks->insert($reviewId, $projectId, 'exempt', null);
         }
-        if ($this->mode() !== self::ONE) {
+        if ($this->mode() === self::ALL) {
+            // 読めるようになった時点で保存し、あとでクレジットがなくなっても読めたままにする（1.6）
+            $this->keepReadable($projectId);
+            if ($gotCredit) {
+                array_map($this->keepReadable(...), $reviewerProjects);
+            }
             return;
         }
         // B. 作品に新しいレビューが届いた：未使用のクレジットがあればすぐ解放する
@@ -95,6 +100,17 @@ final class UnlockService
                     $this->useCreditsFor($p);
                 }
             }
+        }
+    }
+
+    /**
+     * 全解放方式で今読めているレビューを、解放済みとして保存する（1.6）。
+     * クレジットが減る操作（レビューの非表示、メンバーを外す）の前にも呼ぶ
+     */
+    public function keepReadable(int $projectId): void
+    {
+        if ($this->mode() === self::ALL && $this->unlocks->credits($projectId) !== []) {
+            $this->unlocks->insertAll($projectId, 'all_mode');
         }
     }
 

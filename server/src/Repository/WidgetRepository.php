@@ -68,6 +68,13 @@ final class WidgetRepository
         return (int)$st->fetchColumn();
     }
 
+    public function lastSortOrder(int $reviewId): int
+    {
+        $st = $this->pdo->prepare('SELECT COALESCE(MAX(sort_order), 0) FROM review_pins WHERE review_id = ?');
+        $st->execute([$reviewId]);
+        return (int)$st->fetchColumn();
+    }
+
     /** @param array<string, mixed> $p */
     public function createPin(array $p): int
     {

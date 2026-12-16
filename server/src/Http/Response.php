@@ -29,7 +29,8 @@ final class Response
     {
         return new self(
             $status,
-            (string)json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
+            // 不正なUTF-8などでJSONにできないときは例外にして、Appで500とログにする（空の200を返さない）
+            json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR),
             ['Content-Type' => 'application/json; charset=utf-8'],
         );
     }
