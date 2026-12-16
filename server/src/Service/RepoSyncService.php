@@ -11,8 +11,8 @@ use Fbp\Repository\RepoSnapshotRepository;
 use Fbp\Support\Clock;
 
 /**
- * GitHubから最終コミット日と直近30日のコミット数を取る（docs/04_api.md の POST /projects/{slug}/repo/sync、
- * docs/02_architecture.md の定期処理「GitHub同期」）
+ * GitHubから最終コミット日と直近30日のコミット数を取る（docs/04_api.mdのPOST /projects/{slug}/repo/sync、
+ * docs/02_architecture.mdの定期処理「GitHub同期」）
  */
 final class RepoSyncService
 {
@@ -66,7 +66,7 @@ final class RepoSyncService
                 $since = $now->modify('-30 days')->format('Y-m-d\TH:i:s\Z');
                 $dates = $this->github->commitDatesSince((string)$p['repo_owner'], (string)$p['repo_name'], $since);
                 $s['commits_last_30d'] = count($dates);
-                // 30日より前なら、ブランチに最後に push された日時を使う
+                // 30日より前なら、ブランチに最後にpushされた日時を使う
                 $latest = $dates[0] ?? $repo['pushed_at'];
                 $s['last_commit_at'] = $latest === null ? null : self::toDb($latest);
             }

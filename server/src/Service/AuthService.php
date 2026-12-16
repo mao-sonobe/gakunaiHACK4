@@ -10,7 +10,7 @@ use Fbp\Support\Clock;
 use Fbp\Support\Config;
 use Fbp\Support\Session;
 
-/** 登録・ログイン・ログアウト（docs/04_api.md の /auth/*、docs/09_security_privacy.md の2章） */
+/** 登録・ログイン・ログアウト（docs/04_api.mdの /auth/*、docs/09_security_privacy.mdの2章） */
 final class AuthService
 {
     private const USER_KEY = 'user_id';
@@ -59,7 +59,7 @@ final class AuthService
     public function login(string $email, string $password): array
     {
         $email = strtolower(trim($email));
-        // 同じメールアドレスで15分に5回まで（docs/08_business_rules.md の5章）
+        // 同じメールアドレスで15分に5回まで（docs/08_business_rules.mdの5章）
         $bucket = 'login:' . hash('sha256', $email);
         // 先に数えてから確かめる（同時に送られても上限を超えて試せないように）。成功したら消す
         $this->limiter->consume($bucket, (int)$this->config->get('limits.login_max', 5), (int)$this->config->get('limits.login_window_sec', 900));

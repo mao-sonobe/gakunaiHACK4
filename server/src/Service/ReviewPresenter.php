@@ -7,7 +7,7 @@ namespace Fbp\Service;
 use Fbp\Repository\ReviewRepository;
 
 /**
- * レビューを画面に返す形にする。本文を返す道はここだけにして、必ず UnlockService::canRead() を通す（CLAUDE.md、docs/09_security_privacy.md の4章）
+ * レビューを画面に返す形にする。本文を返す道はここだけにして、必ずUnlockService::canRead()を通す（CLAUDE.md、docs/09_security_privacy.mdの4章）
  */
 final class ReviewPresenter
 {
@@ -76,7 +76,7 @@ final class ReviewPresenter
         ]]];
     }
 
-    /** 作者以外向け：件数と good_point の冒頭だけ（1.6） @param array<string, mixed> $project @return array{data: list<array<string, mixed>>, meta: array<string, mixed>} */
+    /** 作者以外向け：件数とgood_pointの冒頭だけ（1.6） @param array<string, mixed> $project @return array{data: list<array<string, mixed>>, meta: array<string, mixed>} */
     public function forVisitor(array $project): array
     {
         $rows = $this->reviews->submittedForProject((int)$project['id']);

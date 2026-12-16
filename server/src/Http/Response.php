@@ -14,7 +14,7 @@ final class Response
     ) {
     }
 
-    /** 成功は {"data": ...}（docs/04_api.md の1章） */
+    /** 成功は {"data": ...}（docs/04_api.mdの1章） */
     public static function data(mixed $data, int $status = 200, ?array $meta = null): self
     {
         $payload = ['data' => $data];

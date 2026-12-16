@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-// 1日1回の GitHub 同期（docs/02_architecture.md の定期処理）。scheduler から php bin/sync-repos.php で呼ぶ
+// 1日1回のGitHub同期（docs/02_architecture.mdの定期処理）。schedulerからphp bin/sync-repos.phpで呼ぶ
 
 use Fbp\GitHub\HttpGitHubClient;
 use Fbp\Repository\ProjectRepository;
