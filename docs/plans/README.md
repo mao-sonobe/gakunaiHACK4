@@ -13,4 +13,4 @@
 | [engineer-interviews.md](engineer-interviews.md) | #4 | 現役エンジニアへの聞き取りの進め方 | 発表後 |
 | [improvement-event.md](improvement-event.md) | #7 | 改善を評価するイベントの企画案 | 発表後 |
 
-アンケート（#28）とスクリプトなしの付箋レビュー（#50）は、それぞれのIssueのコメントに書いています。
+アンケート（#28）の設問とスクリプトなしの付箋レビュー（#50）は、それぞれのIssueのコメントに書いています。アンケートのGoogleフォームは、[survey-form.gs](survey-form.gs)をGoogle Apps Scriptで実行すると作れます。
