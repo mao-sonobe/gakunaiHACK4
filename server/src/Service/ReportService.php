@@ -45,7 +45,7 @@ final class ReportService
         }
         $reason = (string)($b['reason'] ?? '');
         $detail = trim((string)($b['detail'] ?? ''));
-        $max = (int)$this->config->get('limits.report_detail_max', 500);
+        $max = $this->config->int('limits.report_detail_max');
         $errors = [];
         if (!in_array($reason, self::REASONS, true)) {
             $errors['reason'] = '理由を選んでください';
@@ -56,19 +56,23 @@ final class ReportService
         if ($errors !== []) {
             throw HttpException::validation($errors);
         }
-        if ($this->reports->hasOpen($reviewId, (int)$user['id'])) {
-            throw new HttpException(409, 'conflict', 'このレビューはもう通報しています。運営の確認をお待ちください');
-        }
-        $id = $this->reports->create($reviewId, (int)$user['id'], $reason, $detail === '' ? null : $detail);
-        $project = $this->projects->findById((int)$review['project_id']);
-        $this->notifications->notify($this->reports->adminIds(), 'admin.report', [
-            'report_id' => (string)$id,
-            'review_id' => (string)$reviewId,
-            'project_slug' => $project['slug'] ?? '',
-            'project_title' => $project['title'] ?? '',
-            'reason' => $reason,
-        ]);
-        return ['id' => (string)$id];
+        return $this->reports->transaction(function () use ($reviewId, $review, $user, $reason, $detail): array {
+            // レビューの行を押さえてから確かめるので、続けて押しても通報と知らせは1件だけになる
+            $this->reviews->lockById($reviewId);
+            if ($this->reports->hasOpen($reviewId, (int)$user['id'])) {
+                throw new HttpException(409, 'conflict', 'このレビューはもう通報しています。運営の確認をお待ちください');
+            }
+            $id = $this->reports->create($reviewId, (int)$user['id'], $reason, $detail === '' ? null : $detail);
+            $project = $this->projects->findById((int)$review['project_id']);
+            $this->notifications->notify($this->reports->adminIds(), 'admin.report', [
+                'report_id' => (string)$id,
+                'review_id' => (string)$reviewId,
+                'project_slug' => $project['slug'] ?? '',
+                'project_title' => $project['title'] ?? '',
+                'reason' => $reason,
+            ]);
+            return ['id' => (string)$id];
+        });
     }
 
     /** GET /admin/reports（status=openが既定、resolvedで対応済み） @param array<string, string> $query @return list<array<string, mixed>> */
@@ -108,6 +112,11 @@ final class ReportService
         $report = $this->reports->find($reportId) ?? throw HttpException::notFound();
         $reviewId = (int)$report['review_id'];
         $this->reports->transaction(function () use ($reviewId, $admin, $resolution, $reportId): void {
+            $this->reviews->lockById($reviewId);
+            // 対応し直すと通報の記録とレビューの状態が食い違うので、あとから変えるときは PATCH /admin/reviews/{id} を使う
+            if (($this->reports->find($reportId)['resolved_at'] ?? null) !== null) {
+                throw new HttpException(409, 'conflict', 'この通報はもう対応済みです。レビューの状態を変えるときは、レビューのほうから変えてください');
+            }
             $this->reports->resolveOpenForReview($reviewId, (int)$admin['id'], $resolution, $this->now());
             if ($resolution === 'hidden') {
                 $this->changeStatus($reviewId, 'hidden');
@@ -135,12 +144,19 @@ final class ReportService
         return ['id' => (string)$reviewId, 'status' => $status];
     }
 
-    /** 状態を変え、作品のレビュー数を合わせる。すでに解放されたものは解放のまま（docs/08_business_rules.mdの1.6） */
+    /** 状態を変え、作品のレビュー数を合わせる（トランザクションの中で呼ぶ）。すでに解放されたものは解放のまま（docs/08_business_rules.mdの1.6） */
     private function changeStatus(int $reviewId, string $to): void
     {
-        $review = $this->reviews->findById($reviewId) ?? throw HttpException::notFound();
+        // 行を押さえてから状態を読む。同時に非表示にしても、レビュー数は1回しか変わらない
+        $review = $this->reviews->lockById($reviewId) ?? throw HttpException::notFound();
         if ($review['status'] === $to) {
             return;
+        }
+        if ($to === 'hidden') {
+            // このレビューをクレジットにして読めていたものは、読めたままにする
+            foreach ($this->reviews->projectIdsOfMember((int)$review['reviewer_id']) as $projectId) {
+                $this->unlock->keepReadable($projectId);
+            }
         }
         $this->reviews->setStatus($reviewId, $to);
         $this->reviews->adjustReviewCount((int)$review['project_id'], $to === 'hidden' ? -1 : 1);

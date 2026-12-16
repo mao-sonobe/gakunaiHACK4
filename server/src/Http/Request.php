@@ -45,12 +45,26 @@ final class Request
         return new self(
             strtoupper($_SERVER['REQUEST_METHOD'] ?? 'GET'),
             '/' . trim($path, '/'),
-            array_map('strval', $_GET),
+            self::parseQuery((string)($_SERVER['QUERY_STRING'] ?? '')),
             $headers,
             (string)file_get_contents('php://input'),
             $_POST,
             $_FILES,
         );
+    }
+
+    /** 同じ名前の繰り返し（tag=react&tag=php）はカンマでつなぐ。$_GETだと最後の値しか残らない @return array<string, string> */
+    public static function parseQuery(string $query): array
+    {
+        $out = [];
+        foreach (explode('&', $query) as $pair) {
+            if ($pair === '') {
+                continue;
+            }
+            [$name, $value] = array_map('urldecode', explode('=', $pair, 2) + [1 => '']);
+            $out[$name] = isset($out[$name]) ? $out[$name] . ',' . $value : $value;
+        }
+        return $out;
     }
 
     public function header(string $name): ?string
@@ -82,6 +96,12 @@ final class Request
     public function param(string $name): string
     {
         return $this->params[$name] ?? '';
+    }
+
+    /** Cookieのセッションを使うか。動作確認とウィジェット（/widget/*）は使わないので、セッションのファイルも作らない */
+    public function usesSession(): bool
+    {
+        return $this->path !== '/health' && !str_starts_with($this->path, '/widget/');
     }
 
     public function isStateChanging(): bool

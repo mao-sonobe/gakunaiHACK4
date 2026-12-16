@@ -22,7 +22,7 @@ return [
         'user' => 'fbp',
         'password' => 'fbp',
     ],
-    // make seedで作る運営アカウント
+    // make seedで作る運営アカウント。本番（secure_cookieがtrue）では、見本のままのパスワードと短いパスワードは使えない
     'admin' => [
         'email' => 'admin@example.com',
         'password' => 'change-me-please',
@@ -32,11 +32,12 @@ return [
     'github' => [
         'token' => '',
     ],
-    // 回数や文字数の上限（docs/08_business_rules.mdの5章）
+    // 回数や文字数の上限（docs/08_business_rules.mdの5章）。config.phpに書かないキーは、この見本の値になる
     'limits' => [
         'login_max' => 5,
         'login_window_sec' => 900,
         'password_min' => 10,
+        // DBの列（VARCHAR(50)）に合わせる。これより大きくしても50字までになる
         'display_name_max' => 50,
         'review_submit_per_day' => 20,
         'review_text_max' => 2000,
@@ -46,14 +47,32 @@ return [
         'pin_comment_max' => 500,
         'screenshot_max_bytes' => 1024 * 1024,
         'screenshot_max_width' => 1280,
+        // 画像を開くと1画素で4バイト使う。800万画素なら約32MB
+        'screenshot_max_pixels' => 8000000,
         'widget_per_minute' => 120,
         'events_per_request' => 50,
         'events_per_session' => 500,
         'report_detail_max' => 500,
+        // 作品の文字数は、DBの列の長さ（docs/03_database.mdの3.3）と同じ。大きくするときは、マイグレーションで列も広げる
+        'project_title_max' => 80,
+        'project_summary_max' => 140,
+        'project_origin_label_max' => 100,
+        'project_url_max' => 500,
+        'project_description_max' => 10000,
+        // 作品につけるタグと、一覧で一度に絞り込めるタグの数
+        'project_tags_max' => 10,
+        // 一覧の1ページの件数（docs/04_api.mdの1章）
+        'list_page_size' => 20,
+        'list_page_max' => 50,
+        // 最後の操作から14日でログアウト（docs/09_security_privacy.mdの2章）
         'session_lifetime_sec' => 14 * 24 * 3600,
         'invite_valid_days' => 7,
+        'invites_per_day' => 20,
+        // GitHubの取り直しは、1つの作品で300秒に1回まで（GitHub APIの回数は全員で共有している）
+        'repo_sync_max' => 1,
+        'repo_sync_window_sec' => 300,
     ],
-    // メール：開発は 'file'（storage/mail/ に書き出す）、本番は 'smtp'
+    // メール：開発は 'file'（storage/mail/ に書き出す）、本番は 'smtp'。書かないと、本番（secure_cookieがtrue）では「メールを送れません」になる
     'mail' => [
         'driver' => 'file',
         'smtp' => [
@@ -67,9 +86,21 @@ return [
         ],
     ],
     // 通知メールは、同じ人・同じ種類で、この秒数に1通まで
-    'notifications' => ['email_min_interval_sec' => 3600],
-    // 定期処理の間隔（秒）
-    'jobs' => ['notify_email_interval_sec' => 300, 'repo_sync_interval_sec' => 86400],
+    'notifications' => [
+        'email_min_interval_sec' => 3600,
+        // これより古い通知はメールで送らない（受け取りを再開した人に、昔の分をまとめて送らない。送れないままの分もここであきらめる）
+        'email_max_age_days' => 7,
+        // 送れなかった通知を、次に試すまでの秒数
+        'email_retry_sec' => 3600,
+    ],
+    // 定期処理の間隔と、終わらない実行を止まったとみなすまでの時間（秒）
+    'jobs' => [
+        'stale_sec' => 1800,
+        'notify_email_interval_sec' => 300,
+        'repo_sync_interval_sec' => 86400,
+        // GitHub同期は作品が増えると長くかかるので、二重に動かないよう長めにする
+        'repo_sync_stale_sec' => 6 * 3600,
+    ],
     // 大学のメールのドメイン（docs/04_api.mdのPOST /auth/register）
     'campus_email_domains' => ['stu.example.ac.jp'],
 ];

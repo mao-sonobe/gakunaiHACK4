@@ -14,6 +14,8 @@ use Fbp\Support\Session;
 final class AuthService
 {
     private const USER_KEY = 'user_id';
+    /** users.display_nameの列の長さ（VARCHAR(50)）。設定がこれより大きくても、保存できない長さは通さない */
+    private const DISPLAY_NAME_COLUMN = 50;
 
     public function __construct(
         private UserRepository $users,
@@ -38,7 +40,7 @@ final class AuthService
         if ($pwError !== null) {
             $errors['password'] = $pwError;
         }
-        $nameMax = (int)$this->config->get('limits.display_name_max', 50);
+        $nameMax = min(self::DISPLAY_NAME_COLUMN, $this->config->int('limits.display_name_max'));
         if ($displayName === '' || mb_strlen($displayName) > $nameMax) {
             $errors['display_name'] = "表示名は1〜{$nameMax}字で書いてください";
         }
@@ -59,13 +61,23 @@ final class AuthService
     public function login(string $email, string $password): array
     {
         $email = strtolower(trim($email));
+        $failed = new HttpException(401, 'unauthenticated', 'メールアドレスかパスワードが違います');
+        // DBの照合では「á」や全角の文字でも「a」のユーザーに当たる。書き方を変えて回数制限をすり抜けられないよう、登録できない形は先に断る
+        if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
+            throw $failed;
+        }
         // 同じメールアドレスで15分に5回まで（docs/08_business_rules.mdの5章）
         $bucket = 'login:' . hash('sha256', $email);
         // 先に数えてから確かめる（同時に送られても上限を超えて試せないように）。成功したら消す
-        $this->limiter->consume($bucket, (int)$this->config->get('limits.login_max', 5), (int)$this->config->get('limits.login_window_sec', 900));
+        $this->limiter->consume($bucket, $this->config->int('limits.login_max'), $this->config->int('limits.login_window_sec'));
         $user = $this->users->findByEmail($email);
-        if ($user === null || !password_verify($password, (string)$user['password_hash'])) {
-            throw new HttpException(401, 'unauthenticated', 'メールアドレスかパスワードが違います');
+        if ($user === null) {
+            // 返事の速さで登録済みか分からないよう、ユーザーがいないときも同じだけ計算する
+            password_hash($password, PASSWORD_DEFAULT);
+            throw $failed;
+        }
+        if (!password_verify($password, (string)$user['password_hash'])) {
+            throw $failed;
         }
         $this->limiter->reset($bucket);
         $hash = (string)$user['password_hash'];

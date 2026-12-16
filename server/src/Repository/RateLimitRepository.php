@@ -13,12 +13,12 @@ final class RateLimitRepository
     {
     }
 
-    /** 期間内の合計回数 */
-    public function count(string $bucket, string $since): int
+    /** 期間内の1分ごとの枠と回数（古い順） @return array<string, int> */
+    public function windows(string $bucket, string $since): array
     {
-        $st = $this->pdo->prepare('SELECT COALESCE(SUM(count), 0) FROM rate_limits WHERE bucket = ? AND window_start >= ?');
+        $st = $this->pdo->prepare('SELECT window_start, count FROM rate_limits WHERE bucket = ? AND window_start >= ? ORDER BY window_start');
         $st->execute([$bucket, $since]);
-        return (int)$st->fetchColumn();
+        return array_map('intval', $st->fetchAll(PDO::FETCH_KEY_PAIR));
     }
 
     /** 1分ごとの枠に1回足す */

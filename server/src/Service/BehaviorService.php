@@ -31,7 +31,7 @@ final class BehaviorService
         if (!preg_match('/^[0-9a-f-]{16,36}$/', $uid)) {
             return 0;
         }
-        $events = is_array($b['events'] ?? null) ? array_slice(array_values($b['events']), 0, (int)$this->config->get('limits.events_per_request', 50)) : [];
+        $events = is_array($b['events'] ?? null) ? array_slice(array_values($b['events']), 0, $this->config->int('limits.events_per_request')) : [];
         $nowMs = (int)round((float)$this->clock->now()->format('U.u') * 1000);
         $rows = [];
         foreach ($events as $e) {
@@ -48,14 +48,17 @@ final class BehaviorService
             'desktop', 'pc' => 'pc',
             default => 'unknown',
         };
-        $sessionId = $this->behavior->upsertSession((int)$project['id'], $uid, $reviewId, $device, max(0, min(65535, $vw)), max(0, min(65535, $vh)), $now);
         // 1セッション500件まで。それより後は記録しない（docs/06_widget.mdの5.3）
-        $room = (int)$this->config->get('limits.events_per_session', 500) - $this->behavior->eventCount($sessionId);
-        $rows = array_slice($rows, 0, max(0, $room));
-        $this->behavior->insertEvents((int)$project['id'], $sessionId, $rows);
-        $pageviews = count(array_filter($rows, static fn ($r) => $r['type'] === 'pageview'));
-        $this->behavior->bumpSession($sessionId, count($rows), $pageviews, $now);
-        return count($rows);
+        $max = $this->config->int('limits.events_per_session');
+        return $this->behavior->transaction(function () use ($project, $uid, $reviewId, $device, $vw, $vh, $now, $rows, $max): int {
+            // 行を押さえてから数えるので、同時に送られても上限を超えない
+            $sessionId = $this->behavior->upsertSession((int)$project['id'], $uid, $reviewId, $device, max(0, min(65535, $vw)), max(0, min(65535, $vh)), $now);
+            $rows = array_slice($rows, 0, max(0, $max - $this->behavior->lockEventCount($sessionId)));
+            $this->behavior->insertEvents((int)$project['id'], $sessionId, $rows);
+            $pageviews = count(array_filter($rows, static fn ($r) => $r['type'] === 'pageview'));
+            $this->behavior->bumpSession($sessionId, count($rows), $pageviews, $now);
+            return count($rows);
+        });
     }
 
     /** @param array<string, mixed> $e @return array<string, mixed>|null */

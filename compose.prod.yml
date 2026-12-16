@@ -1,5 +1,5 @@
 # 本番（EC2）用。docs/02_architecture.mdの5章
-# 使い方：cp .env.example .envで値を埋め、server/config/config.phpを置いてから
+# 使い方：.env.exampleを.envにコピーして値を埋め、server/config/config.phpを置いてから
 #   docker compose -f compose.prod.yml up -d --build
 services:
   proxy:
@@ -18,7 +18,12 @@ services:
     image: fbp-app
     restart: unless-stopped
     volumes: &app-volumes
-      - ./server/config/config.php:/var/www/app/server/config/config.php:ro
+      # config.phpがないときは、空のフォルダを作らずにエラーで止める
+      - type: bind
+        source: ./server/config/config.php
+        target: /var/www/app/server/config/config.php
+        read_only: true
+        bind: { create_host_path: false }
       - uploads:/var/www/app/server/storage/uploads
       - logs:/var/www/app/server/storage/logs
       # 作り直してもログインが切れないように、セッションも残す
@@ -28,6 +33,10 @@ services:
   worker:
     image: fbp-app
     restart: unless-stopped
+    # rootで動かすと、先に作ったログなどにApache（www-data）が書けなくなる。
+    # rootで動かしていたボリュームが残っているときは、一度だけ次を流す：
+    #   docker compose -f compose.prod.yml exec web chown -R www-data:www-data storage
+    user: www-data
     command: ["php", "bin/worker.php"]
     volumes: *app-volumes
     depends_on:
@@ -36,6 +45,7 @@ services:
   scheduler:
     image: fbp-app
     restart: unless-stopped
+    user: www-data
     # 1分ごとに、時間が来た定期処理を動かす（5.3）
     command: ["sh", "-c", "while true; do php bin/cron.php; sleep 60; done"]
     volumes: *app-volumes

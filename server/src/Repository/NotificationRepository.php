@@ -54,9 +54,11 @@ final class NotificationRepository
     /**
      * メールでまだ知らせていない通知（メールを受け取る人の、メールで送る種類だけ）
      * @param list<string> $types
+     * @param string $since これより新しい通知だけ
+     * @param string $retryBefore 送れなかった通知は、この時刻より前に失敗したものだけもう一度試す
      * @return list<array<string, mixed>>
      */
-    public function pendingEmails(array $types): array
+    public function pendingEmails(array $types, string $since, string $retryBefore): array
     {
         if ($types === []) {
             return [];
@@ -64,8 +66,9 @@ final class NotificationRepository
         $in = implode(',', array_fill(0, count($types), '?'));
         $st = $this->pdo->prepare("SELECT n.*, u.email, u.display_name FROM notifications n JOIN users u ON u.id = n.user_id
             WHERE n.emailed_at IS NULL AND n.read_at IS NULL AND n.type IN ({$in}) AND u.notify_email = 1 AND u.deleted_at IS NULL
+              AND n.created_at >= ? AND (n.email_failed_at IS NULL OR n.email_failed_at <= ?)
             ORDER BY n.user_id, n.type, n.id");
-        $st->execute($types);
+        $st->execute([...$types, $since, $retryBefore]);
         return $st->fetchAll();
     }
 
@@ -85,6 +88,13 @@ final class NotificationRepository
         }
         $in = implode(',', array_fill(0, count($ids), '?'));
         $this->pdo->prepare("UPDATE notifications SET emailed_at = ? WHERE id IN ({$in})")->execute([$at, ...$ids]);
+    }
+
+    /** @param list<int> $ids */
+    public function markEmailFailed(array $ids, string $at): void
+    {
+        $in = implode(',', array_fill(0, count($ids), '?'));
+        $this->pdo->prepare("UPDATE notifications SET email_failed_at = ? WHERE id IN ({$in})")->execute([$at, ...$ids]);
     }
 
     public function setNotifyEmail(int $userId, bool $on): void

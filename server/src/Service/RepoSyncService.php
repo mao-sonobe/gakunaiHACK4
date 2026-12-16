@@ -9,6 +9,7 @@ use Fbp\Http\HttpException;
 use Fbp\Repository\ProjectRepository;
 use Fbp\Repository\RepoSnapshotRepository;
 use Fbp\Support\Clock;
+use Fbp\Support\Config;
 
 /**
  * GitHubから最終コミット日と直近30日のコミット数を取る（docs/04_api.mdのPOST /projects/{slug}/repo/sync、
@@ -23,6 +24,8 @@ final class RepoSyncService
         private RepoSnapshotRepository $snapshots,
         private GitHubClient $github,
         private Clock $clock,
+        private RateLimiter $limiter,
+        private Config $config,
     ) {
     }
 
@@ -37,6 +40,8 @@ final class RepoSyncService
         if ($p['repo_owner'] === null) {
             throw HttpException::validation(['repo_url' => 'GitHubリポジトリが登録されていません']);
         }
+        // GitHub APIの回数は全員で共有しているので、連打で使い切られないようにする（docs/08_business_rules.mdの5章）
+        $this->limiter->consume('repo-sync:project:' . $p['id'], $this->config->int('limits.repo_sync_max'), $this->config->int('limits.repo_sync_window_sec'));
         return $this->sync($p);
     }
 
@@ -55,19 +60,21 @@ final class RepoSyncService
     public function sync(array $p): array
     {
         $now = $this->clock->now();
-        $s = ['default_branch' => null, 'last_commit_at' => null, 'commits_last_30d' => 0, 'is_public' => false, 'error' => null];
+        $s = ['default_branch' => null, 'last_commit_at' => null, 'commits_last_30d' => 0, 'is_public' => null, 'error' => null];
         try {
             $repo = $this->github->repo((string)$p['repo_owner'], (string)$p['repo_name']);
             if ($repo === null || $repo['private']) {
+                $s['is_public'] = false;
                 $s['error'] = 'リポジトリが見つからないか、非公開です';
             } else {
                 $s['is_public'] = true;
                 $s['default_branch'] = $repo['default_branch'];
                 $since = $now->modify('-30 days')->format('Y-m-d\TH:i:s\Z');
-                $dates = $this->github->commitDatesSince((string)$p['repo_owner'], (string)$p['repo_name'], $since);
-                $s['commits_last_30d'] = count($dates);
-                // 30日より前なら、ブランチに最後にpushされた日時を使う
-                $latest = $dates[0] ?? $repo['pushed_at'];
+                $recent = $this->github->commits((string)$p['repo_owner'], (string)$p['repo_name'], $since);
+                $s['commits_last_30d'] = $recent['count'];
+                // 30日コミットがなければ、期間を付けずに最新のコミットを取る。
+                // リポジトリのpushed_atは、ほかのブランチへのpushでも新しくなるので使わない
+                $latest = $recent['latest'] ?? $this->github->commits((string)$p['repo_owner'], (string)$p['repo_name'], null)['latest'];
                 $s['last_commit_at'] = $latest === null ? null : self::toDb($latest);
             }
         } catch (\RuntimeException $e) {

@@ -21,8 +21,11 @@ final class Logger
             'request_id' => $this->requestId,
             'message' => $message,
             'context' => $context,
-        ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
-        @file_put_contents($this->dir . '/app-' . $now->format('Y-m-d') . '.log', $line . "\n", FILE_APPEND | LOCK_EX);
+        ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE);
+        if (@file_put_contents($this->dir . '/app-' . $now->format('Y-m-d') . '.log', $line . "\n", FILE_APPEND | LOCK_EX) === false) {
+            // ファイルに書けないときは、PHPのエラーログ（Apacheのログ）に残す
+            error_log((string)$line);
+        }
     }
 
     /** @param array<string, mixed> $context */

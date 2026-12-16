@@ -20,7 +20,7 @@ export function saveConsent(v: "granted" | "denied"): void {
 export function askConsent(shell: Shell, onAnswer: (v: "granted" | "denied") => void): void {
   const ok = h("button", { className: "btn primary", textContent: "OK", type: "button" });
   const no = h("button", { className: "btn", textContent: "記録しない", type: "button" });
-  const text = h("p", { textContent: "この作品は、改善のために画面の操作（どこを押したか、どこまで見たか）を記録しています。入力した文字は記録しません。" });
+  const text = h("p", { textContent: "この作品は、改善のために画面の操作（どこを押したか、どこまで見たか）を記録しています。記録を見られるのは、作品の作者と運営だけです。入力した文字は記録しません。" });
   const box = h("div", { className: "consent" }, [text, h("div", { className: "row" }, [no, ok])]);
   box.setAttribute("role", "dialog");
   box.setAttribute("aria-label", "操作の記録について");

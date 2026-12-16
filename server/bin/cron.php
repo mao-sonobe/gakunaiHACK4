@@ -10,25 +10,28 @@ use Fbp\Repository\JobRepository;
 use Fbp\Repository\NotificationRepository;
 use Fbp\Service\NotificationService;
 use Fbp\Support\Clock;
+use Fbp\Support\Logger;
 
 require __DIR__ . '/bootstrap.php';
 
 $clock = new Clock();
-$runner = new JobRunner(new JobRepository($pdo), $clock);
-$notifications = new NotificationService(new NotificationRepository($pdo), MailerFactory::make($config, $root, $clock), $config, $clock);
+$logger = new Logger($root . '/storage/logs', bin2hex(random_bytes(8)), $clock);
+$runner = new JobRunner(new JobRepository($pdo), $clock, $config);
+$notifications = new NotificationService(new NotificationRepository($pdo), MailerFactory::make($config, $root, $clock), $config, $clock, $logger);
 
 $jobs = [
     // 通知メール：人ごと・種類ごとに1時間に1通まで（docs/08_business_rules.mdの4章）
-    ['notify_email', (int)$config->get('jobs.notify_email_interval_sec', 300), fn () => 'sent=' . $notifications->sendPendingEmails()],
+    ['notify_email', $config->int('jobs.notify_email_interval_sec'), fn () => 'sent=' . $notifications->sendPendingEmails()],
     // GitHub同期：1日1回
-    ['repo_sync', (int)$config->get('jobs.repo_sync_interval_sec', 86400), function () use ($root): string {
+    ['repo_sync', $config->int('jobs.repo_sync_interval_sec'), function () use ($root): string {
         passthru('php ' . escapeshellarg($root . '/bin/sync-repos.php'), $code);
         return 'exit=' . $code;
-    }],
+    }, $config->int('jobs.repo_sync_stale_sec')],
 ];
-foreach ($jobs as [$name, $interval, $fn]) {
+foreach ($jobs as $job) {
+    [$name, $interval, $fn] = $job;
     try {
-        $r = $runner->run($name, $interval, $fn);
+        $r = $runner->run($name, $interval, $fn, $job[3] ?? null);
         if ($r !== null) {
             fwrite(STDOUT, date('c') . " {$name} {$r}\n");
         }

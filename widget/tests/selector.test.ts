@@ -16,6 +16,12 @@ describe("selectorFor", () => {
     document.body.innerHTML = `<section><button data-testid="save">保存</button></section>`;
     expect(selectorFor(document.querySelector("button")!)).toBe('section > button[data-testid="save"]');
   });
+  it("属性の値に引用符、\\、改行があっても、そのセレクターで見つかる", () => {
+    const button = document.createElement("button");
+    button.setAttribute("aria-label", 'C:\\temp "a"\n次');
+    document.body.append(button);
+    expect(document.querySelector(selectorFor(button))).toBe(button);
+  });
   it("同じタグが並ぶときはnth-of-typeを付ける", () => {
     document.body.innerHTML = `<ul><li>1</li><li>2</li><li>3</li></ul>`;
     const sel = selectorFor(document.querySelectorAll("li")[1]);
