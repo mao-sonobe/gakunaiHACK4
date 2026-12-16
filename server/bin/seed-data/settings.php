@@ -14,4 +14,7 @@ return [
     'tracking.retention_days' => 180,
     'reminder.days_since_update' => 30,
     'mcp.per_minute' => 30,
+    'metrics.update_window_days' => 30,
+    'metrics.month_days' => 30,
+    'metrics.unlock_min_days' => 14,
 ];
