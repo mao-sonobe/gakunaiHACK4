@@ -21,20 +21,27 @@ services:
       - ./server/config/config.php:/var/www/app/server/config/config.php:ro
       - uploads:/var/www/app/server/storage/uploads
       - logs:/var/www/app/server/storage/logs
-    depends_on: [db]
+      # 作り直してもログインが切れないように、セッションも残す
+      - sessions:/var/www/app/server/storage/sessions
+    depends_on:
+      db: { condition: service_healthy }
   worker:
     image: fbp-app
     restart: unless-stopped
     command: ["php", "bin/worker.php"]
     volumes: *app-volumes
-    depends_on: [web, db]
+    depends_on:
+      web: { condition: service_started }
+      db: { condition: service_healthy }
   scheduler:
     image: fbp-app
     restart: unless-stopped
     # 1分ごとに、時間が来た定期処理を動かす（5.3）
     command: ["sh", "-c", "while true; do php bin/cron.php; sleep 60; done"]
     volumes: *app-volumes
-    depends_on: [web, db]
+    depends_on:
+      web: { condition: service_started }
+      db: { condition: service_healthy }
   db:
     image: mariadb:10.6
     restart: unless-stopped
@@ -46,9 +53,16 @@ services:
     command: ["--character-set-server=utf8mb4", "--collation-server=utf8mb4_unicode_ci"]
     volumes:
       - db-data:/var/lib/mysql
+    # DBが受け付けるまで、web・worker・schedulerを起動しない（起動直後の接続エラーをなくす）
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
 volumes:
   caddy-data:
   caddy-config:
   uploads:
   logs:
+  sessions:
   db-data:
