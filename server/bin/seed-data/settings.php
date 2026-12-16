@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-// settings の初期値（docs/03_database.md の3.19）
+// settingsの初期値（docs/03_database.mdの3.19）
 return [
     'unlock.mode' => 'all_after_one',
     'unlock.exempt_roles' => ['admin'],

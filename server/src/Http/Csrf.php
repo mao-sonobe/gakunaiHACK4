@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Fbp\Http;
 
-/** CSRFトークン。状態を変えるリクエストは X-CSRF-Token が必要（docs/04_api.md の1章） */
+/** CSRFトークン。状態を変えるリクエストはX-CSRF-Tokenが必要（docs/04_api.mdの1章） */
 final class Csrf
 {
     private const KEY = 'csrf_token';
@@ -22,10 +22,10 @@ final class Csrf
         return $this->session[self::KEY];
     }
 
-    /** ウィジェット（/widget/*）は Cookie を使わないので対象外 */
+    /** ウィジェット（/widget/*）はCookieを使わないので対象外 */
     public function verify(Request $request): void
     {
-        // MCP（/mcp）も Cookie を使わず Authorization: Bearer で確かめるので対象外
+        // MCP（/mcp）もCookieを使わずAuthorization: Bearerで確かめるので対象外
         if (!$request->isStateChanging() || str_starts_with($request->path, '/widget/') || $request->path === '/mcp') {
             return;
         }

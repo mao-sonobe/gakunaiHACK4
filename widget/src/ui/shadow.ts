@@ -1,4 +1,4 @@
-// ウィジェットの土台。Shadow DOM の中に描き、作品の CSS と混ざらないようにする
+// ウィジェットの土台。Shadow DOMの中に描き、作品のCSSと混ざらないようにする
 import css from "./styles.css";
 
 export type Shell = { host: HTMLElement; root: ShadowRoot; layer: HTMLElement };

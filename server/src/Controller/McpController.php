@@ -26,10 +26,10 @@ final class McpController
     ) {
     }
 
-    /** POST /mcp。Cookie は使わず Authorization: Bearer で確かめる */
+    /** POST /mcp。Cookieは使わずAuthorization: Bearerで確かめる */
     public function handle(Request $request): Response
     {
-        // ブラウザから別のサイトに呼ばれないよう、Origin が付いていたら自分のサイトだけ許す（MCPの仕様の勧め）
+        // ブラウザから別のサイトに呼ばれないよう、Originが付いていたら自分のサイトだけ許す（MCPの仕様の勧め）
         $origin = $request->header('Origin');
         $own = (string)parse_url((string)$this->config->get('app.url', ''), PHP_URL_SCHEME) . '://' . (string)parse_url((string)$this->config->get('app.url', ''), PHP_URL_HOST)
             . (parse_url((string)$this->config->get('app.url', ''), PHP_URL_PORT) ? ':' . parse_url((string)$this->config->get('app.url', ''), PHP_URL_PORT) : '');
@@ -39,7 +39,7 @@ final class McpController
         $auth = (string)($request->header('Authorization') ?? '');
         $user = preg_match('/^Bearer\s+(\S+)$/', $auth, $m) ? $this->tokens->userFor($m[1]) : null;
         if ($user === null) {
-            return Response::json(McpServer::error(null, -32001, 'マイページで発行したトークンを Authorization: Bearer で送ってください'), 401)
+            return Response::json(McpServer::error(null, -32001, 'マイページで発行したトークンをAuthorization: Bearerで送ってください'), 401)
                 ->withHeaders(['WWW-Authenticate' => 'Bearer realm="gakunai-feedback"']);
         }
         try {

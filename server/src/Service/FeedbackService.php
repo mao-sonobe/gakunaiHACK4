@@ -126,7 +126,7 @@ final class FeedbackService
     {
         $status = (string)($b['author_status'] ?? '');
         if (!in_array($status, self::AUTHOR_STATUSES, true)) {
-            throw HttpException::validation(['author_status' => 'none・planned・done・wontfix のどれかにしてください']);
+            throw HttpException::validation(['author_status' => 'none・planned・done・wontfixのどれかにしてください']);
         }
         $this->readableByAuthor($reviewId, $user);
         $this->feedback->setAuthorStatus([$reviewId], $status);

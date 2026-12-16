@@ -1,4 +1,4 @@
-// クリックした要素の CSS セレクターを作る（docs/06_widget.md の5.5）
+// クリックした要素のCSSセレクターを作る（docs/06_widget.mdの5.5）
 const MAX_DEPTH = 5;
 const ATTRS = ["data-testid", "data-fbp-id", "name", "aria-label"];
 

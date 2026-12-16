@@ -10,7 +10,7 @@ use Fbp\Http\Response;
 use Fbp\Service\AuthService;
 use Fbp\Service\ReviewService;
 
-/** 公開ディレクトリの外に置いた画像を、見る権限を確かめてから返す（docs/09_security_privacy.md の3章） */
+/** 公開ディレクトリの外に置いた画像を、見る権限を確かめてから返す（docs/09_security_privacy.mdの3章） */
 final class FileController
 {
     public function __construct(private ReviewService $reviews, private AuthService $auth, private string $uploadDir)

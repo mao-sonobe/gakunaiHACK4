@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Fbp\Http;
 
-/** API のエラー。入口で JSON にする（docs/04_api.md の1章） */
+/** APIのエラー。入口でJSONにする（docs/04_api.mdの1章） */
 final class HttpException extends \RuntimeException
 {
     /** @param array<string, string> $fields */

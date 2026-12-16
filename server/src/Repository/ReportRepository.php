@@ -6,7 +6,7 @@ namespace Fbp\Repository;
 
 use PDO;
 
-/** 通報と運営の操作記録（docs/03_database.md の3.9、3.19） */
+/** 通報と運営の操作記録（docs/03_database.mdの3.9、3.19） */
 final class ReportRepository
 {
     public function __construct(private PDO $pdo)
@@ -48,7 +48,7 @@ final class ReportRepository
         return $st->fetch() ?: null;
     }
 
-    /** 新しい順。$open が true なら未対応だけ @return list<array<string, mixed>> */
+    /** 新しい順。$open がtrueなら未対応だけ @return list<array<string, mixed>> */
     public function list(bool $open, int $limit): array
     {
         $st = $this->pdo->prepare('SELECT rr.*, u.display_name AS reporter_name,

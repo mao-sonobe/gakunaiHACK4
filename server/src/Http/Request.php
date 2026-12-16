@@ -19,7 +19,7 @@ final class Request
         public readonly array $query = [],
         public readonly array $headers = [],
         public readonly string $body = '',
-        /** @var array<string, mixed> multipart のフォーム（$_POST） */
+        /** @var array<string, mixed> multipartのフォーム（$_POST） */
         public readonly array $form = [],
         /** @var array<string, mixed> アップロード（$_FILES） */
         public readonly array $files = [],
@@ -39,7 +39,7 @@ final class Request
                 $headers[strtolower(str_replace('_', '-', substr($k, 5)))] = (string)$v;
             }
         }
-        // Apache の設定によっては Authorization が REDIRECT_ 付きで来るか、まったく来ない
+        // Apacheの設定によってはAuthorizationがREDIRECT_ 付きで来るか、まったく来ない
         if (!isset($headers['authorization'])) {
             $auth = $_SERVER['REDIRECT_HTTP_AUTHORIZATION'] ?? (function_exists('getallheaders') ? (array_change_key_case((array)getallheaders())['authorization'] ?? null) : null);
             if (is_string($auth) && $auth !== '') {

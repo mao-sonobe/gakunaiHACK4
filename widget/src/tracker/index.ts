@@ -1,4 +1,4 @@
-// 行動ログ（docs/06_widget.md の5章）：画面遷移、クリック・タップ、スクロール、離脱。入力の中身とキー入力は取らない
+// 行動ログ（docs/06_widget.mdの5章）：画面遷移、クリック・タップ、スクロール、離脱。入力の中身とキー入力は取らない
 import { selectorFor } from "../review/selector";
 import { isIgnored } from "../util/privacy";
 import type { Queue } from "./queue";
@@ -60,7 +60,7 @@ export function startTracker(queue: Queue, host: HTMLElement | null, opts: { spa
     }
   };
 
-  // SPA の画面遷移：pushState と replaceState を包み、popstate と hashchange も見る
+  // SPAの画面遷移：pushStateとreplaceStateを包み、popstateとhashchangeも見る
   const restore: Array<() => void> = [];
   if (opts.spa) {
     for (const name of ["pushState", "replaceState"] as const) {

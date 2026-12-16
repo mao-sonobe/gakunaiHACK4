@@ -7,7 +7,7 @@ namespace Fbp\Mail;
 use Fbp\Support\Clock;
 use Fbp\Support\Config;
 
-/** config.php の mail.driver で、ファイルに書き出すか（開発）、SMTPで送るか（本番）を選ぶ */
+/** config.phpのmail.driverで、ファイルに書き出すか（開発）、SMTPで送るか（本番）を選ぶ */
 final class MailerFactory
 {
     public static function make(Config $config, string $root, Clock $clock): Mailer

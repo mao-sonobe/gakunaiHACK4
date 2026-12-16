@@ -11,7 +11,7 @@ use Fbp\Support\Clock;
 use Fbp\Support\Config;
 
 /**
- * 通知（docs/08_business_rules.md の4章）。プラットフォームの中に出し、決まった種類だけメールでも知らせる。
+ * 通知（docs/08_business_rules.mdの4章）。プラットフォームの中に出し、決まった種類だけメールでも知らせる。
  * メールは同じ人・同じ種類で1時間に1通にまとめる
  */
 final class NotificationService
@@ -46,7 +46,7 @@ final class NotificationService
         return ['data' => $data, 'meta' => ['unread_count' => $this->repo->unreadCount((int)$user['id']), 'next_cursor' => $next]];
     }
 
-    /** POST /notifications/read。ids がなければ全部 @param array<string, mixed> $user @param array<string, mixed> $b */
+    /** POST /notifications/read。idsがなければ全部 @param array<string, mixed> $user @param array<string, mixed> $b */
     public function markRead(array $user, array $b): int
     {
         $ids = null;
@@ -60,15 +60,15 @@ final class NotificationService
         return $this->repo->unreadCount((int)$user['id']);
     }
 
-    /** メール通知を受け取るか（PATCH /me の notify_email） @param array<string, mixed> $user */
+    /** メール通知を受け取るか（PATCH /meのnotify_email） @param array<string, mixed> $user */
     public function setEmail(array $user, bool $on): void
     {
         $this->repo->setNotifyEmail((int)$user['id'], $on);
     }
 
     /**
-     * まだメールで知らせていない通知を、人ごと・種類ごとに1通にまとめて送る（scheduler から呼ぶ）
-     * @return int 送ったメールの数
+     * まだメールで知らせていない通知を、人ごと・種類ごとに1通にまとめて送る（schedulerから呼ぶ）
+     * @return int送ったメールの数
      */
     public function sendPendingEmails(): int
     {
