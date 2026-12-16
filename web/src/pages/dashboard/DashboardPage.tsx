@@ -28,10 +28,14 @@ export function DashboardPage() {
   return (
     <div className="flex flex-col gap-6">
       <header className="flex flex-col gap-1">
-        <h1 className="text-2xl font-extrabold">{project.data.title}のダッシュボード</h1>
-        <Link to={`/projects/${slug}`} className="link">
-          作品のページを見る
-        </Link>
+        <div className="flex flex-wrap gap-x-5">
+          <Link to={`/projects/${slug}`} className="link">
+            作品のページを見る
+          </Link>
+          <Link to={`/projects/${slug}/widget`} className="link">
+            ウィジェットの設定
+          </Link>
+        </div>
       </header>
 
       <div

@@ -3,6 +3,8 @@ import { HomePage } from "../pages/home/HomePage";
 import { LoginPage } from "../pages/login/LoginPage";
 import { ConnectPage } from "../pages/connect/ConnectPage";
 import { DashboardPage } from "../pages/dashboard/DashboardPage";
+import { WidgetSettingsPage } from "../pages/widget-settings/WidgetSettingsPage";
+import { WidgetGuidePage } from "../pages/guide/WidgetGuidePage";
 import { MyPage } from "../pages/mypage/MyPage";
 import { NotFoundPage } from "../pages/not-found/NotFoundPage";
 import { NotificationsPage } from "../pages/notifications/NotificationsPage";
@@ -60,6 +62,14 @@ export const routes: RouteObject[] = [
         ),
       },
       {
+        path: "/projects/:slug/widget",
+        element: (
+          <RequireAuth>
+            <WidgetSettingsPage />
+          </RequireAuth>
+        ),
+      },
+      {
         path: "/projects/:slug/review",
         element: (
           <RequireAuth>
@@ -107,6 +117,7 @@ export const routes: RouteObject[] = [
           </RequireAuth>
         ),
       },
+      { path: "/guide/widget", element: <WidgetGuidePage /> },
       { path: "*", element: <NotFoundPage /> },
     ],
   },

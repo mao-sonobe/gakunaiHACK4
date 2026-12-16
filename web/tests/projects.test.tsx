@@ -146,7 +146,7 @@ describe("S-06 作品の登録", () => {
     );
   });
 
-  it("登録できたら作品詳細へ移る。サーバーの入力エラーは項目の下に出す", async () => {
+  it("登録できたらウィジェットの設定へ移る。サーバーの入力エラーは項目の下に出す", async () => {
     let n = 0;
     const calls = mockFetch({
       "GET /auth/me": loggedIn,
@@ -200,7 +200,7 @@ describe("S-06 作品の登録", () => {
     await waitFor(() => expect(title).toHaveAccessibleDescription("1〜80文字で入力してください"));
 
     await user.click(screen.getByRole("button", { name: "登録する" }));
-    await waitFor(() => expect(router.state.location.pathname).toBe("/projects/ofukuro"));
+    await waitFor(() => expect(router.state.location.pathname).toBe("/projects/ofukuro/widget"));
     const sent = JSON.parse(String(calls.find((c) => c.key === "POST /projects")?.init?.body));
     expect(sent.tag_ids).toEqual(["1"]);
     expect(sent.origin_type).toBe("hackathon");

@@ -232,7 +232,7 @@ function Aside({ review }: { review: MyReview }) {
         </div>
       )}
       {pins.length > 0 && (
-        <section className="flex flex-col gap-2.5">
+        <section aria-label={`貼った付箋（${pins.length}枚）`} className="flex flex-col gap-2.5">
           <h2 className="flex items-baseline justify-between font-bold">
             貼った付箋
             <span className="text-sm font-normal text-gray-600">{pins.length}枚</span>
@@ -244,10 +244,21 @@ function Aside({ review }: { review: MyReview }) {
                 <span className="min-w-0">
                   <code className="block truncate text-xs text-gray-700">{pin.page_path}</code>
                   {pin.comment}
+                  {pin.screenshot_url && (
+                    <img
+                      src={pin.screenshot_url}
+                      alt={`付箋${i + 1}を貼った画面`}
+                      loading="lazy"
+                      className="mt-2 w-full rounded border border-gray-300"
+                    />
+                  )}
                 </span>
               </li>
             ))}
           </ol>
+          <p className="text-sm text-gray-600">
+            付箋はそのまま作者に届きます。フォームには、全体を通していちばん伝えたいことを書いてください。
+          </p>
         </section>
       )}
     </aside>

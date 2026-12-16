@@ -46,18 +46,6 @@ export function useStartReview(slug: string) {
   });
 }
 
-/** ウィジェットでレビューを始める。作品のURLに一時トークンを付けたものが返る */
-export function useStartWidgetReview(slug: string) {
-  return useMutation({
-    mutationFn: async () =>
-      (
-        await api.post<{ review_id: string; open_url: string; expires_at: string }>(
-          `/projects/${slug}/review-sessions`,
-        )
-      ).data,
-  });
-}
-
 export function useReview(id: string | undefined) {
   return useQuery({
     queryKey: reviewKey(id),

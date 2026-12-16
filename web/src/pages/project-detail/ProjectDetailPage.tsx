@@ -1,16 +1,13 @@
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { Link, useParams } from "react-router-dom";
 import { ApiError } from "../../api/client";
 import type { ProjectDetail } from "../../api/types";
 import { Avatar } from "../../components/Avatar";
-import { Button } from "../../components/Button";
-import { FormAlert } from "../../components/FormAlert";
 import { Icon } from "../../components/Icon";
 import { Thumbnail } from "../../components/Thumbnail";
-import { useMe } from "../../features/auth/useAuth";
 import { UpdateTimeline } from "../../features/improve/UpdateTimeline";
 import { useProject } from "../../features/projects/useProjects";
-import { useStartWidgetReview, useVisitorReviews } from "../../features/reviews/useReviews";
-import { formMessage } from "../../lib/errors";
+import { useVisitorReviews } from "../../features/reviews/useReviews";
+import { WidgetReviewButton } from "../../features/widget/WidgetReviewButton";
 import { originLabels } from "../../lib/labels";
 import { relativeTime } from "../../lib/time";
 import { NotFoundPage } from "../not-found/NotFoundPage";
@@ -151,9 +148,6 @@ function OwnerActions({ project: p }: { project: ProjectDetail }) {
 }
 
 function ReviewActions({ project: p }: { project: ProjectDetail }) {
-  const { data: user } = useMe();
-  const navigate = useNavigate();
-  const start = useStartWidgetReview(p.slug);
   const form = (
     <Link
       to={`/projects/${p.slug}/review`}
@@ -162,23 +156,6 @@ function ReviewActions({ project: p }: { project: ProjectDetail }) {
       フォームでレビューする
     </Link>
   );
-
-  const onStart = async () => {
-    if (!user) {
-      navigate("/login", { state: { from: `/projects/${p.slug}` } });
-      return;
-    }
-    // 押した直後に開かないと、ブラウザに止められる。URLはあとから入れる
-    const tab = window.open("", "_blank");
-    if (tab) tab.opener = null;
-    try {
-      const { open_url } = await start.mutateAsync();
-      if (tab) tab.location.replace(open_url);
-      else window.location.assign(open_url);
-    } catch {
-      tab?.close();
-    }
-  };
 
   if (!p.widget_connected) {
     return (
@@ -193,22 +170,10 @@ function ReviewActions({ project: p }: { project: ProjectDetail }) {
   }
   return (
     <div className="card flex flex-col gap-3 p-5">
-      <Button type="button" onClick={() => void onStart()} disabled={start.isPending}>
-        <Icon name="pin" />
-        使ってレビューする
-      </Button>
+      <WidgetReviewButton slug={p.slug} />
       <p className="text-sm text-gray-600">
         作品が新しいタブで開きます。使いながら、気になった場所に付箋を貼れます。
       </p>
-      <FormAlert message={formMessage(start.error)} />
-      {start.data && (
-        <p role="status" className="note text-sm">
-          作品を開きました。付箋を貼ったら、
-          <Link to={`/reviews/${start.data.review_id}/edit`} className="link">
-            レビューを仕上げる
-          </Link>
-        </p>
-      )}
       {form}
       <div className="flex flex-wrap gap-x-5">
         <ProjectLinks project={p} />
