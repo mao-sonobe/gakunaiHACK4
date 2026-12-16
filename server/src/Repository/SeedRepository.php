@@ -32,10 +32,20 @@ final class SeedRepository
         }
     }
 
+    /** 同じメールのユーザーのrole。いなければnull */
+    public function roleOf(string $email): ?string
+    {
+        $st = $this->pdo->prepare('SELECT role FROM users WHERE email = ?');
+        $st->execute([strtolower($email)]);
+        $role = $st->fetchColumn();
+        return $role === false ? null : (string)$role;
+    }
+
+    /** 運営アカウントを作る。同じメールのユーザーがいるときは何も変えない（一般ユーザーを黙って運営にしない） */
     public function admin(string $email, string $passwordHash, string $displayName): void
     {
         $this->pdo->prepare("INSERT INTO users (email, password_hash, display_name, role, affiliation, email_verified_at)
             VALUES (?, ?, ?, 'admin', 'campus', CURRENT_TIMESTAMP(3))
-            ON DUPLICATE KEY UPDATE role = 'admin'")->execute([strtolower($email), $passwordHash, $displayName]);
+            ON DUPLICATE KEY UPDATE email = email")->execute([strtolower($email), $passwordHash, $displayName]);
     }
 }

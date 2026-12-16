@@ -21,6 +21,9 @@ final class WidgetSettingsServiceTest extends ReviewTestCase
     {
         self::assertSame('https://ofukuro.vercel.app', WidgetSettingsService::normalize('https://Ofukuro.vercel.app/'));
         self::assertSame('http://localhost:5173', WidgetSettingsService::normalize('http://localhost:5173'));
+        self::assertSame('https://ofukuro.vercel.app', WidgetSettingsService::normalize('https://ofukuro.vercel.app:443'));
+        self::assertSame('http://localhost', WidgetSettingsService::normalize('http://localhost:80'));
+        self::assertSame('https://x.example:8443', WidgetSettingsService::normalize('https://x.example:8443'));
         foreach (['http://ofukuro.example', 'https://x.example/path', 'https://x.example?q=1', 'javascript:alert(1)', 'https://u:p@x.example', '*', ''] as $bad) {
             self::assertNull(WidgetSettingsService::normalize($bad), $bad);
         }

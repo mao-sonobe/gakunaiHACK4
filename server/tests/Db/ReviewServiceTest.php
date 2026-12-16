@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Fbp\Tests\Db;
 
 use Fbp\Http\HttpException;
+use Fbp\Repository\ProjectRepository;
 
 final class ReviewServiceTest extends ReviewTestCase
 {
@@ -19,6 +20,61 @@ final class ReviewServiceTest extends ReviewTestCase
         $r2 = $this->review($a, $this->user('R2'));
         self::assertSame([$r1, $r2], $this->readable($a, $author));
         self::assertSame('all_after_one', $this->service()->listForProject($a, $author)['meta']['unlock']['mode']);
+    }
+
+    public function test全解放方式で読めたレビューはクレジットがなくなっても読めたまま(): void
+    {
+        $author = $this->user('Author');
+        $mate = $this->user('Mate');
+        $a = $this->project('a', [$author, $mate]);
+        $b = $this->project('b', [$this->user('B')]);
+        $r1 = $this->review($a, $this->user('R1'));
+        $credit = $this->review($b, $mate);
+        $r2 = $this->review($a, $this->user('R2'));
+        $this->pdo->prepare("UPDATE reviews SET status = 'hidden' WHERE id = ?")->execute([$credit]);
+        $r3 = $this->review($a, $this->user('R3'));
+        self::assertSame([$r1, $r2], $this->readable($a, $author));
+        self::assertNotContains($r3, $this->readable($a, $author));
+    }
+
+    public function test同じ下書きを2回提出しても1回だけ処理する(): void
+    {
+        $a = $this->project('a', [$this->user('Author')]);
+        $r = $this->user('R');
+        $id = (int)$this->review($a, $r);
+        try {
+            $this->service()->submit($id, $r);
+            self::fail('例外が出ませんでした');
+        } catch (HttpException $e) {
+            self::assertSame(409, $e->status);
+        }
+        self::assertSame(1, (int)(new ProjectRepository($this->pdo))->findBySlug($a)['review_count']);
+    }
+
+    public function test提出後の編集が検証に落ちたら何も変わらない(): void
+    {
+        $a = $this->project('a', [$this->user('Author')]);
+        $r = $this->user('R');
+        $id = (int)$this->review($a, $r);
+        $before = $this->service()->show($id, $r);
+        try {
+            $this->service()->update($id, $r, ['one_fix' => '', 'free_text' => '追記']);
+            self::fail('例外が出ませんでした');
+        } catch (HttpException $e) {
+            self::assertSame(422, $e->status);
+        }
+        self::assertSame($before, $this->service()->show($id, $r));
+    }
+
+    public function test書いている間に非公開になった作品には提出できない(): void
+    {
+        $a = $this->project('a', [$this->user('Author')]);
+        $r = $this->user('R');
+        $draft = $this->service()->startDraft($a, $r);
+        $this->service()->update((int)$draft['id'], $r, ['one_fix' => str_repeat('あ', 20), 'good_point' => '良い']);
+        $this->pdo->exec("UPDATE projects SET visibility = 'private'");
+        $this->expectExceptionMessage('この作品は今は公開されていないので、提出できません');
+        $this->service()->submit((int)$draft['id'], $r);
     }
 
     public function test作者以外には件数とgood_pointの冒頭だけ(): void

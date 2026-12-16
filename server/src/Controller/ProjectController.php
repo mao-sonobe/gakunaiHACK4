@@ -22,7 +22,8 @@ final class ProjectController
 
     public function index(Request $request): Response
     {
-        return Response::data($this->projects->list($request->query));
+        $page = $this->projects->page($request->query);
+        return Response::data($page['items'], 200, ['next_cursor' => $page['next_cursor']]);
     }
 
     public function create(Request $request): Response

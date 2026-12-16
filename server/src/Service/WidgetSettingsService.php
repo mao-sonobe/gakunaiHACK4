@@ -35,7 +35,7 @@ final class WidgetSettingsService
         if (!is_array($b['origins'] ?? null)) {
             throw HttpException::validation(['origins' => 'オリジンの一覧で送ってください']);
         }
-        $max = (int)$this->config->get('limits.origins_per_project', 10);
+        $max = $this->config->int('limits.origins_per_project');
         $origins = [];
         foreach ($b['origins'] as $o) {
             $norm = self::normalize((string)$o);
@@ -116,6 +116,8 @@ final class WidgetSettingsService
         if (!($scheme === 'https' || ($scheme === 'http' && $local)) || !preg_match('/^[a-z0-9.-]+$/', $host)) {
             return null;
         }
-        return $scheme . '://' . $host . (isset($u['port']) ? ':' . $u['port'] : '');
+        // ブラウザはOriginに既定のポート（httpsの443、httpの80）を付けないので、書かれていたら落とす
+        $port = ($u['port'] ?? null) === ($scheme === 'https' ? 443 : 80) ? null : ($u['port'] ?? null);
+        return $scheme . '://' . $host . ($port === null ? '' : ':' . $port);
     }
 }

@@ -21,7 +21,7 @@ final class App
     public function handle(Request $request): Response
     {
         try {
-            if ((str_starts_with($request->path, '/widget/') || $request->path === '/mcp') && strlen($request->body) > $this->maxJsonBytes) {
+            if (!$request->usesSession() && strlen($request->body) > $this->maxJsonBytes) {
                 throw new HttpException(413, 'payload_too_large', '送る内容が大きすぎます');
             }
             $this->csrf->verify($request);
@@ -31,7 +31,7 @@ final class App
         } catch (\Throwable $e) {
             // 詳細はログにだけ出す（docs/04_api.mdのserver_error）
             $this->logger?->error('unhandled', ['type' => $e::class, 'message' => $e->getMessage(), 'at' => $e->getFile() . ':' . $e->getLine()]);
-            return Response::fromException(new HttpException(500, 'server_error', 'サーバーでエラーが起きました。時間をおいてお試しください'));
+            return Response::fromException(HttpException::serverError());
         }
     }
 }

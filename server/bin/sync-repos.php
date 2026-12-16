@@ -6,17 +6,22 @@ declare(strict_types=1);
 
 use Fbp\GitHub\HttpGitHubClient;
 use Fbp\Repository\ProjectRepository;
+use Fbp\Repository\RateLimitRepository;
 use Fbp\Repository\RepoSnapshotRepository;
+use Fbp\Service\RateLimiter;
 use Fbp\Service\RepoSyncService;
 use Fbp\Support\Clock;
 
 require __DIR__ . '/bootstrap.php';
 
+$clock = new Clock();
 $service = new RepoSyncService(
     new ProjectRepository($pdo),
     new RepoSnapshotRepository($pdo),
     new HttpGitHubClient((string)$config->get('github.token', '')),
-    new Clock(),
+    $clock,
+    new RateLimiter(new RateLimitRepository($pdo), $clock),
+    $config,
 );
 $r = $service->syncAll();
 fwrite(STDOUT, "synced ok={$r['ok']} failed={$r['failed']}\n");

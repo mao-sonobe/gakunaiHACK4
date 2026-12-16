@@ -6,10 +6,16 @@ Options -Indexes
   # プラットフォームの画面とAPIは、ほかのサイトに埋め込ませない。
   # widget.js・widget-shot.jsと /api/widget/* は、ほかのサイトから読まれるので付けない（docs/09_security_privacy.mdの3章）
   # 内部でindex.phpに書き換えた後ではなく、元のリクエスト（THE_REQUEST）で見る
-  <If "%{THE_REQUEST} !~ m#\s/(\S*/)?(widget(-shot)?\.js|api/widget/)#">
+  # クエリに /widget.jsと書いても外れないよう、?より前のパスだけで見る
+  <If "%{THE_REQUEST} !~ m#^\S+\s(/[^?\s]*)?/(widget(-shot)?\.js[?\s]|api/widget/)#">
     Header always set X-Frame-Options "DENY"
     Header always set Content-Security-Policy "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
   </If>
+  # 画面（index.html）には、どんなURLで開かれても必ず付ける
+  <Files "index.html">
+    Header always set X-Frame-Options "DENY"
+    Header always set Content-Security-Policy "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
+  </Files>
   # HTTPSで開かれたときだけHSTSを付ける（手元のhttpでは付けない）
   <If "%{HTTPS} == 'on' || %{HTTP:X-Forwarded-Proto} == 'https'">
     Header always set Strict-Transport-Security "max-age=31536000"
@@ -21,7 +27,6 @@ Options -Indexes
 </IfModule>
 RewriteEngine On
 # Authorizationヘッダー（MCPのトークン）をPHPに渡す。Apacheは既定で渡さない
-CGIPassAuth On
 RewriteCond %{HTTP:Authorization} .
 RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
 RewriteRule ^api(/.*)?$ index.php [L,QSA]

@@ -20,9 +20,9 @@ final class MigrateAndSeedTest extends DbTestCase
     {
         $root = self::root();
         $migrations = new MigrationRepository($this->pdo);
-        self::assertSame(['0001_init.sql', '0002_review_pin_scroll.sql', '0003_mcp_tokens.sql'], $migrations->migrate($root . '/migrations'));
+        self::assertSame(['0001_init.sql', '0002_review_pin_scroll.sql', '0003_mcp_tokens.sql', '0004_repo_snapshots_is_public_null.sql', '0005_notifications_email_failed_at.sql'], $migrations->migrate($root . '/migrations'));
         self::assertSame([], $migrations->migrate($root . '/migrations'));
-        self::assertSame('0003_mcp_tokens', (new SystemRepository($this->pdo))->schemaVersion());
+        self::assertSame('0005_notifications_email_failed_at', (new SystemRepository($this->pdo))->schemaVersion());
 
         $seed = new SeedRepository($this->pdo);
         for ($i = 0; $i < 2; $i++) {
@@ -30,6 +30,12 @@ final class MigrateAndSeedTest extends DbTestCase
             $seed->settings(require $root . '/bin/seed-data/settings.php');
             $seed->admin('Admin@Example.com', password_hash('x', PASSWORD_DEFAULT), '運営');
         }
+        // 同じメールの一般ユーザーは運営にしない
+        $this->pdo->exec("INSERT INTO users (email, password_hash, display_name) VALUES ('user@example.com', 'h', '一般')");
+        $seed->admin('user@example.com', 'x', '運営');
+        self::assertSame('member', $seed->roleOf('User@example.com'));
+        self::assertNull($seed->roleOf('nobody@example.com'));
+
         self::assertSame(24, (int)$this->pdo->query('SELECT COUNT(*) FROM tags')->fetchColumn());
         self::assertSame('"all_after_one"', $this->pdo->query("SELECT value FROM settings WHERE `key` = 'unlock.mode'")->fetchColumn());
         self::assertSame('admin', $this->pdo->query("SELECT role FROM users WHERE email = 'admin@example.com'")->fetchColumn());

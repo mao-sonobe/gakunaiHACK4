@@ -13,7 +13,7 @@ use PHPUnit\Framework\TestCase;
 
 final class WidgetBodyLimitTest extends TestCase
 {
-    public function test大きすぎる本文は中身を読まずに413(): void
+    public function test大きすぎる本文は413(): void
     {
         $session = [];
         $r = new Router();

@@ -54,14 +54,15 @@ final class McpTokenRepository
         $this->pdo->prepare('UPDATE mcp_tokens SET last_used_at = ? WHERE id = ?')->execute([$at, $tokenId]);
     }
 
-    /** レビューを待っている公開作品（自分がメンバーでないもの、レビューが少ない順） @return list<array<string, mixed>> */
+    /** レビューを待っている公開作品（自分がメンバーでなく、まだレビューを提出していないもの。レビューが少ない順） @return list<array<string, mixed>> */
     public function reviewTargets(int $userId, int $limit): array
     {
         $st = $this->pdo->prepare('SELECT p.slug, p.title, p.summary, p.deploy_url, p.review_count FROM projects p
             WHERE p.visibility = \'public\' AND p.deleted_at IS NULL
               AND NOT EXISTS (SELECT 1 FROM project_members m WHERE m.project_id = p.id AND m.user_id = ?)
+              AND NOT EXISTS (SELECT 1 FROM reviews r WHERE r.project_id = p.id AND r.reviewer_id = ? AND r.status <> \'draft\')
             ORDER BY p.review_count ASC, p.created_at DESC LIMIT ' . max(1, min(20, $limit)));
-        $st->execute([$userId]);
+        $st->execute([$userId, $userId]);
         return $st->fetchAll();
     }
 }

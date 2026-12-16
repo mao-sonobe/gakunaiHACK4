@@ -22,10 +22,11 @@ final class McpTokenService
     public function issue(array $user, array $b): array
     {
         $name = trim((string)($b['name'] ?? ''));
-        if ($name === '' || mb_strlen($name) > 50) {
-            throw HttpException::validation(['name' => '名前は1〜50字で書いてください（例：自分のMac）']);
+        $nameMax = $this->config->int('limits.mcp_token_name_max');
+        if ($name === '' || mb_strlen($name) > $nameMax) {
+            throw HttpException::validation(['name' => "名前は1〜{$nameMax}字で書いてください（例：自分のMac）"]);
         }
-        $max = (int)$this->config->get('limits.mcp_tokens_per_user', 5);
+        $max = $this->config->int('limits.mcp_tokens_per_user');
         if ($this->tokens->countActive((int)$user['id']) >= $max) {
             throw HttpException::validation(['name' => "トークンは{$max}個までです。使っていないものを取り消してください"]);
         }

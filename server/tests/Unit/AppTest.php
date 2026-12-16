@@ -34,6 +34,13 @@ final class AppTest extends TestCase
         self::assertStringContainsString('"code":"csrf_failed"', $res->body);
     }
 
+    public function testCSRFトークンが違うと403(): void
+    {
+        (new Csrf($this->session))->token();
+        $res = $this->app()->handle(new Request('POST', '/things', [], ['x-csrf-token' => str_repeat('0', 64)]));
+        self::assertSame(403, $res->status);
+    }
+
     public function testCSRFトークンが合えば通る(): void
     {
         $token = (new Csrf($this->session))->token();

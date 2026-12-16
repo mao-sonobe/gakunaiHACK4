@@ -11,6 +11,7 @@ export type PinDraft = {
 };
 type Handlers = {
   nextNumber: () => number;
+  /** 付箋の保存が終わったら解決する（スクリーンショットは待たない） */
   save: (draft: PinDraft, comment: string) => Promise<void>;
   onExit: () => void;
 };
@@ -92,14 +93,17 @@ export function startPinMode(shell: Shell, handlers: Handlers): () => void {
     save.addEventListener("click", async () => {
       const comment = textarea.value.trim();
       if (!comment) { err.textContent = "コメントを書いてください"; return; }
-      save.disabled = true;
+      save.disabled = cancel.disabled = true;
       save.textContent = "保存中…";
+      err.textContent = "";
       try {
-        close(true);
         await handlers.save(draft, comment);
+        close(true);
       } catch (e) {
-        dot.remove();
-        alert(`付箋を保存できませんでした：${(e as Error).message}`);
+        // 書いたコメントを失わないよう、入力欄は残してもう一度保存できるようにする
+        err.textContent = `付箋を保存できませんでした：${(e as Error).message}`;
+        save.disabled = cancel.disabled = false;
+        save.textContent = "保存";
       }
     });
   }

@@ -26,8 +26,8 @@ final class Request
     ) {
     }
 
-    /** $basePath より後ろのパスを取り出す（例：/fbp/api/projects → /projects） */
-    public static function fromGlobals(string $basePath): self
+    /** $basePath より後ろのパスを取り出す（例：/fbp/api/projects → /projects）。Cookieを使わない入口の本文は、上限の次の1バイトまでしか読まない */
+    public static function fromGlobals(string $basePath, int $maxCookielessBody = PHP_INT_MAX - 1): self
     {
         $path = (string)parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH);
         if ($basePath !== '' && str_starts_with($path, $basePath)) {
@@ -49,15 +49,31 @@ final class Request
         if (isset($_SERVER['CONTENT_TYPE'])) {
             $headers['content-type'] = (string)$_SERVER['CONTENT_TYPE'];
         }
-        return new self(
+        $request = new self(
             strtoupper($_SERVER['REQUEST_METHOD'] ?? 'GET'),
             '/' . trim($path, '/'),
-            array_map('strval', $_GET),
+            self::parseQuery((string)($_SERVER['QUERY_STRING'] ?? '')),
             $headers,
-            (string)file_get_contents('php://input'),
+            '',
             $_POST,
             $_FILES,
         );
+        // ほかのサイトからも呼ばれる入口では、大きな本文をメモリに載せない。超えたかどうかはAppが見て413にする
+        return $request->withBody((string)file_get_contents('php://input', false, null, 0, $request->usesSession() ? null : $maxCookielessBody + 1));
+    }
+
+    /** 同じ名前の繰り返し（tag=react&tag=php）はカンマでつなぐ。$_GETだと最後の値しか残らない @return array<string, string> */
+    public static function parseQuery(string $query): array
+    {
+        $out = [];
+        foreach (explode('&', $query) as $pair) {
+            if ($pair === '') {
+                continue;
+            }
+            [$name, $value] = array_map('urldecode', explode('=', $pair, 2) + [1 => '']);
+            $out[$name] = isset($out[$name]) ? $out[$name] . ',' . $value : $value;
+        }
+        return $out;
     }
 
     public function header(string $name): ?string
@@ -78,6 +94,11 @@ final class Request
         return $data;
     }
 
+    private function withBody(string $body): self
+    {
+        return new self($this->method, $this->path, $this->query, $this->headers, $body, $this->form, $this->files);
+    }
+
     /** @param array<string, string> $params */
     public function withParams(array $params): self
     {
@@ -89,6 +110,12 @@ final class Request
     public function param(string $name): string
     {
         return $this->params[$name] ?? '';
+    }
+
+    /** Cookieのセッションを使うか。動作確認、ウィジェット（/widget/*）、MCP（/mcp、Authorization: Bearerで確かめる）は使わないので、セッションのファイルも作らない */
+    public function usesSession(): bool
+    {
+        return !in_array($this->path, ['/health', '/mcp'], true) && !str_starts_with($this->path, '/widget/');
     }
 
     public function isStateChanging(): bool

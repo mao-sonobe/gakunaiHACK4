@@ -116,14 +116,33 @@ final class ReportServiceTest extends ReviewTestCase
         self::assertSame([(string)$id], $this->readable('a', $author));
     }
 
-    public function test非表示にしたレビューはクレジットに数えない(): void
+    public function test非表示にしたレビューはクレジットに数えないが解放済みの分は読めたまま(): void
     {
         $admin = $this->user('Admin', 'admin');
         $author = $this->user('Author');
         $this->project('a', [$author]);
-        $this->review('a', $this->user('R'));
+        $old = $this->review('a', $this->user('R'));
         $credit = (int)$this->review($this->project('b', [$this->user('B')]), $author);
+        // この解放が保存される前のデータ（直す前に提出されたもの）でも、非表示にする前に保存する
+        $this->pdo->exec('DELETE FROM review_unlocks');
         $this->reports()->setReviewStatus($credit, $admin, ['status' => 'hidden']);
-        self::assertSame([], $this->readable('a', $author));
+        self::assertSame([$old], $this->readable('a', $author));
+        $this->review('a', $this->user('R2'));
+        self::assertSame([$old], $this->readable('a', $author));
+    }
+
+    public function test対応済みの通報は対応し直せない(): void
+    {
+        $admin = $this->user('Admin', 'admin');
+        [$author, $id] = $this->readableReview();
+        $reportId = (int)$this->reports()->report($id, $author, ['reason' => 'other'])['id'];
+        $this->reports()->resolve($reportId, $admin, ['resolution' => 'kept']);
+        $this->expectStatus(409, fn () => $this->reports()->resolve($reportId, $admin, ['resolution' => 'hidden']));
+        self::assertSame([(string)$id], $this->readable('a', $author));
+        // 2回続けて非表示にしても、レビュー数は1つしか減らない
+        $this->review('a', $this->user('R2'));
+        $this->reports()->setReviewStatus($id, $admin, ['status' => 'hidden']);
+        $this->reports()->setReviewStatus($id, $admin, ['status' => 'hidden']);
+        self::assertSame(1, (int)(new ProjectRepository($this->pdo))->findBySlug('a')['review_count']);
     }
 }
