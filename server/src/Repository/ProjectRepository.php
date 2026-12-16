@@ -36,8 +36,8 @@ final class ProjectRepository
         return (bool)$st->fetchColumn();
     }
 
-    /** @param array<string, mixed> $p @param list<int> $tagIds */
-    public function create(array $p, array $tagIds, int $ownerId, string $origin): int
+    /** slugかwidget_keyが重なったとき（同時の登録など）はnull @param array<string, mixed> $p @param list<int> $tagIds */
+    public function create(array $p, array $tagIds, int $ownerId, string $origin): ?int
     {
         $this->pdo->beginTransaction();
         try {
@@ -56,12 +56,21 @@ final class ProjectRepository
             return $id;
         } catch (\Throwable $e) {
             $this->pdo->rollBack();
+            // 1062 = 重複キー（uq_projects_slugなど）
+            if ($e instanceof \PDOException && ($e->errorInfo[1] ?? null) === 1062) {
+                return null;
+            }
             throw $e;
         }
     }
 
-    /** @param array<string, mixed> $fields 更新する列だけ @param list<int>|null $tagIds */
-    public function update(int $id, array $fields, ?array $tagIds, ?string $origin): void
+    /**
+     * @param array<string, mixed> $fields 更新する列だけ
+     * @param list<int>|null $tagIds
+     * @param string|null $oldOrigin 今のdeploy_urlのオリジン
+     * @param string|null $newOrigin deploy_urlを変えるときの新しいオリジン。古いほうと入れ替える（残すと、手放したドメインから送れてしまう）
+     */
+    public function update(int $id, array $fields, ?array $tagIds, ?string $oldOrigin, ?string $newOrigin): void
     {
         $this->pdo->beginTransaction();
         try {
@@ -75,8 +84,9 @@ final class ProjectRepository
             if ($tagIds !== null) {
                 $this->replaceTags($id, $tagIds);
             }
-            if ($origin !== null) {
-                $this->addOrigin($id, $origin);
+            if ($newOrigin !== null && $newOrigin !== $oldOrigin) {
+                $this->pdo->prepare('DELETE FROM project_origins WHERE project_id = ? AND origin = ?')->execute([$id, (string)$oldOrigin]);
+                $this->addOrigin($id, $newOrigin);
             }
             $this->pdo->commit();
         } catch (\Throwable $e) {
@@ -104,9 +114,10 @@ final class ProjectRepository
     /**
      * 公開中の作品一覧（docs/04_api.mdのGET /projects）
      * @param list<string> $tagSlugs
-     * @return list<array<string, mixed>>
+     * @param array{0: string, 1: string, 2: int}|null $after 前のページの最後のsort_key、created_at、id
+     * @return list<array<string, mixed>> projectsの列とsort_key
      */
-    public function listPublic(string $sort, array $tagSlugs, ?string $originType, ?string $q, int $limit): array
+    public function listPublic(string $sort, array $tagSlugs, ?string $originType, ?string $q, int $limit, ?array $after = null): array
     {
         $where = ["p.visibility = 'public'", 'p.deleted_at IS NULL'];
         $args = [];
@@ -124,12 +135,18 @@ final class ProjectRepository
             $args[] = $like;
             $args[] = $like;
         }
-        $order = match ($sort) {
-            'needs_review' => 'p.review_count ASC, p.created_at DESC',
-            'recently_updated' => 'GREATEST(COALESCE(p.last_commit_at, \'1970-01-01\'), COALESCE(p.last_update_log_at, \'1970-01-01\')) DESC, p.created_at DESC',
-            default => 'p.created_at DESC, p.id DESC',
+        // どの並びも、最後はcreated_atとidで決める（同じ値が並んでも、ページの境目で抜けや重なりが出ない）
+        [$key, $op, $direction] = match ($sort) {
+            'needs_review' => ['p.review_count', '>', 'ASC'],
+            'recently_updated' => ["GREATEST(COALESCE(p.last_commit_at, '1970-01-01'), COALESCE(p.last_update_log_at, '1970-01-01'))", '<', 'DESC'],
+            default => ['p.created_at', '<', 'DESC'],
         };
-        $st = $this->pdo->prepare('SELECT p.* FROM projects p WHERE ' . implode(' AND ', $where) . ' ORDER BY ' . $order . ' LIMIT ' . $limit);
+        if ($after !== null) {
+            $where[] = "({$key} {$op} ? OR ({$key} = ? AND (p.created_at < ? OR (p.created_at = ? AND p.id < ?))))";
+            array_push($args, $after[0], $after[0], $after[1], $after[1], $after[2]);
+        }
+        $st = $this->pdo->prepare("SELECT p.*, {$key} AS sort_key FROM projects p WHERE " . implode(' AND ', $where)
+            . " ORDER BY {$key} {$direction}, p.created_at DESC, p.id DESC LIMIT " . $limit);
         $st->execute($args);
         return $st->fetchAll();
     }
