@@ -6,6 +6,7 @@ namespace Fbp\Service\Recommendation;
 
 use DateTimeImmutable;
 use DateTimeZone;
+use Fbp\Http\HttpException;
 use Fbp\Repository\RecommendationRepository;
 use Fbp\Repository\SettingsRepository;
 use Fbp\Service\ProjectService;
@@ -18,6 +19,11 @@ use Fbp\Support\Config;
  */
 final class RecommendationService
 {
+    /** 出した場所（docs/03_database.md の3.20）。最初が既定 */
+    public const PLACEMENTS = ['top', 'after_submit'];
+
+    private const DB_TIME = 'Y-m-d H:i:s.v';
+
     public function __construct(
         private RecommendationRepository $repo,
         private ProjectService $projects,
@@ -62,13 +68,32 @@ final class RecommendationService
         $scorer = ReviewTargetScorer::fromSettings(fn (string $key, mixed $default): mixed => $this->settings->get($key, $default));
         $ranked = $scorer->rank($this->repo->userTagIds($userId), $candidates, $limit);
 
+        $placement = in_array($query['placement'] ?? '', self::PLACEMENTS, true) ? $query['placement'] : self::PLACEMENTS[0];
+        $dedupe = (int)$this->config->get('limits.recommend_log_dedupe_sec', 3600);
+        $logIds = $this->repo->logShown(
+            $userId,
+            $placement,
+            array_map(static fn (array $s, int $i): array => ['project_id' => $s['id'], 'position' => $i + 1] + $s, $ranked, array_keys($ranked)),
+            $now->format(self::DB_TIME),
+            $now->modify("-{$dedupe} seconds")->format(self::DB_TIME),
+        );
+
         $summaries = $this->projects->presentMany(array_map(static fn (array $s) => $byId[$s['id']], $ranked));
-        return array_map(static fn (array $summary, array $s): array => $summary + ['recommendation' => [
+        return array_map(static fn (array $summary, array $s, int $logId): array => $summary + ['recommendation' => [
+            'id' => (string)$logId,
             'score' => round($s['score'], 4),
             'tech' => round($s['tech'], 4),
             'few_reviews' => round($s['few_reviews'], 4),
             'recency' => round($s['recency'], 4),
-        ]], $summaries, $ranked);
+        ]], $summaries, $ranked, $logIds);
+    }
+
+    /** POST /recommendations/{id}/click：おすすめを押したことを残す @param array<string, mixed> $user */
+    public function click(int $id, array $user): void
+    {
+        if (!$this->repo->markClicked($id, (int)$user['id'], $this->clock->now()->format(self::DB_TIME))) {
+            throw HttpException::notFound();
+        }
     }
 
     /** 最終活動：最終コミット、最後の更新ログ、登録した日のうち一番新しいもの（docs/10_analytics.md の5章） @param array<string, mixed> $r */

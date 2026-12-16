@@ -45,6 +45,40 @@ final class RecommendationRepository
         return $out;
     }
 
+    /**
+     * おすすめを出したことを残し、行のIDを返す。$since より後に同じ人・同じ場所・同じ作品の行があれば、それを使う（docs/03_database.md の3.20）
+     * @param list<array{project_id: int, position: int, score: float, tech: float, few_reviews: float, recency: float}> $items
+     * @return list<int> $items と同じ順の行のID
+     */
+    public function logShown(int $userId, string $placement, array $items, string $now, string $since): array
+    {
+        $find = $this->pdo->prepare('SELECT id FROM recommendations WHERE user_id = ? AND project_id = ? AND placement = ? AND shown_at > ? ORDER BY shown_at DESC LIMIT 1');
+        $insert = $this->pdo->prepare('INSERT INTO recommendations (user_id, project_id, placement, position, score, tech, few_reviews, recency, shown_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)');
+        $ids = [];
+        foreach ($items as $it) {
+            $find->execute([$userId, $it['project_id'], $placement, $since]);
+            $id = $find->fetchColumn();
+            if ($id === false) {
+                $insert->execute([$userId, $it['project_id'], $placement, $it['position'], round($it['score'], 4), round($it['tech'], 4), round($it['few_reviews'], 4), round($it['recency'], 4), $now]);
+                $id = $this->pdo->lastInsertId();
+            }
+            $ids[] = (int)$id;
+        }
+        return $ids;
+    }
+
+    /** 押したことを残す。2回目からは日時を変えない @return bool その人に出したおすすめがあったか */
+    public function markClicked(int $id, int $userId, string $now): bool
+    {
+        $st = $this->pdo->prepare('SELECT 1 FROM recommendations WHERE id = ? AND user_id = ?');
+        $st->execute([$id, $userId]);
+        if ($st->fetchColumn() === false) {
+            return false;
+        }
+        $this->pdo->prepare('UPDATE recommendations SET clicked_at = ? WHERE id = ? AND clicked_at IS NULL')->execute([$now, $id]);
+        return true;
+    }
+
     /** ユーザーの得意な技術 @return list<int> */
     public function userTagIds(int $userId): array
     {

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Fbp\Tests\Db;
 
 use DateTimeImmutable;
+use Fbp\Http\HttpException;
 use Fbp\Repository\ProjectRepository;
 use Fbp\Repository\RecommendationRepository;
 use Fbp\Repository\SettingsRepository;
@@ -126,6 +127,52 @@ final class RecommendationServiceTest extends ReviewTestCase
         self::assertCount(5, $this->slugs($me, ['limit' => '99'], ['recommend_targets_max' => 5]));
         self::assertCount(3, $this->slugs($me, ['limit' => 'abc']));
         self::assertCount(1, $this->slugs($me, ['limit' => '0']));
+    }
+
+    public function testおすすめを出した記録を残し1時間以内に出し直しても1行にまとめる(): void
+    {
+        $me = $this->user('Me');
+        $owner = $this->user('Owner');
+        $this->project('a', [$owner]);
+        $this->project('b', [$owner]);
+        $this->createdAt('a', '2026-12-15 00:00:00');
+        $this->createdAt('b', '2026-12-01 00:00:00');
+
+        $first = $this->recommendations()->reviewTargets($me, ['placement' => 'after_submit']);
+        $rows = $this->pdo->query('SELECT r.*, p.slug FROM recommendations r JOIN projects p ON p.id = r.project_id ORDER BY r.position')->fetchAll();
+        self::assertSame(['a', 'b'], array_column($rows, 'slug'));
+        self::assertSame(['after_submit', 'after_submit'], array_column($rows, 'placement'));
+        self::assertSame(['1', '2'], array_map('strval', array_column($rows, 'position')));
+        self::assertSame((string)$rows[0]['id'], $first[0]['recommendation']['id']);
+        self::assertSame('2026-12-16 03:00:00.000', $rows[0]['shown_at']);
+
+        // 59分後は同じ行、場所が違えば別の行、1時間たてば新しい行
+        $this->now = '2026-12-16 03:59:00';
+        self::assertSame($first[0]['recommendation']['id'], $this->recommendations()->reviewTargets($me, ['placement' => 'after_submit'])[0]['recommendation']['id']);
+        $this->recommendations()->reviewTargets($me, ['placement' => 'nowhere']);
+        self::assertSame(2, (int)$this->pdo->query("SELECT COUNT(*) FROM recommendations WHERE placement = 'top'")->fetchColumn());
+        $this->now = '2026-12-16 04:00:01';
+        self::assertNotSame($first[0]['recommendation']['id'], $this->recommendations()->reviewTargets($me, ['placement' => 'after_submit'])[0]['recommendation']['id']);
+        self::assertSame(6, (int)$this->pdo->query('SELECT COUNT(*) FROM recommendations')->fetchColumn());
+    }
+
+    public function test押したことは本人のおすすめだけ初めての日時で残す(): void
+    {
+        $me = $this->user('Me');
+        $other = $this->user('Other');
+        $this->project('a', [$this->user('Owner')]);
+        $id = (int)$this->recommendations()->reviewTargets($me, [])[0]['recommendation']['id'];
+
+        try {
+            $this->recommendations()->click($id, $other);
+            self::fail('ほかの人のおすすめは押せない');
+        } catch (HttpException $e) {
+            self::assertSame(404, $e->status);
+        }
+        $this->recommendations()->click($id, $me);
+        $this->now = '2026-12-16 05:00:00';
+        $this->recommendations()->click($id, $me);
+        self::assertSame('2026-12-16 03:00:00.000', $this->pdo->query("SELECT clicked_at FROM recommendations WHERE id = {$id}")->fetchColumn());
     }
 
     public function test候補がなければ空(): void

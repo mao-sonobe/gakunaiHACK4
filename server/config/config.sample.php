@@ -103,6 +103,8 @@ return [
         'recommend_targets_max' => 10,
         // 点数を計算する候補の数の上限（新しく登録された順）
         'recommend_candidates_max' => 200,
+        // 同じ人に同じ場所で同じ作品を、この秒数のうちにもう一度出したら、記録を1行にまとめる（docs/03_database.md の3.20）
+        'recommend_log_dedupe_sec' => 3600,
     ],
     // メール：開発は 'file'（storage/mail/ に書き出す）、本番は 'smtp'。書かないと、本番（secure_cookieがtrue）では「メールを送れません」になる
     'mail' => [

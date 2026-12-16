@@ -82,6 +82,7 @@ erDiagram
 | | `mcp_tokens` | 自分のClaudeからつなぐための個人用トークン（[07_ai.md](07_ai.md)の9.5） |
 | | `oauth_clients` | MCPでつなぐアプリの登録（[07_ai.md](07_ai.md)の9.6） |
 | | `mcp_grants` | 利用者が許可したMCPのつながり（同上） |
+| | `recommendations` | おすすめした作品の記録（出した、押した） |
 | | `events` | 改善を評価するイベント（後で使う） |
 | | `event_entries` | イベントへのエントリー |
 | | `settings` | 解放ルールなどの設定 |
@@ -441,6 +442,26 @@ IPアドレスとユーザーエージェントの生の値は保存しません
 
 `rate_limits`：`bucket VARCHAR(100)`（`ai:project:12`、`login:<メールアドレスのハッシュ>`など）、`window_start DT`、`count INT`。主キー`(bucket, window_start)`。
 `audit_logs`：`id`、`actor_id`、`action`、`target_type`、`target_id`、`meta JSON`、`created_at`。
+
+### 3.20 recommendations
+
+おすすめした作品を、1人に1作品ずつ1行で残します。押したかどうかもここに入れます。提出したかどうかは、`reviews`と突き合わせて分析のときに出します（[10_analytics.md](10_analytics.md)の5章）。
+
+| カラム | 型 | 説明 |
+| --- | --- | --- |
+| id | BIGINT U | |
+| user_id | BIGINT U | おすすめを見た人 |
+| project_id | BIGINT U | おすすめした作品 |
+| placement | ENUM('top','after_submit') | 出した場所。S-01の帯か、S-09の提出後か |
+| position | TINYINT U | 何番目に出したか（1から） |
+| score | DECIMAL(6,4) | 点数 |
+| tech / few_reviews / recency | DECIMAL(5,4) | 点数の内訳（どれも0〜1） |
+| shown_at | DT(3) | 出した日時 |
+| clicked_at | DT(3) NULL | 初めて押した日時 |
+
+`INDEX(user_id, project_id, placement, shown_at)`、`INDEX(shown_at)`
+
+同じ人に同じ場所で同じ作品を1時間以内にもう一度出したときは、新しい行を作らず前の行を使います（`config.php`の`limits.recommend_log_dedupe_sec`）。トップを開き直すたびに行が増えて、押した割合が低く見えるのを防ぐためです。1行は100バイトほどで、1日に数百行の見込みなので、消さずに残します。
 
 ## 4. マイグレーション
 

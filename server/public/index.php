@@ -308,6 +308,7 @@ try {
     $router->add('DELETE', '/widget/pins/{id}', [$widgetController, 'deletePin']);
     $router->add('POST', '/widget/pins/{id}/screenshot', [$widgetController, 'screenshot']);
     $router->add('GET', '/recommendations/review-targets', [$recommendationController, 'reviewTargets']);
+    $router->add('POST', '/recommendations/{id}/click', [$recommendationController, 'click']);
     $router->add('DELETE', '/projects/{slug}/members/{userId}', [$memberController, 'remove']);
 
     (new App($router, $csrf, $logger, $maxBody))->handle($request)->send();

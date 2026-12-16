@@ -19,4 +19,10 @@ final class RecommendationController
     {
         return Response::data($this->recommendations->reviewTargets($this->auth->requireCurrentUser(), $request->query));
     }
+
+    public function click(Request $request): Response
+    {
+        $this->recommendations->click((int)$request->param('id'), $this->auth->requireCurrentUser());
+        return Response::noContent();
+    }
 }
