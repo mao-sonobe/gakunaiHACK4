@@ -1,25 +1,28 @@
-// widget-shot.js：付箋を貼るときだけ読み込む。見えている範囲を撮り、幅1280pxまでの JPEG にする
+// widget-shot.js：付箋を貼るときだけ読み込む。見えている範囲を撮り、幅1280pxまでのJPEGにする
 import html2canvas from "html2canvas";
 import { isTextEntry } from "../util/privacy";
 
+/** 撮る範囲。ページの中の位置と、付箋を貼ったときの画面の大きさ */
+export type ShotArea = { scroll_xy: [number, number]; viewport: [number, number] };
+
 declare global {
-  interface Window { __FBP_SHOT__?: () => Promise<Blob>; }
+  interface Window { __FBP_SHOT__?: (area: ShotArea) => Promise<Blob>; }
 }
 
-window.__FBP_SHOT__ = async () => {
+window.__FBP_SHOT__ = async ({ scroll_xy: [x, y], viewport: [width, height] }) => {
   const canvas = await html2canvas(document.body, {
-    x: scrollX,
-    y: scrollY,
-    width: innerWidth,
-    height: innerHeight,
+    x,
+    y,
+    width,
+    height,
     windowWidth: innerWidth,
     windowHeight: innerHeight,
     logging: false,
     useCORS: true,
-    scale: Math.min(1, 1280 / innerWidth) * (devicePixelRatio > 1 ? 1 : 1),
+    scale: Math.min(1, 1280 / width),
     ignoreElements: (el) => el.tagName === "FBP-WIDGET",
     onclone: (doc) => {
-      // 入力欄の中身は ● にし、data-fbp-ignore は灰色で塗る（docs/06_widget.md の6.2）
+      // 入力欄の中身は ● にし、data-fbp-ignoreは灰色で塗る（docs/06_widget.mdの6.2）
       doc.querySelectorAll("input, textarea, select, [contenteditable]").forEach((el) => {
         if (!isTextEntry(el)) return;
         if (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement) el.value = el.value ? "●".repeat(Math.min(el.value.length, 12)) : "";

@@ -1,4 +1,4 @@
-// widget.js（本体）と widget-shot.js（html2canvas、付箋を貼るときだけ読み込む）を作る
+// widget.js（本体）とwidget-shot.js（html2canvas、付箋を貼るときだけ読み込む）を作る
 import * as esbuild from "esbuild";
 
 const watch = process.argv.includes("--watch");

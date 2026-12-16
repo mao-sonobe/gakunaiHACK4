@@ -1,6 +1,6 @@
 <?php
 // ウィジェット試作用の受け口（#2）。本体（server/）ができるまでの使い捨て。
-// docs/04_api.md の /widget/* と同じ形で受け、SQLite に保存する。
+// docs/04_api.mdの /widget/* と同じ形で受け、SQLiteに保存する。
 // 起動：docker run --rm -p 8080:8080 -v <repo>:/app -w /app php:8.2-cli php -S 0.0.0.0:8080 poc/widget-receiver/router.php
 declare(strict_types=1);
 
@@ -12,7 +12,7 @@ const DEMO_WORK_URL = 'http://localhost:5174/';
 $path = parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH) ?: '/';
 $method = $_SERVER['REQUEST_METHOD'];
 
-// ビルドしたウィジェットは server/public から配る
+// ビルドしたウィジェットはserver/publicから配る
 if ($method === 'GET' && preg_match('#^/(widget(-shot)?\.js)$#', $path, $m)) {
     $file = __DIR__ . '/../../server/public/' . $m[1];
     if (!is_file($file)) { http_response_code(404); exit('widget not built'); }
@@ -62,7 +62,7 @@ function fail(int $status, string $code, string $message): void
     json($status, ['error' => ['code' => $code, 'message' => $message]]);
 }
 
-/** widget_key と Origin の組み合わせが登録されていれば作品を返す（docs/09 の5章） */
+/** widget_keyとOriginの組み合わせが登録されていれば作品を返す（docs/09の5章） */
 function projectFor(PDO $db, string $key, string $origin): ?array
 {
     $st = $db->prepare('SELECT p.* FROM projects p JOIN project_origins o ON o.project_id = p.id

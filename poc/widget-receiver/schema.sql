@@ -1,4 +1,4 @@
--- 試作用。項目名は docs/03_database.md に合わせる（scroll_x/scroll_y と has_shot は試作で追加）
+-- 試作用。項目名はdocs/03_database.mdに合わせる（scroll_x/scroll_yとhas_shotは試作で追加）
 CREATE TABLE IF NOT EXISTS projects (id INTEGER PRIMARY KEY, widget_key TEXT UNIQUE NOT NULL, title TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS project_origins (project_id INTEGER NOT NULL, origin TEXT NOT NULL, UNIQUE(project_id, origin));
 CREATE TABLE IF NOT EXISTS reviews (id INTEGER PRIMARY KEY, project_id INTEGER NOT NULL, created_at INTEGER NOT NULL);

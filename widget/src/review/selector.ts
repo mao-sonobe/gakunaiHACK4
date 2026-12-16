@@ -1,17 +1,19 @@
-// クリックした要素の CSS セレクターを作る（docs/06_widget.md の5.5）
+// クリックした要素のCSSセレクターを作る（docs/06_widget.mdの5.5）
 const MAX_DEPTH = 5;
 const ATTRS = ["data-testid", "data-fbp-id", "name", "aria-label"];
 
 const looksRandom = (s: string) => /^\d/.test(s) || /\d{3,}/.test(s) || /^[a-z0-9]{8,}$/i.test(s) && /\d/.test(s);
 const generatedClass = (c: string) => /^(css|sc|jsx|emotion|svelte)-/.test(c) || /^_[\w-]{5,}$/.test(c) || looksRandom(c);
 const esc = (s: string) => (typeof CSS !== "undefined" && CSS.escape ? CSS.escape(s) : s.replace(/[^\w-]/g, "\\$&"));
+/** 属性の値（引用符の中）のエスケープ。\\と引用符には\\を付け、改行などは番号で書く */
+const escString = (s: string) => s.replace(/["\\]/g, "\\$&").replace(/[\0-\x1f\x7f]/g, (c) => `\\${c.charCodeAt(0).toString(16)} `);
 
 function part(el: Element): { sel: string; unique: boolean } {
   const tag = el.tagName.toLowerCase();
   if (el.id && !looksRandom(el.id)) return { sel: `#${esc(el.id)}`, unique: true };
   for (const a of ATTRS) {
     const v = el.getAttribute(a);
-    if (v) return { sel: `${tag}[${a}="${v.replace(/"/g, '\\"')}"]`, unique: false };
+    if (v) return { sel: `${tag}[${a}="${escString(v)}"]`, unique: false };
   }
   const classes = Array.from(el.classList).filter((c) => !generatedClass(c)).slice(0, 2);
   let sel = tag + classes.map((c) => `.${esc(c)}`).join("");

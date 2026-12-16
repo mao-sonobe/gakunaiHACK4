@@ -1,4 +1,6 @@
-// widget-shot.js を遅れて読み込んで撮る。3秒を超えたら諦める（docs/06_widget.md の6.1）
+// widget-shot.jsを遅れて読み込んで撮る。3秒を超えたら諦める（docs/06_widget.mdの6.1）
+import type { ShotArea } from "../shot/entry";
+
 const TIMEOUT_MS = 3000;
 let loading: Promise<void> | null = null;
 
@@ -15,11 +17,12 @@ function loadShot(base: string): Promise<void> {
   return loading;
 }
 
-export async function takeScreenshot(base: string): Promise<Blob | null> {
+/** 付箋を貼ったときに見えていた範囲を撮る（書いている間にスクロールしても、丸の位置とずれない） */
+export async function takeScreenshot(base: string, area: ShotArea): Promise<Blob | null> {
   const timeout = new Promise<null>((r) => setTimeout(() => r(null), TIMEOUT_MS));
   const shot = (async () => {
     await loadShot(base);
-    return window.__FBP_SHOT__ ? window.__FBP_SHOT__() : null;
+    return window.__FBP_SHOT__ ? window.__FBP_SHOT__(area) : null;
   })();
   try {
     return await Promise.race([shot, timeout]);

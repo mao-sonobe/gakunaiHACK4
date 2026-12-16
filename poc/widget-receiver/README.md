@@ -4,11 +4,13 @@
 
 ## 動かし方
 
+どれもリポジトリの直下で実行します。2つ目と3つ目は動き続けるので、別のターミナルで動かします。
+
 ```bash
-cd widget && npm install && npm run build          # server/public/widget.js と widget-shot.js ができる
-docker run --rm -p 8080:8080 -v "$PWD/..":/app -w /app php:8.2-cli \
+(cd widget && npm install && npm run build)          # server/public/widget.jsとwidget-shot.jsができる
+docker run --rm -p 8080:8080 -v "$PWD":/app -w /app php:8.2-cli \
   php -S 0.0.0.0:8080 poc/widget-receiver/router.php
-cd widget/examples && npm install && npm run dev   # サンプル作品（:5174）
+(cd widget/examples && npm install && npm run dev)   # サンプル作品（:5174）
 ```
 
 1. `http://localhost:8080/poc/start`を開く（「使ってレビューする」の代わり。レビュー下書きとトークンを作り、作品を開く）
@@ -31,7 +33,7 @@ cd widget/examples && npm install && npm run dev   # サンプル作品（:5174�
 
 ## まだ確かめていないこと
 
-- HTTPSの本物の環境（先生のサーバー、Vercelの作品）での動作。#1 の回答待ち
+- HTTPSの本物の環境（先生のサーバー、Vercelの作品）での動作。#1の回答待ち
 - Safari（iPhone）、Android Chromeでのタップ
 - CORS非対応の画像が多い作品のスクリーンショット（html2canvasでは空白になる）
 

@@ -9,7 +9,7 @@ export function mountReviewBar(shell: Shell, review: ReviewInfo, api: Api, scrip
   let exitPin: (() => void) | null = null;
 
   const countEl = h("span", { className: "count" });
-  const render = () => (countEl.textContent = `付箋 ${count}枚`);
+  const render = () => (countEl.textContent = `付箋${count}枚`);
   render();
   const pinBtn = h("button", { className: "btn primary", textContent: "付箋を貼る", type: "button" });
   const finish = h("button", { className: "btn", textContent: "レビューを仕上げる", type: "button" });
@@ -32,8 +32,9 @@ export function mountReviewBar(shell: Shell, review: ReviewInfo, api: Api, scrip
         const id = await api.createPin({ review_id: review.id, page_url: location.origin + location.pathname, comment, ...draft });
         count += 1;
         render();
-        const blob = await takeScreenshot(scriptBase);
-        if (blob) await api.uploadShot(id, blob).catch((e) => console.debug("[fbp] upload failed", e));
+        void takeScreenshot(scriptBase, draft)
+          .then((blob) => (blob ? api.uploadShot(id, blob) : undefined))
+          .catch((e) => console.debug("[fbp] upload failed", e));
       },
       onExit: () => {
         exitPin = null;
