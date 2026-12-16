@@ -1,0 +1,238 @@
+import { screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { describe, expect, it } from "vitest";
+import type { ProjectDetail, Suggestion, UnlockedReview } from "../src/api/types";
+import { checkUpdateLogInput } from "../src/pages/update-log-form/UpdateLogFormPage";
+import { mockFetch, renderAt, sampleUser } from "./helpers";
+
+const loggedIn = () => ({ status: 200, body: { data: { user: sampleUser, csrf_token: "t" } } });
+const body = (init: RequestInit | undefined) => JSON.parse(String(init?.body ?? "{}"));
+
+const project: ProjectDetail = {
+  id: "12",
+  slug: "ofukuro",
+  title: "おふくろの味",
+  summary: "",
+  deploy_url: "https://ofukuro.example.app",
+  thumbnail_url: null,
+  tags: [],
+  origin: { type: "hackathon", label: null },
+  review_count: 2,
+  last_activity_at: null,
+  widget_connected: false,
+  members: [{ id: "3", display_name: "まお" }],
+  description: null,
+  repo_url: "https://github.com/example/ofukuro",
+  visibility: "public",
+  my_role: "owner",
+};
+
+const review = (
+  id: string,
+  one_fix: string,
+  author_status: UnlockedReview["author_status"],
+): UnlockedReview => ({
+  id,
+  locked: false,
+  reviewer: { id: "5", display_name: "けん" },
+  submitted_at: "2026-12-12T03:00:00.000Z",
+  one_fix,
+  stuck_point: null,
+  good_point: null,
+  free_text: null,
+  category: null,
+  device_type: "pc",
+  pins: [],
+  helpful: false,
+  author_status,
+  behavior: null,
+});
+
+const done: Suggestion = {
+  id: "45",
+  status: "done",
+  created_at: "2026-12-16T00:00:00Z",
+  review_count: 2,
+  file_count: 5,
+  overall: "登録まわりの分かりにくさが目立ちます",
+  items: [
+    {
+      id: "7",
+      title: "登録のあとに完了メッセージを出す",
+      rationale: "2人が登録できたか分からなかったと書いています",
+      evidence_review_ids: ["88"],
+      evidence_behavior: null,
+      consistency: "not_reached",
+      consistency_note: null,
+      related_files: ["src/pages/Register.tsx"],
+      steps: ["登録の処理のあとに表示を足す"],
+      prompt: "Register.tsx で登録が終わったら…",
+      effort: "S",
+      decision: null,
+    },
+  ],
+};
+
+describe("S-08 改善タブ", () => {
+  it("改善提案を作ると、その提案のページへ移る", async () => {
+    let created = false;
+    const calls = mockFetch({
+      "GET /auth/me": loggedIn,
+      "GET /projects/ofukuro": () => ({ status: 200, body: { data: project } }),
+      "GET /projects/ofukuro/suggestions": () => ({
+        status: 200,
+        body: { data: created ? [done] : [], meta: { remaining_today: created ? 2 : 3 } },
+      }),
+      "GET /projects/ofukuro/update-logs": () => ({ status: 200, body: { data: [] } }),
+      "POST /projects/ofukuro/suggestions": () => {
+        created = true;
+        return { status: 202, body: { data: { id: "45", status: "queued" } } };
+      },
+      "GET /suggestions/45": () => ({ status: 200, body: { data: done } }),
+    });
+    const router = renderAt("/projects/ofukuro/dashboard?tab=improve");
+    expect(await screen.findByText("今日はあと3回作れます")).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: "改善" })).toHaveAttribute("aria-selected", "true");
+    await userEvent.setup().click(screen.getByRole("button", { name: "改善提案を作る" }));
+    expect(await screen.findByRole("heading", { name: "AI改善提案" })).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe("/projects/ofukuro/suggestions/45");
+    expect(calls.filter((c) => c.key === "POST /projects/ofukuro/suggestions")).toHaveLength(1);
+  });
+
+  it("今日の回数を使い切ったら、ボタンを押せない", async () => {
+    mockFetch({
+      "GET /auth/me": loggedIn,
+      "GET /projects/ofukuro": () => ({ status: 200, body: { data: project } }),
+      "GET /projects/ofukuro/suggestions": () => ({
+        status: 200,
+        body: { data: [done], meta: { remaining_today: 0 } },
+      }),
+      "GET /projects/ofukuro/update-logs": () => ({ status: 200, body: { data: [] } }),
+    });
+    renderAt("/projects/ofukuro/dashboard?tab=improve");
+    expect(await screen.findByText("今日はあと0回作れます")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "改善提案を作る" })).toBeDisabled();
+    expect(screen.getByText(/候補1件/)).toBeInTheDocument();
+  });
+});
+
+describe("S-11 AI改善提案", () => {
+  it("作成中は取り直し続け、できたら候補を出す", async () => {
+    let n = 0;
+    mockFetch({
+      "GET /auth/me": loggedIn,
+      "GET /projects/ofukuro": () => ({ status: 200, body: { data: project } }),
+      "GET /suggestions/45": () => {
+        n += 1;
+        return {
+          status: 200,
+          body: { data: n === 1 ? { ...done, status: "running", items: [] } : done },
+        };
+      },
+      "PATCH /suggestion-items/7": (init) => ({
+        status: 200,
+        body: { data: { ...done.items[0], decision: body(init).decision } },
+      }),
+    });
+    renderAt("/projects/ofukuro/suggestions/45");
+    expect(await screen.findByText(/レビュー2件、ファイル5個を読んでいます/)).toBeInTheDocument();
+    expect(
+      await screen.findByRole(
+        "heading",
+        { name: /登録のあとに完了メッセージを出す/ },
+        { timeout: 4500 },
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/指摘した人はこの画面まで進んでいません/)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "src/pages/Register.tsx" })).toHaveAttribute(
+      "href",
+      "https://github.com/example/ofukuro/blob/HEAD/src/pages/Register.tsx",
+    );
+    expect(
+      screen.getByText("提案は参考です。直す内容は自分で確かめてから決めてください。"),
+    ).toBeInTheDocument();
+
+    await userEvent.setup().click(screen.getByRole("button", { name: "採用する" }));
+    expect(await screen.findByText("採用しました")).toBeInTheDocument();
+  }, 10000);
+
+  it("失敗したときは、レビューは読めることを伝える", async () => {
+    mockFetch({
+      "GET /auth/me": loggedIn,
+      "GET /projects/ofukuro": () => ({ status: 200, body: { data: project } }),
+      "GET /suggestions/45": () => ({
+        status: 200,
+        body: { data: { ...done, status: "failed", items: [] } },
+      }),
+    });
+    renderAt("/projects/ofukuro/suggestions/45");
+    expect(await screen.findByRole("alert")).toHaveTextContent("届いたレビューはそのまま読めます");
+  });
+});
+
+describe("S-10 更新ログ", () => {
+  it("送る前にタイトルとURLの形を確かめる", () => {
+    expect(
+      checkUpdateLogInput({ title: " ", body: "", change_url: "http://x", review_ids: [] }),
+    ).toEqual({
+      title: "タイトルを入力してください",
+      change_url: "https://で始まるURLを入力してください",
+    });
+  });
+
+  it("対応したレビューを選んで投稿すると、通知した人数を出す", async () => {
+    const calls = mockFetch({
+      "GET /auth/me": loggedIn,
+      "GET /projects/ofukuro/reviews": () => ({
+        status: 200,
+        body: {
+          data: [
+            review("88", "登録のあと何も出ない", "planned"),
+            review("89", "すでに直したもの", "done"),
+            {
+              id: "91",
+              locked: true,
+              submitted_at: "2026-12-13T08:00:00.000Z",
+              teaser: "…",
+              pin_count: 0,
+            },
+          ],
+        },
+      }),
+      "POST /projects/ofukuro/update-logs": () => ({
+        status: 201,
+        body: {
+          data: {
+            id: "1",
+            title: "t",
+            body: "",
+            change_url: null,
+            created_at: "2026-12-16T00:00:00Z",
+            review_ids: ["88"],
+          },
+          meta: { notified_count: 1 },
+        },
+      }),
+    });
+    renderAt("/projects/ofukuro/update-logs/new");
+    const user = userEvent.setup();
+    const box = await screen.findByRole("checkbox", { name: /登録のあと何も出ない/ });
+    // 対応済みのレビューと読めないレビューは選べない
+    expect(screen.queryByRole("checkbox", { name: /すでに直したもの/ })).toBeNull();
+    expect(screen.getAllByRole("checkbox")).toHaveLength(1);
+
+    await user.type(screen.getByLabelText(/タイトル/), "完了メッセージを出すようにした");
+    await user.click(box);
+    await user.click(screen.getByRole("button", { name: "投稿する" }));
+    expect(await screen.findByText("1人のレビュアーに通知しました。")).toBeInTheDocument();
+    await waitFor(() => {
+      const sent = calls.find((c) => c.key === "POST /projects/ofukuro/update-logs");
+      expect(body(sent?.init)).toEqual({
+        title: "完了メッセージを出すようにした",
+        body: "",
+        change_url: "",
+        review_ids: ["88"],
+      });
+    });
+  });
+});

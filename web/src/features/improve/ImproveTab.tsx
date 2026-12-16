@@ -1,0 +1,114 @@
+import { Link, useNavigate } from "react-router-dom";
+import { Button } from "../../components/Button";
+import { FormAlert } from "../../components/FormAlert";
+import { formMessage } from "../../lib/errors";
+import { relativeTime } from "../../lib/time";
+import { useRequestSuggestion, useSuggestions, useUpdateLogs } from "./useImprove";
+
+export const suggestionStatusLabels = {
+  queued: "作成中",
+  running: "作成中",
+  done: "完了",
+  failed: "失敗",
+} as const;
+
+/** S-08 の改善タブ：AI改善提案と更新ログ */
+export function ImproveTab({ slug, repoUrl }: { slug: string; repoUrl: string | null }) {
+  const navigate = useNavigate();
+  const suggestions = useSuggestions(slug, true);
+  const request = useRequestSuggestion(slug);
+  const logs = useUpdateLogs(slug);
+  const remaining = suggestions.data?.remainingToday ?? null;
+
+  const onRequest = () =>
+    request.mutate(undefined, {
+      onSuccess: (s) => navigate(`/projects/${slug}/suggestions/${s.id}`),
+    });
+
+  return (
+    <div className="flex flex-col gap-8">
+      <section className="flex flex-col gap-3" aria-labelledby="suggest-heading">
+        <h2 id="suggest-heading" className="text-xl font-bold">
+          AI改善提案
+        </h2>
+        <p className="text-sm text-gray-600">
+          読めるレビューと、作品の画面の動きをもとに、直すところの候補を作ります。
+          {repoUrl ? "GitHubのコードも読みます。" : "GitHubのURLを登録すると、コードも読みます。"}
+        </p>
+        <div className="flex flex-wrap items-center gap-3">
+          <Button type="button" onClick={onRequest} disabled={request.isPending || remaining === 0}>
+            改善提案を作る
+          </Button>
+          {remaining !== null && <span className="text-sm">今日はあと{remaining}回作れます</span>}
+        </div>
+        <FormAlert message={formMessage(request.error)} />
+        {suggestions.isPending ? (
+          <p>読み込んでいます</p>
+        ) : suggestions.error ? (
+          <p className="text-danger">改善提案を読み込めませんでした。</p>
+        ) : suggestions.data.suggestions.length === 0 ? (
+          <p>まだ改善提案はありません。</p>
+        ) : (
+          <ul className="flex flex-col gap-1">
+            {suggestions.data.suggestions.map((s) => (
+              <li key={s.id}>
+                <Link to={`/projects/${slug}/suggestions/${s.id}`} className="text-brand underline">
+                  {relativeTime(s.created_at)}の改善提案
+                </Link>
+                <span className="ml-2 text-sm text-gray-600">
+                  {suggestionStatusLabels[s.status]}
+                  {s.status === "done" && `（候補${s.items.length}件）`}
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      <section className="flex flex-col gap-3" aria-labelledby="logs-heading">
+        <h2 id="logs-heading" className="text-xl font-bold">
+          更新ログ
+        </h2>
+        <p className="text-sm text-gray-600">
+          直したことを書くと、もとになったレビューを書いた人に届きます。
+        </p>
+        <Link
+          to={`/projects/${slug}/update-logs/new`}
+          className="self-start rounded border border-brand px-4 py-2 text-brand hover:bg-brand-light"
+        >
+          更新ログを書く
+        </Link>
+        {logs.isPending ? (
+          <p>読み込んでいます</p>
+        ) : logs.error ? (
+          <p className="text-danger">更新ログを読み込めませんでした。</p>
+        ) : logs.data.length === 0 ? (
+          <p>まだ更新ログはありません。</p>
+        ) : (
+          <ul className="flex flex-col gap-3">
+            {logs.data.map((log) => (
+              <li key={log.id} className="rounded border border-gray-300 bg-white p-4">
+                <p className="font-bold">{log.title}</p>
+                <p className="text-sm text-gray-600">
+                  {relativeTime(log.created_at)}
+                  {log.review_ids.length > 0 && `・対応したレビュー${log.review_ids.length}件`}
+                </p>
+                {log.body && <p className="mt-2 whitespace-pre-wrap">{log.body}</p>}
+                {log.change_url && (
+                  <a
+                    href={log.change_url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-sm text-brand underline"
+                  >
+                    変更を見る
+                  </a>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+    </div>
+  );
+}

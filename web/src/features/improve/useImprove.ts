@@ -1,0 +1,87 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { api } from "../../api/client";
+import type { Suggestion, SuggestionItem, UpdateLog, UpdateLogInput } from "../../api/types";
+
+/** 作成中の改善提案を取り直す間隔（docs/04_api.md） */
+export const SUGGESTION_POLL_MS = 3000;
+
+const listKey = (slug: string) => ["suggestions", "project", slug];
+const oneKey = (id: string) => ["suggestions", "one", id];
+const logsKey = (slug: string) => ["update-logs", slug];
+
+export function useSuggestions(slug: string, enabled: boolean) {
+  return useQuery({
+    queryKey: listKey(slug),
+    queryFn: async () => {
+      const res = await api.get<Suggestion[]>(`/projects/${slug}/suggestions`);
+      const remaining = res.meta?.remaining_today;
+      return {
+        suggestions: res.data,
+        remainingToday: typeof remaining === "number" ? remaining : null,
+      };
+    },
+    enabled,
+  });
+}
+
+export function useRequestSuggestion(slug: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async () =>
+      (
+        await api.post<{ id: string; status: Suggestion["status"] }>(
+          `/projects/${slug}/suggestions`,
+        )
+      ).data,
+    onSuccess: () => qc.invalidateQueries({ queryKey: listKey(slug) }),
+  });
+}
+
+/** 改善提案1件。作成中のあいだは3秒おきに取り直す */
+export function useSuggestion(id: string) {
+  return useQuery({
+    queryKey: oneKey(id),
+    queryFn: async () => (await api.get<Suggestion>(`/suggestions/${id}`)).data,
+    refetchInterval: (q) => {
+      const s = q.state.data?.status;
+      return s === "queued" || s === "running" ? SUGGESTION_POLL_MS : false;
+    },
+  });
+}
+
+export function useDecideItem(suggestionId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id, decision }: { id: string; decision: "adopted" | "dismissed" }) =>
+      (await api.patch<SuggestionItem>(`/suggestion-items/${id}`, { decision })).data,
+    onSuccess: (item) => {
+      qc.setQueryData<Suggestion>(oneKey(suggestionId), (s) =>
+        s ? { ...s, items: s.items.map((i) => (i.id === item.id ? item : i)) } : s,
+      );
+    },
+  });
+}
+
+export function useUpdateLogs(slug: string, enabled = true) {
+  return useQuery({
+    queryKey: logsKey(slug),
+    queryFn: async () => (await api.get<UpdateLog[]>(`/projects/${slug}/update-logs`)).data,
+    enabled,
+  });
+}
+
+export function useCreateUpdateLog(slug: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (input: UpdateLogInput) => {
+      const res = await api.post<UpdateLog>(`/projects/${slug}/update-logs`, input);
+      const notified = res.meta?.notified_count;
+      return { log: res.data, notified: typeof notified === "number" ? notified : null };
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: logsKey(slug) });
+      // 選んだレビューの対応状況が「対応した」になる
+      qc.invalidateQueries({ queryKey: ["reviews", "project", slug] });
+    },
+  });
+}

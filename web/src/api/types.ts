@@ -147,3 +147,51 @@ export type ReviewInput = Pick<
   MyReview,
   "one_fix" | "stuck_point" | "good_point" | "free_text" | "is_anonymous"
 >;
+
+// AI改善提案（docs/04_api.md の POST /projects/{slug}/suggestions、docs/07_ai.md の出力の形）
+
+export type SuggestionStatus = "queued" | "running" | "done" | "failed";
+
+export interface SuggestionItem {
+  id: string;
+  title: string;
+  rationale: string;
+  evidence_review_ids: string[];
+  evidence_behavior: string | null;
+  consistency: "consistent" | "not_reached" | "unclear";
+  consistency_note: string | null;
+  related_files: string[];
+  steps: string[];
+  prompt: string;
+  effort: "S" | "M" | "L";
+  decision: "adopted" | "dismissed" | null;
+}
+
+export interface Suggestion {
+  id: string;
+  status: SuggestionStatus;
+  created_at: string;
+  /** 作成中に出す「レビュー5件、ファイル12個を読んでいます」の数 */
+  review_count: number | null;
+  file_count: number | null;
+  overall: string | null;
+  items: SuggestionItem[];
+}
+
+// 更新ログ（S-10）
+
+export interface UpdateLog {
+  id: string;
+  title: string;
+  body: string;
+  change_url: string | null;
+  created_at: string;
+  review_ids: string[];
+}
+
+export interface UpdateLogInput {
+  title: string;
+  body: string;
+  change_url: string;
+  review_ids: string[];
+}
