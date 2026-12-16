@@ -1,4 +1,4 @@
-// widget.js の入口。エラーは作品に出さず console.debug にだけ出す（docs/06_widget.md の4章）
+// widget.jsの入口。エラーは作品に出さずconsole.debugにだけ出す（docs/06_widget.mdの4章）
 import { createApi } from "./api";
 import { readConfig } from "./config";
 import { mountReviewBar } from "./review/bar";

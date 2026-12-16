@@ -12,7 +12,7 @@ use Fbp\Repository\UserRepository;
 use Fbp\Support\Clock;
 use Fbp\Support\Config;
 
-/** レビューの下書き・保存・提出（docs/04_api.md、docs/08_business_rules.md の2章） */
+/** レビューの下書き・保存・提出（docs/04_api.md、docs/08_business_rules.mdの2章） */
 final class ReviewService
 {
     private const DEVICE_TYPES = ['pc', 'mobile', 'tablet', 'unknown'];
@@ -75,7 +75,7 @@ final class ReviewService
         $this->reviews->deleteDraft($id);
     }
 
-    /** 提出（docs/04_api.md の POST /reviews/{id}/submit） @param array<string, mixed> $user @return array<string, mixed> */
+    /** 提出（docs/04_api.mdのPOST /reviews/{id}/submit） @param array<string, mixed> $user @return array<string, mixed> */
     public function submit(int $id, array $user): array
     {
         $r = $this->ownReview($id, $user);
@@ -108,7 +108,7 @@ final class ReviewService
             $this->reviews->incrementReviewCount($projectId);
             $submitted = $this->reviews->findById($id) ?? $r;
             $this->unlock->afterSubmit($submitted, $user, $gotCredit, $reviewerProjects);
-            // 作品のメンバー全員に「レビューが届いた」（docs/08_business_rules.md の4章。メールは #31 で）
+            // 作品のメンバー全員に「レビューが届いた」（docs/08_business_rules.mdの4章。メールは #31で）
             foreach ($this->reviews->memberIds($projectId) as $memberId) {
                 $this->reviews->notify($memberId, 'review.received', [
                     'project_slug' => $project['slug'],
@@ -224,7 +224,7 @@ final class ReviewService
         return $fields;
     }
 
-    /** one_fix が決まった字数以上、stuck_point と good_point のどちらかが1字以上 @param array<string, mixed> $r */
+    /** one_fixが決まった字数以上、stuck_pointとgood_pointのどちらかが1字以上 @param array<string, mixed> $r */
     private function validateForSubmit(array $r): void
     {
         $min = (int)$this->settings->get('review.min_one_fix_chars', 20);

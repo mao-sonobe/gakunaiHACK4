@@ -2,7 +2,7 @@
 export type WidgetConfig = {
   key: string;
   apiBase: string; // 例: https://<platform>/api
-  scriptBase: string; // widget-shot.js を読む場所
+  scriptBase: string; // widget-shot.jsを読む場所
 };
 
 export function readConfig(script: HTMLScriptElement | null): WidgetConfig | null {

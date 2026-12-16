@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Fbp\Http;
 
-/** 小さなルーター。パスの {name} を取り出してハンドラーに渡す（docs/02_architecture.md の3章） */
+/** 小さなルーター。パスの {name}を取り出してハンドラーに渡す（docs/02_architecture.mdの3章） */
 final class Router
 {
     /** @var list<array{method: string, regex: string, names: list<string>, handler: callable(Request): Response}> */

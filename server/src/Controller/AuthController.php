@@ -41,7 +41,7 @@ final class AuthController
         return Response::data(['user' => $user === null ? null : self::present($user), 'csrf_token' => $this->csrf->token()]);
     }
 
-    /** 画面に返してよい項目だけ（password_hash などは返さない） @param array<string, mixed> $u @return array<string, mixed> */
+    /** 画面に返してよい項目だけ（password_hashなどは返さない） @param array<string, mixed> $u @return array<string, mixed> */
     public static function present(array $u): array
     {
         return [

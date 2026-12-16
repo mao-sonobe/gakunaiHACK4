@@ -8,8 +8,8 @@ use Fbp\Repository\SettingsRepository;
 use Fbp\Repository\UnlockRepository;
 
 /**
- * 書いたら読める（docs/08_business_rules.md の1章）。
- * レビューの本文を返すときは、必ず ReviewPresenter からここの canRead() を通す（CLAUDE.md）
+ * 書いたら読める（docs/08_business_rules.mdの1章）。
+ * レビューの本文を返すときは、必ずReviewPresenterからここのcanRead()を通す（CLAUDE.md）
  */
 final class UnlockService
 {
@@ -25,7 +25,7 @@ final class UnlockService
         return $this->settings->get('unlock.mode', self::ALL) === self::ONE ? self::ONE : self::ALL;
     }
 
-    /** 書かれた時点で解放するレビューか（1.3） @param array<string, mixed> $reviewer users の行 */
+    /** 書かれた時点で解放するレビューか（1.3） @param array<string, mixed> $reviewer usersの行 */
     public function isExempt(array $reviewer): bool
     {
         $roles = (array)$this->settings->get('unlock.exempt_roles', ['admin']);
@@ -71,9 +71,9 @@ final class UnlockService
     }
 
     /**
-     * 提出の直後、トランザクションの中で呼ぶ（docs/04_api.md の POST /reviews/{id}/submit の3）
+     * 提出の直後、トランザクションの中で呼ぶ（docs/04_api.mdのPOST /reviews/{id}/submitの3）
      * @param array<string, mixed> $review 提出したレビュー
-     * @param array<string, mixed> $reviewer 書いた人（users の行）
+     * @param array<string, mixed> $reviewer 書いた人（usersの行）
      * @param list<int> $reviewerProjects 書いた人がメンバーになっている作品
      */
     public function afterSubmit(array $review, array $reviewer, bool $gotCredit, array $reviewerProjects): void

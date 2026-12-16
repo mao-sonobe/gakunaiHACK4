@@ -1,4 +1,4 @@
-// プラットフォームへの送信。Cookie は使わない（docs/04_api.md）
+// プラットフォームへの送信。Cookieは使わない（docs/04_api.md）
 import type { WidgetConfig } from "./config";
 
 export type ReviewInfo = { id: string; project_title: string; pin_count: number; return_url: string };

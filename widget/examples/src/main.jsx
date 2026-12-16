@@ -1,4 +1,4 @@
-// ウィジェットを試すための小さな作品（別オリジン :5174 で動く）
+// ウィジェットを試すための小さな作品（別オリジン :5174で動く）
 import { useState } from "react";
 import { createRoot } from "react-dom/client";
 import "./style.css";

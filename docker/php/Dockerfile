@@ -1,4 +1,4 @@
-# 先生のサーバーに近い環境。バージョンは先生のサーバーが分かったら合わせる（docs/11_dev_guide.md の2.3）
+# 先生のサーバーに近い環境。バージョンは先生のサーバーが分かったら合わせる（docs/11_dev_guide.mdの2.3）
 FROM php:8.2-apache
 RUN apt-get update && apt-get install -y --no-install-recommends libpng-dev libjpeg-dev libzip-dev unzip \
  && docker-php-ext-configure gd --with-jpeg \

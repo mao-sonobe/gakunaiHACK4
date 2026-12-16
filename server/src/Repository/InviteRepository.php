@@ -6,7 +6,7 @@ namespace Fbp\Repository;
 
 use PDO;
 
-/** チームへの招待とメンバー（docs/03_database.md の3.4） */
+/** チームへの招待とメンバー（docs/03_database.mdの3.4） */
 final class InviteRepository
 {
     public function __construct(private PDO $pdo)
@@ -27,7 +27,7 @@ final class InviteRepository
         return $st->fetch() ?: null;
     }
 
-    /** 招待を使用済みにしてメンバーに入れる。すでにメンバーなら役割は変えない。先に使われていたら false */
+    /** 招待を使用済みにしてメンバーに入れる。すでにメンバーなら役割は変えない。先に使われていたらfalse */
     public function accept(int $inviteId, int $projectId, int $userId, string $now): bool
     {
         $this->pdo->beginTransaction();

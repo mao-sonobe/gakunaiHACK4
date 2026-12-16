@@ -11,7 +11,7 @@ use Fbp\Service\AuthService;
 use Fbp\Service\WidgetService;
 
 /**
- * /widget/* は他のサイトから呼ばれるので、登録されたオリジンにだけ CORS のヘッダーを付ける。
+ * /widget/* は他のサイトから呼ばれるので、登録されたオリジンにだけCORSのヘッダーを付ける。
  * エラーでもヘッダーを付けて返し、ウィジェットが理由を読めるようにする
  */
 final class WidgetController

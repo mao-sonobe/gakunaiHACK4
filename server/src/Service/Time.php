@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Fbp\Service;
 
-/** DBの日時（UTC、'Y-m-d H:i:s.v'）を API の形（ISO 8601、Z付き）にする（docs/04_api.md の1章） */
+/** DBの日時（UTC、'Y-m-d H:i:s.v'）をAPIの形（ISO 8601、Z付き）にする（docs/04_api.mdの1章） */
 final class Time
 {
     public static function iso(?string $db): ?string
