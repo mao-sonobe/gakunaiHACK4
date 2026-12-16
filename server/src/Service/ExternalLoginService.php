@@ -163,8 +163,15 @@ final class ExternalLoginService
         }
         $id = (int)$user['id'];
         $linked = $this->identities->transaction(function () use ($user, $id, $name, $profile): bool {
+            if ($user['email_verified_at'] === null) {
+                // 先に作った人がつないでおいたGoogleやGitHubも外す。残すと、パスワードを使えなくしても、そこから入れてしまう
+                $this->identities->unlinkAll($id);
+            }
             if (!$this->identities->link($id, $name, $profile->subject, $profile->email)) {
                 return false;
+            }
+            if ($this->auth->affiliationFor($profile->email) === 'campus') {
+                $this->users->approveAsCampus($id);
             }
             if ($user['email_verified_at'] === null) {
                 $this->users->resetAccess($id, self::unusablePassword(), $this->nowString());

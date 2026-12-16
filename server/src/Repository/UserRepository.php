@@ -62,6 +62,12 @@ final class UserRepository
         $this->pdo->prepare('UPDATE users SET email_verified_at = COALESCE(email_verified_at, ?) WHERE id = ?')->execute([$at, $id]);
     }
 
+    /** 承認待ちの人を学内にする。ほかの所属は変えない */
+    public function approveAsCampus(int $id): void
+    {
+        $this->pdo->prepare("UPDATE users SET affiliation = 'campus' WHERE id = ? AND affiliation = 'pending'")->execute([$id]);
+    }
+
     /** 前からあるパスワード、セッション、MCPのトークンをすべて使えなくする */
     public function resetAccess(int $id, string $passwordHash, string $at): void
     {

@@ -94,6 +94,47 @@ final class ExternalLoginServiceTest extends DbTestCase implements HttpClient
         $this->auth()->login('victim@stu.example.ac.jp', 'attacker password 1');
     }
 
+    /** GitHubの画面まで行って戻る */
+    private function github(int $id, string $email): string
+    {
+        $this->github = ['user' => ['id' => $id, 'login' => 'user' . $id], 'emails' => [['email' => $email, 'primary' => true, 'verified' => true]]];
+        parse_str((string)parse_url($this->login()->start('github', '/'), PHP_URL_QUERY), $q);
+        return $this->login()->finish('github', ['state' => $q['state'], 'code' => 'c']);
+    }
+
+    public function test先に作った人がつないでおいたGitHubからは入れなくなる(): void
+    {
+        $victimId = $this->auth()->register('victim@stu.example.ac.jp', 'attacker password 1', 'だれか')['id'];
+        self::assertSame('/', $this->github(66, 'attacker@gmail.com'));
+        $this->data = [];
+        self::assertSame('/', $this->google('victim@stu.example.ac.jp'));
+        self::assertSame($victimId, $this->auth()->currentUser()['id']);
+        self::assertSame([['provider' => 'google', 'email' => 'victim@stu.example.ac.jp']], $this->login()->linked(['id' => $victimId]));
+        $this->data = [];
+        self::assertSame('/register/complete', $this->github(66, 'attacker@gmail.com'));
+        self::assertNull($this->auth()->currentUser());
+    }
+
+    public function testGitHubの大学のアドレスは承認待ちにしてGoogleで確かめたら学内にする(): void
+    {
+        self::assertSame('/register/complete', $this->github(9, 'old@stu.example.ac.jp'));
+        $user = $this->login()->completeSignup('はな')['user'];
+        self::assertSame(['pending', null], [$user['affiliation'], $user['email_verified_at']]);
+        $this->data = [];
+        self::assertSame('/', $this->google('old@stu.example.ac.jp'));
+        $now = $this->auth()->currentUser();
+        self::assertSame([$user['id'], 'campus'], [$now['id'], $now['affiliation']]);
+        self::assertNotNull($now['email_verified_at']);
+    }
+
+    public function testGitHubのメールが同じだけでは前からあるアカウントにつながない(): void
+    {
+        $this->auth()->register('b@stu.example.ac.jp', 'correct horse battery', 'B');
+        $this->data = [];
+        self::assertSame('/login?error=email_taken', $this->github(10, 'b@stu.example.ac.jp'));
+        self::assertNull($this->auth()->currentUser());
+    }
+
     public function testメールの持ち主を保証できないときと運営のアカウントには勝手につながない(): void
     {
         $this->auth()->register('a@example.com', 'correct horse battery', 'A');

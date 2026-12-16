@@ -35,6 +35,12 @@ final class IdentityRepository
         }
     }
 
+    /** アカウントにつないだGoogleやGitHubを、すべて外す */
+    public function unlinkAll(int $userId): void
+    {
+        $this->pdo->prepare('DELETE FROM user_identities WHERE user_id = ?')->execute([$userId]);
+    }
+
     /** @return list<array{provider: string, email: string}> */
     public function listFor(int $userId): array
     {

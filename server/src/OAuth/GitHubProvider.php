@@ -49,6 +49,7 @@ final class GitHubProvider implements Provider
                 $email = strtolower((string)$e['email']);
             }
         }
-        return new Profile((string)$user['id'], $email, $email !== '', (string)($user['name'] ?? $user['login'] ?? ''));
+        // GitHubの確認済みは、前に一度受け取れたことしか分からない（卒業して使えなくなった大学のアドレスも残る）ので、今の持ち主とは扱わない
+        return new Profile((string)$user['id'], $email, false, (string)($user['name'] ?? $user['login'] ?? ''));
     }
 }
