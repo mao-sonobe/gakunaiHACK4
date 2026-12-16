@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-// すべての /api/* の入口（docs/02_architecture.md の5.1）
+// すべての /api/* の入口（docs/02_architecture.mdの5.1）
 use Fbp\Controller\AuthController;
 use Fbp\Controller\ProjectController;
 use Fbp\Controller\SystemController;
@@ -38,11 +38,11 @@ $logger = new Logger($root . '/storage/logs', bin2hex(random_bytes(8)), $clock);
 try {
     $config = Config::load($root . '/config/config.php');
 
-    // 最後の操作から14日（docs/09_security_privacy.md の2章）
+    // 最後の操作から14日（docs/09_security_privacy.mdの2章）
     $sessionLifetime = (int)$config->get('limits.session_lifetime_sec', 14 * 24 * 3600);
     ini_set('session.gc_maxlifetime', (string)$sessionLifetime);
     ini_set('session.use_strict_mode', '1');
-    // 共用の /tmp だと、ほかのアプリやcronの掃除で14日より前に消される
+    // 共用の /tmpだと、ほかのアプリやcronの掃除で14日より前に消される
     $sessionDir = $root . '/storage/sessions';
     if (!is_dir($sessionDir)) {
         mkdir($sessionDir, 0700, true);
@@ -93,7 +93,7 @@ try {
     $request = Request::fromGlobals(rtrim((string)$config->get('app.base_path', ''), '/') . '/api');
     (new App($router, $csrf, $logger))->handle($request)->send();
 } catch (Throwable $e) {
-    // 設定の読み込みやDBの接続で失敗しても、JSONの server_error を返す（詳細はログにだけ出す）
+    // 設定の読み込みやDBの接続で失敗しても、JSONのserver_errorを返す（詳細はログにだけ出す）
     $logger->error('bootstrap_failed', ['error' => $e::class, 'message' => $e->getMessage()]);
     Response::fromException(new HttpException(500, 'server_error', 'サーバーでエラーが起きました。時間をおいてお試しください'))->send();
 }
