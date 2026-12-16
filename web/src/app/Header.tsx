@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link, NavLink, useNavigate } from "react-router-dom";
 import { useLogout, useMe } from "../features/auth/useAuth";
+import { useNotifications } from "../features/me/useMe";
 
 const navClass = ({ isActive }: { isActive: boolean }) =>
   `rounded px-2 py-1 hover:bg-brand-light ${isActive ? "font-bold text-brand" : ""}`;
@@ -11,6 +12,8 @@ export function Header() {
   const logout = useLogout();
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
+  const notifications = useNotifications(Boolean(user));
+  const unread = notifications.data?.unread ?? 0;
 
   const onLogout = async () => {
     await logout.mutateAsync();
@@ -50,7 +53,18 @@ export function Header() {
           </Link>
           {user ? (
             <>
-              <span className="px-2 text-sm text-gray-700">{user.display_name}さん</span>
+              <NavLink to="/notifications" className={navClass} onClick={() => setOpen(false)}>
+                通知
+                {unread > 0 && (
+                  <span className="ml-1 rounded-full bg-danger px-2 text-sm text-white">
+                    {unread}
+                    <span className="sr-only">件の未読</span>
+                  </span>
+                )}
+              </NavLink>
+              <NavLink to="/mypage" className={navClass} onClick={() => setOpen(false)}>
+                マイページ（{user.display_name}さん）
+              </NavLink>
               <button
                 type="button"
                 className="rounded px-2 py-1 text-left hover:bg-brand-light"

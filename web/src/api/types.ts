@@ -11,6 +11,7 @@ export interface User {
   affiliation: Affiliation;
   grade: number | null;
   email_verified: boolean;
+  bio?: string | null;
 }
 
 /** GET /auth/me、POST /auth/login、POST /auth/register の data */
@@ -194,4 +195,44 @@ export interface UpdateLogInput {
   body: string;
   change_url: string;
   review_ids: string[];
+}
+
+// マイページ（S-12）と通知（S-13）
+
+/** GET /me/projects の1件。解放状況を足したもの */
+export interface MyProject extends ProjectSummary {
+  locked_review_count: number;
+  unread_review_count: number;
+}
+
+/** GET /me/reviews の1件 */
+export interface MyReviewSummary {
+  id: string;
+  project: { slug: string; title: string };
+  status: "draft" | "submitted" | "hidden";
+  submitted_at: string | null;
+  author_status: AuthorStatus;
+  helpful: boolean;
+}
+
+/** PATCH /me の本文 */
+export interface ProfileInput {
+  display_name: string;
+  grade: number | null;
+  bio: string;
+}
+
+export type NotificationType =
+  | "review.received"
+  | "update_log.published"
+  | "review.helpful"
+  | "project.reminder";
+
+export interface AppNotification {
+  id: string;
+  type: NotificationType | string;
+  /** 表示に使う値（docs/03_database.md の3.17） */
+  payload: { project_slug?: string; project_title?: string; days?: number };
+  read_at: string | null;
+  created_at: string;
 }
