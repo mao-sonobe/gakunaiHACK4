@@ -180,7 +180,7 @@ stateDiagram-v2
 | 間隔 | 同じ作品へは30日に1回まで。あいだに活動があっても、前の通知から30日たつまでは送らない | `reminder.interval_days` |
 | 送らない作品 | 削除した作品、運営アカウントが登録した作品（デモ用）、休止中（最後の活動から90日以上）の作品 | `project.dormant_days` |
 
-通知の`payload`には、`project_id`、`slug`、`title`、`days`（最後の活動からの日数）を入れます。前の通知の日時は、`notifications`の`type = 'project.reminder'`で`payload`の`project_id`が同じものの、一番新しい`created_at`を使います。メンバーが何人いても、作品ごとに1回送ったものとして数えます。
+通知の`payload`には、`project_id`、`project_slug`、`project_title`、`days`（最後の活動からの日数）を入れます。名前は、ほかの通知（`review.received`など）とそろえています。前の通知の日時は、`notifications`の`type = 'project.reminder'`で`payload`の`project_id`が同じものの、一番新しい`created_at`を使います。メンバーが何人いても、作品ごとに1回送ったものとして数えます。
 
 #### 14日にする理由
 
