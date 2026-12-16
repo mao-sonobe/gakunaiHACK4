@@ -7,6 +7,7 @@ import type {
   ProjectSummary,
   ReviewInput,
   UnlockMeta,
+  VisitorReview,
 } from "../../api/types";
 
 const listKey = (slug: string | undefined) => ["reviews", "project", slug];
@@ -20,6 +21,19 @@ export function useProjectReviews(slug: string | undefined, enabled = true) {
       const res = await api.get<ProjectReview[]>(`/projects/${slug}/reviews`);
       const unlock = (res.meta?.unlock as UnlockMeta | undefined) ?? null;
       return { reviews: res.data, unlock };
+    },
+    enabled: enabled && slug !== undefined,
+  });
+}
+
+/** 作者以外向け：届いたレビューの数と、良かったところの冒頭 */
+export function useVisitorReviews(slug: string | undefined, enabled: boolean) {
+  return useQuery({
+    queryKey: ["reviews", "visitor", slug],
+    queryFn: async () => {
+      const res = await api.get<VisitorReview[]>(`/projects/${slug}/reviews`);
+      const count = res.meta?.count;
+      return { reviews: res.data, count: typeof count === "number" ? count : res.data.length };
     },
     enabled: enabled && slug !== undefined,
   });

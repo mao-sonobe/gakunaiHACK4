@@ -28,6 +28,7 @@ const project: ProjectDetail = {
 
 const draft: MyReview = {
   id: "120",
+  project_id: "12",
   project: {
     slug: "ofukuro",
     title: "おふくろの味",
@@ -51,10 +52,28 @@ describe("S-02 からレビューを始める", () => {
     const calls = mockFetch({
       "GET /auth/me": loggedIn,
       "GET /projects/ofukuro": () => ({ status: 200, body: { data: project } }),
+      "GET /projects/ofukuro/reviews": () => ({
+        status: 200,
+        body: {
+          data: [
+            {
+              id: "1",
+              submitted_at: "2026-12-12T03:00:00.000Z",
+              good_point_teaser: "色が見やすい",
+            },
+            { id: "2", submitted_at: "2026-12-12T03:00:00.000Z", good_point_teaser: "" },
+          ],
+          meta: { count: 2 },
+        },
+      }),
       "POST /projects/ofukuro/reviews": () => ({ status: 201, body: { data: draft } }),
       "GET /reviews/120": () => ({ status: 200, body: { data: draft } }),
     });
     const router = renderAt("/projects/ofukuro");
+    // 作者以外には、良かったところの冒頭だけを見せる（空のものは出さない）
+    const teasers = await screen.findByRole("list", { name: "良かったところ（冒頭）" });
+    expect(within(teasers).getAllByRole("listitem")).toHaveLength(1);
+    expect(within(teasers).getByText("良かったところ：色が見やすい")).toBeInTheDocument();
     await userEvent
       .setup()
       .click(await screen.findByRole("link", { name: "フォームでレビューする" }));
@@ -98,6 +117,18 @@ describe("S-09 レビューの作成", () => {
         is_anonymous: false,
       }),
     ).toEqual({});
+  });
+
+  it("作品の情報が返ってこなくても、フォームを使える", async () => {
+    const { project: _omit, ...bare } = draft;
+    void _omit;
+    mockFetch({
+      "GET /auth/me": loggedIn,
+      "GET /reviews/120": () => ({ status: 200, body: { data: bare } }),
+    });
+    renderAt("/reviews/120/edit");
+    expect(await screen.findByRole("heading", { name: "レビューを書く" })).toBeInTheDocument();
+    expect(screen.getByLabelText(/1つ直すなら/)).toBeInTheDocument();
   });
 
   it("入力が止まって2秒たつと下書きを保存する", async () => {
@@ -191,7 +222,7 @@ describe("S-08 レビュータブ", () => {
     {
       id: "88",
       locked: false,
-      reviewer: null,
+      reviewer: { id: null, display_name: "匿名" },
       submitted_at: "2026-12-12T03:00:00.000Z",
       one_fix: "登録のあと何も表示されない",
       stuck_point: null,

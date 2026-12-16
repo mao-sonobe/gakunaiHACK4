@@ -1,6 +1,7 @@
 import { Link, useParams } from "react-router-dom";
 import { ApiError } from "../../api/client";
 import { useProject } from "../../features/projects/useProjects";
+import { useVisitorReviews } from "../../features/reviews/useReviews";
 import { originLabels } from "../../lib/labels";
 import { relativeTime } from "../../lib/time";
 import { NotFoundPage } from "../not-found/NotFoundPage";
@@ -9,6 +10,10 @@ import { NotFoundPage } from "../not-found/NotFoundPage";
 export function ProjectDetailPage() {
   const { slug } = useParams();
   const { data: p, isPending, error } = useProject(slug);
+  const visitor = useVisitorReviews(slug, p !== undefined && p.my_role === null);
+  const teasers = (visitor.data?.reviews ?? [])
+    .filter((r) => r.good_point_teaser !== "")
+    .slice(0, 3);
 
   if (isPending) return <p>読み込んでいます</p>;
   if (error instanceof ApiError && error.status === 404) return <NotFoundPage />;
@@ -99,6 +104,15 @@ export function ProjectDetailPage() {
             >
               フォームでレビューする
             </Link>
+            {teasers.length > 0 && (
+              <ul className="my-2 flex flex-col gap-1" aria-label="良かったところ（冒頭）">
+                {teasers.map((r) => (
+                  <li key={r.id} className="rounded bg-gray-100 px-3 py-1 text-sm">
+                    良かったところ：{r.good_point_teaser}
+                  </li>
+                ))}
+              </ul>
+            )}
             <p className="text-sm text-gray-600">
               作品を使ってみてから書いてください。レビューを書くと、自分の作品に届いたレビューが読めるようになります。
             </p>

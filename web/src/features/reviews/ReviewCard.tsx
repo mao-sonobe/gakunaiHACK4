@@ -34,7 +34,7 @@ export function ReviewCard({ review: r, onHelpful, onStatus, busy }: Props) {
   return (
     <article className="flex flex-col gap-3 rounded border border-gray-300 bg-white p-4">
       <p className="flex flex-wrap gap-x-3 text-sm text-gray-600">
-        <span>{r.reviewer?.display_name ?? "匿名"}</span>
+        <span>{r.reviewer.display_name}</span>
         <span>{relativeTime(r.submitted_at)}</span>
         <span>{deviceLabels[r.device_type]}</span>
       </p>
