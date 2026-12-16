@@ -28,6 +28,12 @@ final class UserRepository
         return $st->fetch() ?: null;
     }
 
+    /** 同じ人の同時の操作を順番にする（トランザクションの中で呼ぶ） */
+    public function lock(int $id): void
+    {
+        $this->pdo->prepare('SELECT id FROM users WHERE id = ? FOR UPDATE')->execute([$id]);
+    }
+
     public function emailExists(string $email): bool
     {
         $st = $this->pdo->prepare('SELECT 1 FROM users WHERE email = ?');

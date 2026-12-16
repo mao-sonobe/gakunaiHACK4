@@ -6,7 +6,6 @@ namespace Fbp\Tests\Db;
 
 use Fbp\Repository\MigrationRepository;
 use Fbp\Support\Config;
-use Fbp\Support\Db;
 use PDO;
 use PHPUnit\Framework\TestCase;
 
@@ -22,10 +21,7 @@ abstract class DbTestCase extends TestCase
             self::markTestSkipped('FBP_TEST_DB=1のときだけ動かします（make test）');
         }
         $this->config = Config::load(self::root() . '/config/config.php');
-        $this->pdo = Db::connect($this->config->require('test_db'));
-        foreach ($this->pdo->query('SHOW TABLES')->fetchAll(PDO::FETCH_COLUMN) as $table) {
-            $this->pdo->exec('DROP TABLE `' . $table . '`');
-        }
+        $this->pdo = TestDatabase::connectEmpty($this->config);
         if ($this->migrateOnSetUp()) {
             (new MigrationRepository($this->pdo))->migrate(self::root() . '/migrations');
         }
