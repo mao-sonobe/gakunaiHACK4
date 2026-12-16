@@ -488,6 +488,17 @@
 - 割合は、分母が0のとき`null`
 - `steps`は、止まった作品があった日ごとの生存曲線の値。画面で階段の形に描く
 
+### GET /admin/export/{table}
+
+分析用のCSVを書き出します（[10_analytics.md](10_analytics.md)の7章）。運営アカウントだけが呼べます（ほかは403）。いま書き出せるのは`projects_activity`だけで、ほかの表は404です（使う分析ができたときに足します）。
+
+- 返すもの：`Content-Type: text/csv; charset=utf-8`、`Content-Disposition: attachment; filename="projects_activity-20261217.csv"`。1行目は列の名前で、BOMは付けません（Pythonの`pandas.read_csv`でそのまま読めるように）
+- IDは、`config.php`の`export.id_salt`を鍵にしたHMAC-SHA256の先頭16文字に置き換えます。何度書き出しても同じIDになり、元のIDは分かりません。`export.id_salt`が空のときは書き出しません（500）
+- 日付は`config.php`の`app.timezone`（初期値`Asia/Tokyo`）の日付です。運営ダッシュボードの生存曲線も、同じ日の区切りで数えます
+- 運営アカウントが登録した作品と、削除した作品は入れません。非公開にした作品は入れます（分析では続いたかどうかを見るため）
+
+`projects_activity`の列は、[10_analytics.md](10_analytics.md)の7章の表のとおりです。
+
 ## 4. ウィジェット用エンドポイント
 
 詳しくは[06_widget.md](06_widget.md)。共通の決まりは次のとおりです。

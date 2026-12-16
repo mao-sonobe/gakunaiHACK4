@@ -10,6 +10,13 @@ return [
         // ローカル（http）ではfalse。本番（https）ではtrue
         'secure_cookie' => false,
         'url' => 'http://localhost:8080',
+        // 日付を区切るタイムゾーン（分析の書き出しと運営ダッシュボードの日数）。DBの日時はUTC
+        'timezone' => 'Asia/Tokyo',
+    ],
+    // 分析用の書き出し（GET /admin/export/{table}）で、IDを書き出し用のIDに置き換えるときの鍵。
+    // 本番では長いランダムな文字列にする（例：php -r 'echo bin2hex(random_bytes(32));'）。変えると、前に書き出したCSVとIDがつながらなくなる
+    'export' => [
+        'id_salt' => '',
     ],
     'db' => [
         'dsn' => 'mysql:host=db;dbname=fbp;charset=utf8mb4',

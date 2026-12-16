@@ -124,7 +124,10 @@ final class DashboardService
      */
     private function survival(array $inputs, string $asOf, int $inactiveDays): array
     {
-        $day = static fn (string $at): string => substr($at, 0, 10);
+        // 日の区切りは書き出し（ExportService）と同じ日本時間にして、Pythonの分析とそろえる
+        $utc = new DateTimeZone('UTC');
+        $zone = new DateTimeZone((string)$this->config->get('app.timezone', 'Asia/Tokyo'));
+        $day = static fn (string $at): string => (new DateTimeImmutable($at, $utc))->setTimezone($zone)->format('Y-m-d');
         $groups = ['all' => [], 'with_reviews' => [], 'without_reviews' => []];
         foreach ($inputs as $p) {
             if ($day($p['started_at']) > $day($asOf)) {
