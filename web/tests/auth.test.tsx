@@ -120,4 +120,26 @@ describe("ログインと登録", () => {
     // 途中でログイン画面に寄ると、そこで元のページを覚えてしまう
     expect(visited).not.toContain("/login");
   });
+
+  it("ログインが要るページから来たら、ログインのあとにクエリごと戻る", async () => {
+    let loggedIn = false;
+    mockFetch({
+      "GET /auth/me": () => ({
+        status: 200,
+        body: { data: { user: loggedIn ? sampleUser : null, csrf_token: "t" } },
+      }),
+      "POST /auth/login": () => {
+        loggedIn = true;
+        return { status: 200, body: { data: { user: sampleUser, csrf_token: "t2" } } };
+      },
+      "GET /tags": () => ({ status: 200, body: { data: [] } }),
+    });
+    const router = renderAt("/projects/new?from=mail");
+    const user = userEvent.setup();
+    await user.type(await screen.findByLabelText(/メールアドレス/), "mao@stu.example.ac.jp");
+    await user.type(screen.getByLabelText(/パスワード/), "long-enough-pass");
+    await user.click(screen.getByRole("button", { name: "ログイン" }));
+    await waitFor(() => expect(router.state.location.pathname).toBe("/projects/new"));
+    expect(router.state.location.search).toBe("?from=mail");
+  });
 });
