@@ -19,7 +19,7 @@ final class MigrationStatementsTest extends TestCase
     {
         $sql = (string)file_get_contents(dirname(__DIR__, 2) . '/migrations/0001_init.sql');
         preg_match_all('/CREATE TABLE (\w+)/', $sql, $m);
-        // docs/03_database.mdの2章の一覧と同じ数
+        // docs/03_database.mdの2章の一覧から、あとで足すemail_verificationsとpassword_resetsを除いた数
         self::assertCount(31, $m[1]);
         self::assertContains('review_unlocks', $m[1]);
         self::assertContains('behavior_click_cells', $m[1]);

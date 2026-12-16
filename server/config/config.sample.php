@@ -22,7 +22,7 @@ return [
         'user' => 'fbp',
         'password' => 'fbp',
     ],
-    // make seedで作る運営アカウント
+    // make seedで作る運営アカウント。本番（secure_cookieがtrue）では、見本のままのパスワードと短いパスワードは使えない
     'admin' => [
         'email' => 'admin@example.com',
         'password' => 'change-me-please',
@@ -32,11 +32,12 @@ return [
     'github' => [
         'token' => '',
     ],
-    // 回数や文字数の上限（docs/08_business_rules.mdの5章）
+    // 回数や文字数の上限（docs/08_business_rules.mdの5章）。config.phpに書かないキーは、この見本の値になる
     'limits' => [
         'login_max' => 5,
         'login_window_sec' => 900,
         'password_min' => 10,
+        // DBの列（VARCHAR(50)）に合わせる。これより大きくしても50字までになる
         'display_name_max' => 50,
         'review_submit_per_day' => 20,
         'review_text_max' => 2000,
@@ -49,6 +50,18 @@ return [
         'widget_per_minute' => 120,
         'events_per_request' => 50,
         'events_per_session' => 500,
+        // 作品の文字数は、DBの列の長さ（docs/03_database.mdの3.3）と同じ。大きくするときは、マイグレーションで列も広げる
+        'project_title_max' => 80,
+        'project_summary_max' => 140,
+        'project_origin_label_max' => 100,
+        'project_url_max' => 500,
+        'project_description_max' => 10000,
+        // 作品につけるタグと、一覧で一度に絞り込めるタグの数
+        'project_tags_max' => 10,
+        // 一覧の1ページの件数（docs/04_api.mdの1章）
+        'list_page_size' => 20,
+        'list_page_max' => 50,
+        // 最後の操作から14日でログアウト（docs/09_security_privacy.mdの2章）
         'session_lifetime_sec' => 14 * 24 * 3600,
         'invite_valid_days' => 7,
     ],
