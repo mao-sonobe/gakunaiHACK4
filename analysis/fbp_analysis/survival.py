@@ -147,3 +147,73 @@ def logrank(table: pd.DataFrame, group_column: str) -> LogrankResult | None:
         return None
     res = multivariate_logrank_test(table["duration_days"], table[group_column], table["stopped"])
     return LogrankResult(group_column, int(table[group_column].nunique()), float(res.test_statistic), float(res.p_value))
+
+
+# 08_business_rules.md の4.1：止まりそうな作品への通知の日数を決め直すときの目安
+REMINDER_THRESHOLD = 0.5
+REMINDER_MIN_GAPS = 10
+
+
+@dataclass(frozen=True)
+class Gap:
+    """活動のあとの、なにもない期間。closed は次の活動で終わったか（False なら分析する日の時点でまだ続いている）"""
+
+    days: int
+    closed: bool
+
+
+def silence_gaps(started_on: date, activity_dates: list[date], as_of: date) -> list[Gap]:
+    """1作品の、なにもない期間をすべて並べる。活動の日の取り方は outcome と同じ。
+
+    止まったあとに再開した作品の、再開後の期間も入れる（通知は再開したあとにも届くため）
+    """
+    if as_of < started_on:
+        raise ValueError("分析する日が開始の日より前です")
+    days = sorted({d for d in activity_dates if started_on <= d <= as_of} | {started_on})
+    gaps = [Gap((nxt - prev).days, True) for prev, nxt in zip(days, days[1:])]
+    if as_of > days[-1]:
+        gaps.append(Gap((as_of - days[-1]).days, False))
+    return gaps
+
+
+def stall_risk(df: pd.DataFrame, as_of: date, inactive_days: int = INACTIVE_DAYS) -> pd.DataFrame:
+    """なにもない日が silent_days 日続いた作品が、そのまま inactive_days 日なにもなくなる（止まる）割合。
+
+    なにもない期間の長さをカプラン・マイヤー法で数える。分析する日の時点でまだ続いている期間は、
+    その長さで打ち切りにする（短く打ち切られた期間を外すと、割合が高めに出るため）。
+    inactive_days 以上の期間は、そこで止まったとわかっているので inactive_days で打ち切る。
+
+    列：silent_days（なにもない日数）、gaps（その日数まで続いた期間の数）、
+        ended（その日に活動があって終わった期間の数）、stall_risk（止まる割合。数えられなければ NaN）
+    """
+    gaps = [
+        g
+        for r in df.itertuples(index=False)
+        for g in silence_gaps(r.started_on, r.activity_dates, as_of)
+    ]
+    at_risk, ended = [], []
+    for day in range(1, inactive_days):
+        at_risk.append(sum(1 for g in gaps if g.days >= day))
+        ended.append(sum(1 for g in gaps if g.closed and g.days == day))
+    rows = []
+    for i, day in enumerate(range(1, inactive_days)):
+        risk = 1.0
+        for n, e in zip(at_risk[i:], ended[i:]):
+            if n == 0:
+                risk = float("nan")
+                break
+            risk *= 1 - e / n
+        rows.append({"silent_days": day, "gaps": at_risk[i], "ended": ended[i], "stall_risk": risk})
+    return pd.DataFrame(rows)
+
+
+def suggest_reminder_day(
+    risk: pd.DataFrame, threshold: float = REMINDER_THRESHOLD, min_gaps: int = REMINDER_MIN_GAPS
+) -> int | None:
+    """止まる割合が threshold 以上になる、一番短いなにもない日数。
+
+    その日数まで続いた期間が min_gaps 未満の日は、数が少なくて当てにならないので使わない。
+    当てはまる日がなければ None（データが足りない）
+    """
+    ok = risk[(risk["gaps"] >= min_gaps) & (risk["stall_risk"] >= threshold)]
+    return None if ok.empty else int(ok["silent_days"].iloc[0])
