@@ -23,4 +23,11 @@ final class SettingsRepository
         }
         return json_decode((string)$v, true);
     }
+
+    /** 値を入れる（なければ足す）。値はJSONにして保存する */
+    public function set(string $key, mixed $value): void
+    {
+        $this->pdo->prepare('INSERT INTO settings (`key`, value) VALUES (?, ?) ON DUPLICATE KEY UPDATE value = VALUES(value)')
+            ->execute([$key, json_encode($value, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR)]);
+    }
 }

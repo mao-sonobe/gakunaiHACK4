@@ -98,6 +98,8 @@ return [
         // GitHubの取り直しは、1つの作品で300秒に1回まで（GitHub APIの回数は全員で共有している）
         'repo_sync_max' => 1,
         'repo_sync_window_sec' => 300,
+        // 運営ダッシュボード（GET /admin/dashboard）の計算結果を使い回す秒数（docs/10_analytics.mdの3.4）
+        'dashboard_cache_sec' => 3600,
     ],
     // メール：開発は 'file'（storage/mail/ に書き出す）、本番は 'smtp'。書かないと、本番（secure_cookieがtrue）では「メールを送れません」になる
     // 作者が見る行動ログの集計（docs/10_analytics.mdの2.1、GET /projects/{slug}/insights）
