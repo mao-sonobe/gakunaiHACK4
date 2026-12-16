@@ -87,9 +87,12 @@ final class FeedbackService
     public function updateLogs(string $slug, ?array $viewer): array
     {
         $project = $this->projects->findBySlug($slug) ?? throw HttpException::notFound();
-        if ($project['visibility'] !== 'public' && ($viewer === null || $this->projects->memberRole((int)$project['id'], (int)$viewer['id']) === null)) {
+        $isMember = $viewer !== null && $this->projects->memberRole((int)$project['id'], (int)$viewer['id']) !== null;
+        if ($project['visibility'] !== 'public' && !$isMember) {
             throw HttpException::notFound();
         }
+        // どのレビューを選んだかは、作品のメンバーにだけ返す
+        $reviewIds = $isMember ? $this->feedback->reviewIdsByLog((int)$project['id']) : [];
         return array_map(static fn ($l) => [
             'id' => (string)$l['id'],
             'title' => $l['title'],
@@ -98,6 +101,8 @@ final class FeedbackService
             'author' => ['id' => (string)$l['author_id'], 'display_name' => $l['author_name']],
             'review_count' => (int)$l['review_count'],
             'published_at' => Time::iso($l['published_at']),
+            'created_at' => Time::iso($l['published_at']),
+            'review_ids' => $reviewIds[(int)$l['id']] ?? [],
         ], $this->feedback->updateLogs((int)$project['id']));
     }
 
@@ -150,6 +155,7 @@ final class FeedbackService
             'status' => $r['status'],
             'author_status' => $r['author_status'],
             'helpful_count' => (int)$r['helpful_count'],
+            'helpful' => (int)$r['helpful_count'] > 0,
             'led_to_update' => (int)$r['update_count'] > 0,
         ], $rows);
         $visible = array_filter($data, static fn ($r) => $r['status'] === 'submitted');

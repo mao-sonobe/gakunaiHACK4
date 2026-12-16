@@ -129,6 +129,18 @@ final class ProjectService
         return [$v[1], $v[2], $v[3]];
     }
 
+    /** 自分の作品（GET /me/projects のもと） @param array<string, mixed> $user @return list<array<string, mixed>> */
+    public function mine(array $user): array
+    {
+        return $this->presentMany($this->projects->forMember((int)$user['id']));
+    }
+
+    /** レビューを待っている作品（GET /recommendations/review-targets） @param array<string, mixed> $user @return list<array<string, mixed>> */
+    public function reviewTargets(array $user, int $limit): array
+    {
+        return $this->presentMany($this->projects->reviewTargets((int)$user['id'], $limit));
+    }
+
     /** @param list<array<string, mixed>> $rows @return list<array<string, mixed>> */
     private function presentMany(array $rows): array
     {

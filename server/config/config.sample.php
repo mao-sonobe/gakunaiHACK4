@@ -39,6 +39,7 @@ return [
         'password_min' => 10,
         // DBの列（VARCHAR(50)）に合わせる。これより大きくしても50字までになる
         'display_name_max' => 50,
+        'bio_max' => 300,
         'review_submit_per_day' => 20,
         'review_text_max' => 2000,
         'review_token_ttl_sec' => 900,

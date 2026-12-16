@@ -111,6 +111,26 @@ final class ProjectRepository
         return $st->fetch() ?: null;
     }
 
+    /** 自分がメンバーの作品（新しい順） @return list<array<string, mixed>> */
+    public function forMember(int $userId): array
+    {
+        $st = $this->pdo->prepare('SELECT p.* FROM projects p JOIN project_members m ON m.project_id = p.id
+            WHERE m.user_id = ? AND p.deleted_at IS NULL ORDER BY p.created_at DESC, p.id DESC');
+        $st->execute([$userId]);
+        return $st->fetchAll();
+    }
+
+    /** レビューを待っている公開作品：自分の作品と、もう書いた作品を除き、レビューが少ない順 @return list<array<string, mixed>> */
+    public function reviewTargets(int $userId, int $limit): array
+    {
+        $st = $this->pdo->prepare("SELECT p.* FROM projects p WHERE p.visibility = 'public' AND p.deleted_at IS NULL
+              AND NOT EXISTS (SELECT 1 FROM project_members m WHERE m.project_id = p.id AND m.user_id = ?)
+              AND NOT EXISTS (SELECT 1 FROM reviews r WHERE r.project_id = p.id AND r.reviewer_id = ? AND r.status <> 'draft')
+            ORDER BY p.review_count ASC, p.created_at DESC LIMIT " . max(1, min(20, $limit)));
+        $st->execute([$userId, $userId]);
+        return $st->fetchAll();
+    }
+
     public function memberRole(int $projectId, int $userId): ?string
     {
         $st = $this->pdo->prepare('SELECT role FROM project_members WHERE project_id = ? AND user_id = ?');

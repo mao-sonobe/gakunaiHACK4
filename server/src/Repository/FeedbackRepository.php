@@ -54,6 +54,18 @@ final class FeedbackRepository
         return $st->fetchAll();
     }
 
+    /** 更新ログごとの、選んだレビューのID @return array<int, list<string>> */
+    public function reviewIdsByLog(int $projectId): array
+    {
+        $st = $this->pdo->prepare('SELECT x.update_log_id, x.review_id FROM update_log_reviews x JOIN update_logs l ON l.id = x.update_log_id WHERE l.project_id = ? ORDER BY x.review_id');
+        $st->execute([$projectId]);
+        $out = [];
+        foreach ($st->fetchAll() as $r) {
+            $out[(int)$r['update_log_id']][] = (string)$r['review_id'];
+        }
+        return $out;
+    }
+
     /** @param list<int> $ids */
     public function setAuthorStatus(array $ids, string $status): void
     {

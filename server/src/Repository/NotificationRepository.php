@@ -29,6 +29,14 @@ final class NotificationRepository
         return $st->fetchAll();
     }
 
+    /** @return list<string> */
+    public function unreadPayloads(int $userId, string $type): array
+    {
+        $st = $this->pdo->prepare('SELECT payload FROM notifications WHERE user_id = ? AND type = ? AND read_at IS NULL');
+        $st->execute([$userId, $type]);
+        return $st->fetchAll(PDO::FETCH_COLUMN);
+    }
+
     public function unreadCount(int $userId): int
     {
         $st = $this->pdo->prepare('SELECT COUNT(*) FROM notifications WHERE user_id = ? AND read_at IS NULL');

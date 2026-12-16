@@ -52,6 +52,8 @@ final class AuthController
             'affiliation' => $u['affiliation'],
             'grade' => $u['grade'] === null ? null : (int)$u['grade'],
             'email_verified' => $u['email_verified_at'] !== null,
+            'bio' => $u['bio'],
+            'notify_email' => (int)$u['notify_email'] === 1,
         ];
     }
 }

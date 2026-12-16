@@ -27,7 +27,7 @@ final class NotificationController
         return Response::data(['unread_count' => $this->notifications->markRead($this->auth->requireCurrentUser(), $request->json())]);
     }
 
-    /** PATCH /me。今はメール通知の設定だけ（プロフィールは別の段で足す） */
+    /** PATCH /me：プロフィールとメール通知の設定 */
     public function updateMe(Request $request): Response
     {
         $user = $this->auth->requireCurrentUser();
@@ -38,6 +38,6 @@ final class NotificationController
             }
             $this->notifications->setEmail($user, $b['notify_email']);
         }
-        return Response::data(['notify_email' => (bool)($b['notify_email'] ?? (int)$user['notify_email'] === 1)]);
+        return Response::data(AuthController::present($this->auth->updateProfile($user, $b)));
     }
 }

@@ -106,6 +106,34 @@ final class AuthService
         return $this->currentUser() ?? throw HttpException::unauthenticated();
     }
 
+    /**
+     * PATCH /me のプロフィール（FR-AC-04）。送られた項目だけを変える
+     * @param array<string, mixed> $user @param array<string, mixed> $b @return array<string, mixed>
+     */
+    public function updateProfile(array $user, array $b): array
+    {
+        $name = array_key_exists('display_name', $b) ? trim((string)$b['display_name']) : (string)$user['display_name'];
+        $grade = array_key_exists('grade', $b) ? $b['grade'] : $user['grade'];
+        $bio = array_key_exists('bio', $b) ? trim((string)$b['bio']) : (string)$user['bio'];
+        $nameMax = $this->config->int('limits.display_name_max');
+        $bioMax = $this->config->int('limits.bio_max');
+        $errors = [];
+        if ($name === '' || mb_strlen($name) > $nameMax) {
+            $errors['display_name'] = "表示名は1〜{$nameMax}字で書いてください";
+        }
+        if ($grade !== null && (!is_numeric($grade) || (int)$grade < 1 || (int)$grade > 6)) {
+            $errors['grade'] = '学年は1〜6で選んでください';
+        }
+        if (mb_strlen($bio) > $bioMax) {
+            $errors['bio'] = "自己紹介は{$bioMax}字以内で書いてください";
+        }
+        if ($errors !== []) {
+            throw HttpException::validation($errors);
+        }
+        $this->users->updateProfile((int)$user['id'], $name, $grade === null ? null : (int)$grade, $bio === '' ? null : $bio);
+        return $this->requireUser((int)$user['id']);
+    }
+
     /** /admin/* の入口で使う（docs/09_security_privacy.mdの4章） @return array<string, mixed> */
     public function requireAdmin(): array
     {
