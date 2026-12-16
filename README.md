@@ -14,7 +14,7 @@
 
 ## 設計書
 
-[docs/00_overview.md](docs/00_overview.md)から読んでください。
+[docs/00_overview.md](docs/00_overview.md)から読んでください。だれが何を担当しているかは[docs/13_roles.md](docs/13_roles.md)にあります。
 
 ## 開発
 
