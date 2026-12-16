@@ -7,6 +7,10 @@ export function RequireAuth({ children }: { children: ReactNode }) {
   const { data: user, isPending } = useMe();
   const location = useLocation();
   if (isPending) return <p>読み込んでいます</p>;
-  if (!user) return <Navigate to="/login" replace state={{ from: location.pathname }} />;
+  if (!user) {
+    // ?tab=improve のようなクエリも覚えて、ログインのあとに同じ画面へ戻す
+    const from = location.pathname + location.search + location.hash;
+    return <Navigate to="/login" replace state={{ from }} />;
+  }
   return <>{children}</>;
 }
