@@ -17,7 +17,7 @@ describe("tracker", () => {
     expect(got.some((e) => e.t === "leave" && e.path === "/start")).toBe(true);
     expect(JSON.stringify(got)).not.toContain("secret");
   });
-  it("data-fbp-ignore の中のクリックは取らない", () => {
+  it("data-fbp-ignoreの中のクリックは取らない", () => {
     document.body.innerHTML = `<button id="ok">ok</button><div data-fbp-ignore><button id="ng">ng</button></div>`;
     const got: BehaviorEvent[] = [];
     const q = createQueue(async () => {});

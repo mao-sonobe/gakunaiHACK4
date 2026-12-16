@@ -6,14 +6,14 @@ namespace Fbp\Repository;
 
 use PDO;
 
-/** レビューの解放（docs/08_business_rules.md の1章、review_unlocks） */
+/** レビューの解放（docs/08_business_rules.mdの1章、review_unlocks） */
 final class UnlockRepository
 {
     public function __construct(private PDO $pdo)
     {
     }
 
-    /** 作品のクレジット：今のメンバーが他の作品に書いた、提出済みで counts_for_credit=1 のレビュー（古い順） @return list<int> */
+    /** 作品のクレジット：今のメンバーが他の作品に書いた、提出済みでcounts_for_credit=1のレビュー（古い順） @return list<int> */
     public function credits(int $projectId): array
     {
         $st = $this->pdo->prepare("SELECT r.id FROM reviews r

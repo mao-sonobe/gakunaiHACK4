@@ -11,7 +11,7 @@ use Fbp\Service\AuthService;
 use Fbp\Service\WidgetService;
 
 /**
- * /widget/* は他のサイトから呼ばれるので、登録されたオリジンにだけ CORS のヘッダーを付ける。
+ * /widget/* は他のサイトから呼ばれるので、登録されたオリジンにだけCORSのヘッダーを付ける。
  * エラーでもヘッダーを付けて返し、ウィジェットが理由を読めるようにする
  */
 final class WidgetController
@@ -38,7 +38,7 @@ final class WidgetController
         return $this->run($request, fn (string $o) => Response::data($this->widget->session($request->json(), $o)));
     }
 
-    /** ページを離れるときは sendBeacon（text/plain）で来るので、本文は Content-Type によらず JSON として読む */
+    /** ページを離れるときはsendBeacon（text/plain）で来るので、本文はContent-TypeによらずJSONとして読む */
     public function events(Request $request): Response
     {
         return $this->run($request, function (string $o) use ($request): Response {

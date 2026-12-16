@@ -71,7 +71,7 @@ final class ReportService
         return ['id' => (string)$id];
     }
 
-    /** GET /admin/reports（status=open が既定、resolved で対応済み） @param array<string, string> $query @return list<array<string, mixed>> */
+    /** GET /admin/reports（status=openが既定、resolvedで対応済み） @param array<string, string> $query @return list<array<string, mixed>> */
     public function listForAdmin(array $admin, array $query): array
     {
         $rows = $this->reports->list(($query['status'] ?? 'open') !== 'resolved', (int)($query['limit'] ?? 50));
@@ -96,14 +96,14 @@ final class ReportService
     }
 
     /**
-     * PATCH /admin/reports/{id}：hidden（非表示にする）か kept（そのまま残す）。そのレビューへの未対応の通報をまとめて閉じる
+     * PATCH /admin/reports/{id}：hidden（非表示にする）かkept（そのまま残す）。そのレビューへの未対応の通報をまとめて閉じる
      * @param array<string, mixed> $admin @param array<string, mixed> $b @return array<string, mixed>
      */
     public function resolve(int $reportId, array $admin, array $b): array
     {
         $resolution = (string)($b['resolution'] ?? '');
         if (!in_array($resolution, ['hidden', 'kept'], true)) {
-            throw HttpException::validation(['resolution' => 'hidden か kept を選んでください']);
+            throw HttpException::validation(['resolution' => 'hiddenかkeptを選んでください']);
         }
         $report = $this->reports->find($reportId) ?? throw HttpException::notFound();
         $reviewId = (int)$report['review_id'];
@@ -122,7 +122,7 @@ final class ReportService
     {
         $status = (string)($b['status'] ?? '');
         if (!in_array($status, ['submitted', 'hidden'], true)) {
-            throw HttpException::validation(['status' => 'submitted か hidden を選んでください']);
+            throw HttpException::validation(['status' => 'submittedかhiddenを選んでください']);
         }
         $review = $this->reviews->findById($reviewId);
         if ($review === null || $review['status'] === 'draft') {
@@ -135,7 +135,7 @@ final class ReportService
         return ['id' => (string)$reviewId, 'status' => $status];
     }
 
-    /** 状態を変え、作品のレビュー数を合わせる。すでに解放されたものは解放のまま（docs/08_business_rules.md の1.6） */
+    /** 状態を変え、作品のレビュー数を合わせる。すでに解放されたものは解放のまま（docs/08_business_rules.mdの1.6） */
     private function changeStatus(int $reviewId, string $to): void
     {
         $review = $this->reviews->findById($reviewId) ?? throw HttpException::notFound();

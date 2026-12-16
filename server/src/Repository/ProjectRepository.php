@@ -110,7 +110,7 @@ final class ProjectRepository
     }
 
     /**
-     * 公開中の作品一覧（docs/04_api.md の GET /projects）
+     * 公開中の作品一覧（docs/04_api.mdのGET /projects）
      * @param list<string> $tagSlugs
      * @return list<array<string, mixed>>
      */

@@ -1,5 +1,5 @@
-# 本番（EC2）用。docs/02_architecture.md の5章
-# 使い方：cp .env.example .env で値を埋め、server/config/config.php を置いてから
+# 本番（EC2）用。docs/02_architecture.mdの5章
+# 使い方：cp .env.example .envで値を埋め、server/config/config.phpを置いてから
 #   docker compose -f compose.prod.yml up -d --build
 services:
   proxy:
@@ -7,7 +7,7 @@ services:
     restart: unless-stopped
     ports: ["80:80", "443:443"]
     environment:
-      SITE_ADDRESS: ${SITE_ADDRESS:?SITE_ADDRESS を .env に書く}
+      SITE_ADDRESS: ${SITE_ADDRESS:?SITE_ADDRESSを .envに書く}
     volumes:
       - ./docker/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy-data:/data
@@ -48,8 +48,8 @@ services:
     environment:
       MARIADB_DATABASE: fbp
       MARIADB_USER: fbp
-      MARIADB_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD を .env に書く}
-      MARIADB_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:?DB_ROOT_PASSWORD を .env に書く}
+      MARIADB_PASSWORD: ${DB_PASSWORD:?DB_PASSWORDを .envに書く}
+      MARIADB_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:?DB_ROOT_PASSWORDを .envに書く}
     command: ["--character-set-server=utf8mb4", "--collation-server=utf8mb4_unicode_ci"]
     volumes:
       - db-data:/var/lib/mysql

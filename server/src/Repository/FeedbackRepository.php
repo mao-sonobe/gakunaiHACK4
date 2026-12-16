@@ -6,7 +6,7 @@ namespace Fbp\Repository;
 
 use PDO;
 
-/** 更新ログ、「役に立った」、対応状況、書いた人の実績（docs/03_database.md の3.7、3.9、3.15） */
+/** 更新ログ、「役に立った」、対応状況、書いた人の実績（docs/03_database.mdの3.7、3.9、3.15） */
 final class FeedbackRepository
 {
     public function __construct(private PDO $pdo)
@@ -64,7 +64,7 @@ final class FeedbackRepository
         $this->pdo->prepare("UPDATE reviews SET author_status = ? WHERE id IN ({$in})")->execute([$status, ...$ids]);
     }
 
-    /** 付けたら true（すでに付いていたら false） */
+    /** 付けたらtrue（すでに付いていたらfalse） */
     public function addHelpful(int $reviewId, int $userId): bool
     {
         $st = $this->pdo->prepare('INSERT IGNORE INTO review_helpful (review_id, user_id) VALUES (?, ?)');
