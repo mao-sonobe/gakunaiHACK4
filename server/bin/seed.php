@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-// 初期データ（docs/03_database.md の5章）。何度流してもよい。php bin/seed.php [--test]
+// 初期データ（docs/03_database.mdの5章）。何度流してもよい。php bin/seed.php [--test]
 use Fbp\Repository\SeedRepository;
 
 require __DIR__ . '/bootstrap.php';

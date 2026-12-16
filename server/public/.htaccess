@@ -1,4 +1,4 @@
-# /api/* は index.php、それ以外は SPA の index.html（docs/02_architecture.md の4.1）
+# /api/* はindex.php、それ以外はSPAのindex.html（docs/02_architecture.mdの4.1）
 Options -Indexes
 <IfModule mod_headers.c>
   Header always set X-Content-Type-Options "nosniff"

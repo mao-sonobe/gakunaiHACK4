@@ -6,7 +6,7 @@ namespace Fbp\Repository;
 
 use PDO;
 
-/** 番号つきのSQLファイルを順に流し、schema_migrations に記録する（docs/03_database.md の4章） */
+/** 番号つきのSQLファイルを順に流し、schema_migrationsに記録する（docs/03_database.mdの4章） */
 final class MigrationRepository
 {
     public function __construct(private PDO $pdo)

@@ -35,7 +35,7 @@ final class UserRepository
         return (bool)$st->fetchColumn();
     }
 
-    /** 同じメールがすでにあるとき（同時の登録など）は null */
+    /** 同じメールがすでにあるとき（同時の登録など）はnull */
     public function create(string $email, string $passwordHash, string $displayName, string $affiliation): ?int
     {
         try {

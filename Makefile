@@ -1,4 +1,4 @@
-# よく使うコマンド（CLAUDE.md）。PHP はコンテナの中で動かす
+# よく使うコマンド（CLAUDE.md）。PHPはコンテナの中で動かす
 APP = docker compose exec -T app
 
 .PHONY: up down install migrate seed test build
