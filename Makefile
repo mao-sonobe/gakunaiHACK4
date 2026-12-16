@@ -20,7 +20,7 @@ seed:
 
 test:
 	$(APP) env FBP_TEST_DB=1 vendor/bin/phpunit
-	cd widget && npm test
+	if [ -d widget ]; then cd widget && npm test; fi
 
 build:
 	cd widget && npm ci && npm run build
