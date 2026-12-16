@@ -15,7 +15,7 @@ const token = window.__FBP__ ? null : takeReviewToken();
 
 async function boot() {
   if (window.__FBP__) return;
-  window.__FBP__ = { version: "0.1.0-poc" };
+  window.__FBP__ = { version: "0.2.0" };
   const cfg = readConfig(script);
   if (!cfg) return;
   const api = createApi(cfg, token);

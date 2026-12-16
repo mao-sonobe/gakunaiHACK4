@@ -7,9 +7,16 @@ import { preloadShot, takeScreenshot } from "./screenshot";
 export function mountReviewBar(shell: Shell, review: ReviewInfo, api: Api, scriptBase: string): void {
   let count = review.pin_count;
   let exitPin: (() => void) | null = null;
+  // 送信中のスクリーンショット。送り終える前にページを離れると届かないため（#2 の試作で分かった）
+  const pending = new Set<Promise<unknown>>();
+  window.addEventListener("beforeunload", (e) => {
+    if (pending.size === 0) return;
+    e.preventDefault();
+    e.returnValue = "";
+  });
 
   const countEl = h("span", { className: "count" });
-  const render = () => (countEl.textContent = `付箋 ${count}枚`);
+  const render = () => (countEl.textContent = pending.size > 0 ? `付箋 ${count}枚（送信中…）` : `付箋 ${count}枚`);
   render();
   const pinBtn = h("button", { className: "btn primary", textContent: "付箋を貼る", type: "button" });
   const finish = h("button", { className: "btn", textContent: "レビューを仕上げる", type: "button" });
@@ -32,8 +39,15 @@ export function mountReviewBar(shell: Shell, review: ReviewInfo, api: Api, scrip
         const id = await api.createPin({ review_id: review.id, page_url: location.origin + location.pathname, comment, ...draft });
         count += 1;
         render();
-        const blob = await takeScreenshot(scriptBase);
-        if (blob) await api.uploadShot(id, blob).catch((e) => console.debug("[fbp] upload failed", e));
+        const job = (async () => {
+          const blob = await takeScreenshot(scriptBase);
+          if (blob) await api.uploadShot(id, blob).catch((e) => console.debug("[fbp] upload failed", e));
+        })();
+        pending.add(job);
+        render();
+        await job;
+        pending.delete(job);
+        render();
       },
       onExit: () => {
         exitPin = null;
@@ -41,7 +55,14 @@ export function mountReviewBar(shell: Shell, review: ReviewInfo, api: Api, scrip
       },
     });
   });
-  finish.addEventListener("click", () => window.open(review.return_url, "_blank", "noopener"));
+  finish.addEventListener("click", async () => {
+    if (pending.size > 0) {
+      finish.textContent = "送信中…";
+      await Promise.allSettled([...pending]);
+      finish.textContent = "レビューを仕上げる";
+    }
+    window.open(review.return_url, "_blank", "noopener");
+  });
   min.addEventListener("click", () => bar.classList.add("min"));
   restore.addEventListener("click", () => bar.classList.remove("min"));
 }

@@ -61,6 +61,8 @@ final class ReviewPresenter
                     'page_y' => (int)$p['page_y'],
                     'viewport_w' => (int)$p['viewport_w'],
                     'viewport_h' => (int)$p['viewport_h'],
+                    'scroll_x' => (int)$p['scroll_x'],
+                    'scroll_y' => (int)$p['scroll_y'],
                 ], $pins[$id] ?? []),
                 'helpful' => isset($helpful[$id]),
                 'author_status' => $r['author_status'],
@@ -105,6 +107,12 @@ final class ReviewPresenter
             'via_widget' => (bool)$r['via_widget'],
             'submitted_at' => Time::iso($r['submitted_at']),
             'editable_until' => Time::iso($r['editable_until']),
+            'pins' => array_map(static fn ($p) => [
+                'id' => (string)$p['id'],
+                'page_path' => $p['page_path'],
+                'comment' => $p['comment'],
+                'screenshot_url' => $p['screenshot_path'] === null ? null : '/api/files/pins/' . $p['id'] . '.jpg',
+            ], $this->reviews->pinsFor([(int)$r['id']])[(int)$r['id']] ?? []),
         ];
     }
 

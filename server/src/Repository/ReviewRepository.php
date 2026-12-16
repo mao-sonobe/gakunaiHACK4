@@ -62,6 +62,11 @@ final class ReviewRepository
         $this->pdo->prepare("UPDATE reviews SET {$sets} WHERE id = ?")->execute([...array_values($fields), $id]);
     }
 
+    public function markViaWidget(int $id): void
+    {
+        $this->pdo->prepare('UPDATE reviews SET via_widget = 1 WHERE id = ?')->execute([$id]);
+    }
+
     public function deleteDraft(int $id): void
     {
         $this->pdo->prepare("DELETE FROM reviews WHERE id = ? AND status = 'draft'")->execute([$id]);
@@ -159,6 +164,14 @@ final class ReviewRepository
             WHERE h.review_id IN ({$in})");
         $st->execute([$projectId, ...$reviewIds]);
         return array_fill_keys(array_map('intval', $st->fetchAll(PDO::FETCH_COLUMN)), true);
+    }
+
+    /** @return array<string, mixed>|null */
+    public function findPinWithReview(int $pinId): ?array
+    {
+        $st = $this->pdo->prepare('SELECT * FROM review_pins WHERE id = ?');
+        $st->execute([$pinId]);
+        return $st->fetch() ?: null;
     }
 
     /** @param array<string, mixed> $payload */

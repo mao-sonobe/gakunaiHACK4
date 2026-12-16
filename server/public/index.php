@@ -7,6 +7,8 @@ use Fbp\Controller\AuthController;
 use Fbp\Controller\MemberController;
 use Fbp\Controller\RepoController;
 use Fbp\Controller\ReviewController;
+use Fbp\Controller\WidgetController;
+use Fbp\Controller\FileController;
 use Fbp\GitHub\HttpGitHubClient;
 use Fbp\Controller\ProjectController;
 use Fbp\Controller\SystemController;
@@ -22,6 +24,7 @@ use Fbp\Repository\ProjectRepository;
 use Fbp\Repository\RepoSnapshotRepository;
 use Fbp\Repository\RateLimitRepository;
 use Fbp\Repository\UnlockRepository;
+use Fbp\Repository\WidgetRepository;
 use Fbp\Repository\SettingsRepository;
 use Fbp\Repository\ReviewRepository;
 use Fbp\Repository\SystemRepository;
@@ -33,6 +36,7 @@ use Fbp\Service\PasswordPolicy;
 use Fbp\Service\ProjectService;
 use Fbp\Service\RateLimiter;
 use Fbp\Service\UnlockService;
+use Fbp\Service\WidgetService;
 use Fbp\Service\ReviewService;
 use Fbp\Service\ReviewPresenter;
 use Fbp\Support\Clock;
@@ -106,7 +110,7 @@ try {
     $reviewRepository = new ReviewRepository($pdo);
     $settingsRepository = new SettingsRepository($pdo);
     $unlockService = new UnlockService(new UnlockRepository($pdo), $settingsRepository);
-    $reviewController = new ReviewController(new ReviewService(
+    $reviewService = new ReviewService(
         $reviewRepository,
         $projectRepository,
         new UserRepository($pdo),
@@ -115,7 +119,20 @@ try {
         $settingsRepository,
         $config,
         $clock,
+    );
+    $reviewController = new ReviewController($reviewService, $auth);
+    $uploadDir = $root . '/storage/uploads';
+    $widgetController = new WidgetController(new WidgetService(
+        new WidgetRepository($pdo),
+        $reviewRepository,
+        $projectRepository,
+        $reviewService,
+        new RateLimiter(new RateLimitRepository($pdo), $clock),
+        $config,
+        $clock,
+        $uploadDir,
     ), $auth);
+    $fileController = new FileController($reviewService, $auth, $uploadDir);
     $router = new Router();
     $router->add('GET', '/health', [$system, 'health']);
     $router->add('GET', '/auth/me', [$authController, 'me']);
@@ -137,6 +154,15 @@ try {
     $router->add('POST', '/reviews/{id}/submit', [$reviewController, 'submit']);
     $router->add('DELETE', '/reviews/{id}', [$reviewController, 'delete']);
     $router->add('GET', '/me/unlock-status', [$reviewController, 'unlockStatus']);
+    $router->add('POST', '/projects/{slug}/review-sessions', [$widgetController, 'startSession']);
+    $router->add('GET', '/files/pins/{name}', [$fileController, 'pin']);
+    foreach (['/widget/session', '/widget/pins', '/widget/pins/{id}', '/widget/pins/{id}/screenshot'] as $path) {
+        $router->add('OPTIONS', $path, [$widgetController, 'preflight']);
+    }
+    $router->add('POST', '/widget/session', [$widgetController, 'session']);
+    $router->add('POST', '/widget/pins', [$widgetController, 'createPin']);
+    $router->add('DELETE', '/widget/pins/{id}', [$widgetController, 'deletePin']);
+    $router->add('POST', '/widget/pins/{id}/screenshot', [$widgetController, 'screenshot']);
     $router->add('DELETE', '/projects/{slug}/members/{userId}', [$memberController, 'remove']);
 
     $request = Request::fromGlobals(rtrim((string)$config->get('app.base_path', ''), '/') . '/api');

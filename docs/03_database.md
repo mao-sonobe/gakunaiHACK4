@@ -231,6 +231,8 @@ erDiagram
 | page_y | INT | |
 | viewport_w | SMALLINT U | 画面の幅 |
 | viewport_h | SMALLINT U | |
+| scroll_x | INT | 貼ったときのスクロール位置（px）。0002で追加 |
+| scroll_y | INT | |
 | comment | TEXT | 付箋のコメント（1字以上500字以下） |
 | screenshot_path | VARCHAR(255) NULL | スクリーンショット画像 |
 | sort_order | SMALLINT U | 貼った順 |

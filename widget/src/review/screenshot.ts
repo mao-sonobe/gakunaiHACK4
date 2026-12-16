@@ -1,5 +1,5 @@
-// widget-shot.js を遅れて読み込んで撮る。3秒を超えたら諦める（docs/06_widget.md の6.1）
-const TIMEOUT_MS = 3000;
+// widget-shot.js を遅れて読み込んで撮る。10秒を超えたら諦める（docs/06_widget.md の6.1）
+const TIMEOUT_MS = 10000;
 let loading: Promise<void> | null = null;
 
 function loadShot(base: string): Promise<void> {

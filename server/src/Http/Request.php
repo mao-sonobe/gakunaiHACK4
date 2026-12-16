@@ -19,6 +19,10 @@ final class Request
         public readonly array $query = [],
         public readonly array $headers = [],
         public readonly string $body = '',
+        /** @var array<string, mixed> multipart のフォーム（$_POST） */
+        public readonly array $form = [],
+        /** @var array<string, mixed> アップロード（$_FILES） */
+        public readonly array $files = [],
     ) {
     }
 
@@ -44,6 +48,8 @@ final class Request
             array_map('strval', $_GET),
             $headers,
             (string)file_get_contents('php://input'),
+            $_POST,
+            $_FILES,
         );
     }
 
