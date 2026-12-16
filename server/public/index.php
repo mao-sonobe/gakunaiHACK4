@@ -5,6 +5,8 @@ declare(strict_types=1);
 // すべての /api/* の入口（docs/02_architecture.md の5.1）
 use Fbp\Controller\AuthController;
 use Fbp\Controller\MemberController;
+use Fbp\Controller\RepoController;
+use Fbp\GitHub\HttpGitHubClient;
 use Fbp\Controller\ProjectController;
 use Fbp\Controller\SystemController;
 use Fbp\Http\App;
@@ -14,11 +16,13 @@ use Fbp\Http\Router;
 use Fbp\Mail\FileMailer;
 use Fbp\Repository\InviteRepository;
 use Fbp\Repository\ProjectRepository;
+use Fbp\Repository\RepoSnapshotRepository;
 use Fbp\Repository\RateLimitRepository;
 use Fbp\Repository\SystemRepository;
 use Fbp\Repository\UserRepository;
 use Fbp\Service\AuthService;
 use Fbp\Service\MemberService;
+use Fbp\Service\RepoSyncService;
 use Fbp\Service\PasswordPolicy;
 use Fbp\Service\ProjectService;
 use Fbp\Service\RateLimiter;
@@ -69,6 +73,10 @@ $memberController = new MemberController(
     new MemberService($projectRepository, new InviteRepository($pdo), new FileMailer($root . '/storage/mail', $clock), $config, $clock),
     $auth,
 );
+$repoController = new RepoController(
+    new RepoSyncService($projectRepository, new RepoSnapshotRepository($pdo), new HttpGitHubClient((string)$config->get('github.token', '')), $clock),
+    $auth,
+);
 
 $router = new Router();
 $router->add('GET', '/health', [$system, 'health']);
@@ -82,6 +90,7 @@ $router->add('POST', '/projects', [$projectController, 'create']);
 $router->add('GET', '/projects/{slug}', [$projectController, 'show']);
 $router->add('PATCH', '/projects/{slug}', [$projectController, 'update']);
 $router->add('POST', '/projects/{slug}/invites', [$memberController, 'invite']);
+$router->add('POST', '/projects/{slug}/repo/sync', [$repoController, 'sync']);
 $router->add('POST', '/invites/{token}/accept', [$memberController, 'accept']);
 $router->add('DELETE', '/projects/{slug}/members/{userId}', [$memberController, 'remove']);
 

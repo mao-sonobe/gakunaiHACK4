@@ -28,6 +28,10 @@ return [
         'password' => 'change-me-please',
         'display_name' => '運営',
     ],
+    // GitHub API のトークン（任意。空なら1時間60回まで。公開リポジトリの読み取りだけなので権限は付けない）
+    'github' => [
+        'token' => '',
+    ],
     // 回数や文字数の上限（docs/08_business_rules.md の5章）
     'limits' => [
         'login_max' => 5,
