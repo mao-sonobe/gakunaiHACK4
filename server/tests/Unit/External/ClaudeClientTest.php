@@ -115,4 +115,28 @@ final class ClaudeClientTest extends TestCase
         $this->expectExceptionMessage('ai.api_key');
         ClaudeClient::fromConfig(new Config($sample), new FakeTransport([]));
     }
+
+    public function testトークンを数えるときは数える口に送り任せ直しの項目を付けない(): void
+    {
+        $transport = new FakeTransport([['status' => 200, 'body' => '{"input_tokens":81234}']]);
+        $tokens = $this->client($transport)->countTokens('claude-sonnet-5-5', 'system', [['role' => 'user', 'content' => 'hello']]);
+
+        self::assertSame(81234, $tokens);
+        $request = $transport->requests[0];
+        self::assertSame('https://api.anthropic.com/v1/messages/count_tokens', $request['url']);
+        self::assertSame('test-key', $request['headers']['x-api-key']);
+        self::assertArrayNotHasKey('anthropic-beta', $request['headers']);
+        self::assertSame(['model', 'system', 'messages'], array_keys($request['body']));
+    }
+
+    public function testトークンを数えられなければFailedかUnavailable(): void
+    {
+        try {
+            $this->client(new FakeTransport([['status' => 200, 'body' => '{"usage":{}}']]))->countTokens('m', 's', []);
+            self::fail('読めない返事で例外が出ませんでした');
+        } catch (ClaudeRequestFailedException) {
+        }
+        $this->expectException(ClaudeUnavailableException::class);
+        $this->client(new FakeTransport([['status' => 529, 'body' => '{}']]))->countTokens('m', 's', []);
+    }
 }
