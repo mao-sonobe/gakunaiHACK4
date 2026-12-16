@@ -107,21 +107,33 @@ final class AuthService
     }
 
     /**
-     * PATCH /me のプロフィール（FR-AC-04）。送られた項目だけを変える
-     * @param array<string, mixed> $user @param array<string, mixed> $b @return array<string, mixed>
+     * PATCH /me のプロフィール（FR-AC-04）を確かめ、保存する値を返す。送られた項目だけを変える。
+     * ここでは保存しない。メール通知の設定と一緒に送られたとき、どちらかが入力エラーなら何も変えないため
+     * @param array<string, mixed> $user @param array<string, mixed> $b
+     * @return array{display_name: string, grade: ?int, bio: ?string}
      */
-    public function updateProfile(array $user, array $b): array
+    public function checkProfile(array $user, array $b): array
     {
-        $name = array_key_exists('display_name', $b) ? trim((string)$b['display_name']) : (string)$user['display_name'];
+        $errors = [];
+        foreach (['display_name', 'bio'] as $key) {
+            if (array_key_exists($key, $b) && !is_string($b[$key])) {
+                $errors[$key] = '文字で送ってください';
+            }
+        }
+        if ($errors !== []) {
+            throw HttpException::validation($errors);
+        }
+        $name = array_key_exists('display_name', $b) ? trim($b['display_name']) : (string)$user['display_name'];
         $grade = array_key_exists('grade', $b) ? $b['grade'] : $user['grade'];
-        $bio = array_key_exists('bio', $b) ? trim((string)$b['bio']) : (string)$user['bio'];
+        $bio = array_key_exists('bio', $b) ? trim($b['bio']) : (string)$user['bio'];
         $nameMax = $this->config->int('limits.display_name_max');
         $bioMax = $this->config->int('limits.bio_max');
-        $errors = [];
         if ($name === '' || mb_strlen($name) > $nameMax) {
             $errors['display_name'] = "表示名は1〜{$nameMax}字で書いてください";
         }
-        if ($grade !== null && (!is_numeric($grade) || (int)$grade < 1 || (int)$grade > 6)) {
+        // "3.5" や "3年" を通さない。整数か、整数だけの文字列
+        $gradeInt = $grade === null ? null : filter_var($grade, FILTER_VALIDATE_INT);
+        if ($grade !== null && ($gradeInt === false || $gradeInt < 1 || $gradeInt > 6)) {
             $errors['grade'] = '学年は1〜6で選んでください';
         }
         if (mb_strlen($bio) > $bioMax) {
@@ -130,7 +142,16 @@ final class AuthService
         if ($errors !== []) {
             throw HttpException::validation($errors);
         }
-        $this->users->updateProfile((int)$user['id'], $name, $grade === null ? null : (int)$grade, $bio === '' ? null : $bio);
+        return ['display_name' => $name, 'grade' => $gradeInt === false ? null : $gradeInt, 'bio' => $bio === '' ? null : $bio];
+    }
+
+    /**
+     * checkProfile で確かめた値を保存し、新しいユーザーを返す
+     * @param array<string, mixed> $user @param array{display_name: string, grade: ?int, bio: ?string} $profile @return array<string, mixed>
+     */
+    public function saveProfile(array $user, array $profile): array
+    {
+        $this->users->updateProfile((int)$user['id'], $profile['display_name'], $profile['grade'], $profile['bio']);
         return $this->requireUser((int)$user['id']);
     }
 
