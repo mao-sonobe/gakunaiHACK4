@@ -94,6 +94,16 @@ final class AuthService
         return $this->currentUser() ?? throw HttpException::unauthenticated();
     }
 
+    /** /admin/* の入口で使う（docs/09_security_privacy.md の4章） @return array<string, mixed> */
+    public function requireAdmin(): array
+    {
+        $user = $this->requireCurrentUser();
+        if (($user['role'] ?? '') !== 'admin') {
+            throw HttpException::forbidden();
+        }
+        return $user;
+    }
+
     private function startSession(int $userId): void
     {
         $this->session->regenerate();
