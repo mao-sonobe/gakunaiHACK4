@@ -31,6 +31,27 @@ uv run jupyter lab survival.ipynb
 
 ノートブックは、出力を消してからコミットします（グラフに本物のデータが入るため）。
 
+## 過去のハッカソン作品の継続状況（#3）
+
+Nolteら（2020）と同じ測り方で、終了から6日、1か月、5か月たったあとにコミットがあるかを数えます。あわせて、最終コミット日、リポジトリが今も公開されているか、公開URLにアクセスできるかを調べます。
+
+1. `data/past_repos.csv`に、過去の作品を1行ずつ書きます
+
+   ```csv
+   event,ended_on,repo_url,deploy_url
+   第3回学内ハッカソン,2026-06-01,https://github.com/owner/name,https://example.app
+   ```
+
+2. GitHubから調べます。トークンは任意です（ないと1時間60回まで。権限は付けません）
+
+   ```bash
+   GITHUB_TOKEN=... uv run python -m fbp_analysis.past_projects data/past_repos.csv data/past_projects_result.csv
+   ```
+
+3. `past_projects.ipynb`で、表と生存曲線を出します
+
+結果には、ほかの学生のリポジトリが入ります。CSVとノートブックの出力はコミットしないでください。
+
 ## テスト
 
 ```bash
