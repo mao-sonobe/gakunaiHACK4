@@ -9,8 +9,8 @@ use Fbp\Support\Clock;
 use Fbp\Support\Config;
 
 /**
- * POST /widget/events の中身を確かめて保存する。
- * 記録してはいけないもの（入力の中身、URLのクエリなど）は、ウィジェットで取らないうえに、ここでも受け取らない（docs/06_widget.md の5.2）
+ * POST /widget/eventsの中身を確かめて保存する。
+ * 記録してはいけないもの（入力の中身、URLのクエリなど）は、ウィジェットで取らないうえに、ここでも受け取らない（docs/06_widget.mdの5.2）
  */
 final class BehaviorService
 {
@@ -21,7 +21,7 @@ final class BehaviorService
     {
     }
 
-    /** @param array<string, mixed> $project @param array<string, mixed> $b @return int 保存した件数 */
+    /** @param array<string, mixed> $project @param array<string, mixed> $b @return int保存した件数 */
     public function record(array $project, ?int $reviewId, array $b): int
     {
         if ((int)$project['tracking_enabled'] !== 1) {
@@ -49,7 +49,7 @@ final class BehaviorService
             default => 'unknown',
         };
         $sessionId = $this->behavior->upsertSession((int)$project['id'], $uid, $reviewId, $device, max(0, min(65535, $vw)), max(0, min(65535, $vh)), $now);
-        // 1セッション500件まで。それより後は記録しない（docs/06_widget.md の5.3）
+        // 1セッション500件まで。それより後は記録しない（docs/06_widget.mdの5.3）
         $room = (int)$this->config->get('limits.events_per_session', 500) - $this->behavior->eventCount($sessionId);
         $rows = array_slice($rows, 0, max(0, $room));
         $this->behavior->insertEvents((int)$project['id'], $sessionId, $rows);

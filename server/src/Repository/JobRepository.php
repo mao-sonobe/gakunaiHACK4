@@ -14,7 +14,7 @@ final class JobRepository
     }
 
     /**
-     * 始めてよければ開始時刻を入れて true。間隔が来ていない、または別の実行が動いている間は false
+     * 始めてよければ開始時刻を入れてtrue。間隔が来ていない、または別の実行が動いている間はfalse
      */
     public function tryStart(string $name, string $now, string $dueBefore, string $staleBefore): bool
     {

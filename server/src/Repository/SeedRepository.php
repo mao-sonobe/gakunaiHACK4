@@ -6,7 +6,7 @@ namespace Fbp\Repository;
 
 use PDO;
 
-/** 初期データ（docs/03_database.md の5章）。何度流しても同じ結果になる */
+/** 初期データ（docs/03_database.mdの5章）。何度流しても同じ結果になる */
 final class SeedRepository
 {
     public function __construct(private PDO $pdo)

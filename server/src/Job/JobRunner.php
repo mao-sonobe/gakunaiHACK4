@@ -7,14 +7,14 @@ namespace Fbp\Job;
 use Fbp\Repository\JobRepository;
 use Fbp\Support\Clock;
 
-/** 1分ごとに呼ばれ、時間が来た処理だけを動かす（docs/02_architecture.md の5.3） */
+/** 1分ごとに呼ばれ、時間が来た処理だけを動かす（docs/02_architecture.mdの5.3） */
 final class JobRunner
 {
     public function __construct(private JobRepository $jobs, private Clock $clock)
     {
     }
 
-    /** @param callable(): string $fn 結果のひとこと @return string|null 動かさなかったら null */
+    /** @param callable(): string $fn 結果のひとこと @return string|null動かさなかったらnull */
     public function run(string $name, int $intervalSec, callable $fn): ?string
     {
         $now = $this->clock->now();

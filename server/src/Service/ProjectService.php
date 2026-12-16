@@ -8,7 +8,7 @@ use Fbp\Http\HttpException;
 use Fbp\Repository\ProjectRepository;
 use Fbp\Support\Config;
 
-/** 作品の登録・更新・一覧・詳細（docs/04_api.md の /projects） */
+/** 作品の登録・更新・一覧・詳細（docs/04_api.mdの /projects） */
 final class ProjectService
 {
     private const ORIGIN_TYPES = ['hackathon', 'personal', 'class', 'other'];
@@ -62,7 +62,7 @@ final class ProjectService
         $out['visibility'] = $p['visibility'];
         $out['my_role'] = $role;
         if ($role !== null) {
-            // widget_key は作者にだけ返す
+            // widget_keyは作者にだけ返す
             $out['widget_key'] = $p['widget_key'];
             $out['origins'] = $this->projects->origins((int)$p['id']);
         }
@@ -108,7 +108,7 @@ final class ProjectService
 
     /**
      * @param array<string, mixed> $b
-     * @return array{0: array<string, mixed>, 1: list<int>|null, 2: string|null} 列、タグID、追加するオリジン
+     * @return array{0: array<string, mixed>, 1: list<int>|null, 2: string|null}列、タグID、追加するオリジン
      */
     private function validate(array $b, bool $creating): array
     {
@@ -182,7 +182,7 @@ final class ProjectService
         return [$fields, $tagIds, $origin];
     }
 
-    /** https のURLからオリジン（scheme://host[:port]）を取り出す。https 以外は null */
+    /** httpsのURLからオリジン（scheme://host[:port]）を取り出す。https以外はnull */
     public static function originOf(string $url): ?string
     {
         $parts = parse_url($url);
@@ -193,7 +193,7 @@ final class ProjectService
         return isset($parts['port']) && $parts['port'] !== 443 ? $origin . ':' . $parts['port'] : $origin;
     }
 
-    /** 作品名の英数字から slug を作る。英数字がなければランダム。重複したら後ろに足す */
+    /** 作品名の英数字からslugを作る。英数字がなければランダム。重複したら後ろに足す */
     private function newSlug(string $title): string
     {
         $base = trim((string)preg_replace('/[^a-z0-9]+/', '-', strtolower($title)), '-');

@@ -7,8 +7,8 @@ namespace Fbp\Mail;
 use Fbp\Support\Clock;
 
 /**
- * 開発用：送る代わりに storage/mail/ に1通1ファイルで書き出す。
- * 中にトークン入りのURLが入るので、このフォルダは Git に入れない
+ * 開発用：送る代わりにstorage/mail/ に1通1ファイルで書き出す。
+ * 中にトークン入りのURLが入るので、このフォルダはGitに入れない
  */
 final class FileMailer implements Mailer
 {
