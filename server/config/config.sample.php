@@ -32,6 +32,12 @@ return [
     'github' => [
         'token' => '',
     ],
+    // GoogleとGitHubのログイン。IDと秘密の両方を入れたものだけ、ログイン画面にボタンが出る（作り方はdocs/11_dev_guide.md）
+    // 戻り先（リダイレクトURI）には、app.url + /api/auth/google/callback と /api/auth/github/callback を登録する
+    'oauth' => [
+        'google' => ['client_id' => '', 'client_secret' => ''],
+        'github' => ['client_id' => '', 'client_secret' => ''],
+    ],
     // 回数や文字数の上限（docs/08_business_rules.mdの5章）。config.phpに書かないキーは、この見本の値になる
     'limits' => [
         'login_max' => 5,
@@ -59,6 +65,17 @@ return [
         'update_log_url_max' => 500,
         'update_log_body_max' => 5000,
         'mcp_tokens_per_user' => 5,
+        // GoogleとGitHubのログイン：向こうの画面から戻るまで、初めての人が表示名を決めるまでの時間
+        'oauth_state_ttl_sec' => 600,
+        'oauth_signup_ttl_sec' => 1800,
+        // MCPをブラウザのログインでつなぐときの、コードとトークンの期限（docs/07_ai.mdの9.6）
+        'oauth_code_ttl_sec' => 300,
+        'oauth_access_ttl_sec' => 3600,
+        'oauth_refresh_ttl_sec' => 30 * 24 * 3600,
+        // 使い終わったリフレッシュトークンがこの秒数のうちに来たら、盗まれたとみなさない（同時の更新）
+        'oauth_refresh_grace_sec' => 60,
+        'oauth_register_per_hour' => 120,
+        'oauth_unused_client_days' => 7,
         'origins_per_project' => 10,
         'widget_body_max_bytes' => 65536,
         // DBの列（VARCHAR(50)）に合わせる

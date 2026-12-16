@@ -40,6 +40,9 @@ erDiagram
   projects ||--o{ repo_snapshots : ""
   users ||--o{ notifications : ""
   users ||--o{ mcp_tokens : ""
+  users ||--o{ user_identities : ""
+  users ||--o{ mcp_grants : ""
+  oauth_clients ||--o{ mcp_grants : ""
   events ||--o{ event_entries : ""
   projects ||--o{ event_entries : ""
 ```
@@ -50,6 +53,7 @@ erDiagram
 | --- | --- | --- |
 | ユーザー | `users` | アカウント |
 | | `user_tags` | ユーザーの得意な技術 |
+| | `user_identities` | GoogleとGitHubのアカウントとのつながり（[09_security_privacy.md](09_security_privacy.md)の2.1） |
 | | `email_verifications` | メール確認のトークン（メールの確認を作るときのマイグレーションで足す） |
 | | `password_resets` | パスワード再設定のトークン（パスワードの再設定を作るときのマイグレーションで足す） |
 | 作品 | `projects` | 作品 |
@@ -76,6 +80,8 @@ erDiagram
 | | `ai_suggestion_items` | AIが出した改善候補 |
 | その他 | `notifications` | 通知 |
 | | `mcp_tokens` | 自分のClaudeからつなぐための個人用トークン（[07_ai.md](07_ai.md)の9.5） |
+| | `oauth_clients` | MCPでつなぐアプリの登録（[07_ai.md](07_ai.md)の9.6） |
+| | `mcp_grants` | 利用者が許可したMCPのつながり（同上） |
 | | `events` | 改善を評価するイベント（後で使う） |
 | | `event_entries` | イベントへのエントリー |
 | | `settings` | 解放ルールなどの設定 |
@@ -106,6 +112,10 @@ erDiagram
 | created_at / updated_at | DT(3) | NO | CURRENT_TIMESTAMP(3) | |
 
 インデックス：`UNIQUE(email)`
+
+`auth_version`（`INT U`、既定値0）は、アカウントを渡し直したときに増やします。セッションに入れた値と違えば、そのセッションは使えません（[09_security_privacy.md](09_security_privacy.md)の2.1）。
+
+`user_identities`：`id`、`user_id`、`provider ENUM('google','github')`、`subject`（サービスの中でのID）、`email`、`created_at`。`UNIQUE(provider, subject)`、`UNIQUE(user_id, provider)`。
 
 ### 3.2 tags / user_tags / project_tags
 

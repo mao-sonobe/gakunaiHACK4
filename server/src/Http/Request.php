@@ -112,10 +112,11 @@ final class Request
         return $this->params[$name] ?? '';
     }
 
-    /** Cookieのセッションを使うか。動作確認、ウィジェット（/widget/*）、MCP（/mcp、Authorization: Bearerで確かめる）は使わないので、セッションのファイルも作らない */
+    /** Cookieのセッションを使うか。動作確認、ウィジェット（/widget/*）、MCP（/mcp、Authorization: Bearerで確かめる）、MCPのアプリが直接呼ぶOAuthの入口は使わないので、セッションのファイルも作らない */
     public function usesSession(): bool
     {
-        return !in_array($this->path, ['/health', '/mcp'], true) && !str_starts_with($this->path, '/widget/');
+        return !in_array($this->path, ['/health', '/mcp', '/oauth/register', '/oauth/token'], true)
+            && !str_starts_with($this->path, '/widget/') && !str_contains($this->path, '/.well-known/');
     }
 
     public function isStateChanging(): bool

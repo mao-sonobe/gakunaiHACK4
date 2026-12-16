@@ -57,6 +57,19 @@ final class UserRepository
         return (int)$this->pdo->lastInsertId();
     }
 
+    public function markEmailVerified(int $id, string $at): void
+    {
+        $this->pdo->prepare('UPDATE users SET email_verified_at = COALESCE(email_verified_at, ?) WHERE id = ?')->execute([$at, $id]);
+    }
+
+    /** 前からあるパスワード、セッション、MCPのトークンをすべて使えなくする */
+    public function resetAccess(int $id, string $passwordHash, string $at): void
+    {
+        $this->pdo->prepare('UPDATE users SET password_hash = ?, auth_version = auth_version + 1 WHERE id = ?')->execute([$passwordHash, $id]);
+        $this->pdo->prepare('UPDATE mcp_tokens SET revoked_at = ? WHERE user_id = ? AND revoked_at IS NULL')->execute([$at, $id]);
+        $this->pdo->prepare('UPDATE mcp_grants SET revoked_at = ? WHERE user_id = ? AND revoked_at IS NULL')->execute([$at, $id]);
+    }
+
     public function updateProfile(int $id, string $displayName, ?int $grade, ?string $bio): void
     {
         $this->pdo->prepare('UPDATE users SET display_name = ?, grade = ?, bio = ? WHERE id = ?')->execute([$displayName, $grade, $bio, $id]);

@@ -30,6 +30,8 @@ RewriteEngine On
 RewriteCond %{HTTP:Authorization} .
 RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
 RewriteRule ^api(/.*)?$ index.php [L,QSA]
+# MCPのアプリが、ログインの入口を探すときに読む（docs/07_ai.mdの9.6）
+RewriteRule ^\.well-known/oauth-(protected-resource|authorization-server)(/.*)?$ index.php [L,QSA]
 RewriteCond %{REQUEST_FILENAME} -f
 RewriteRule ^ - [L]
 RewriteCond %{REQUEST_FILENAME} !-f

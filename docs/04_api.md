@@ -11,7 +11,7 @@
 ### 認証
 
 - プラットフォームの画面からの呼び出しは、セッションCookie（`fbp_sid`、`HttpOnly`、`Secure`、`SameSite=Lax`）で認証します
-- 状態を変えるリクエスト（POST、PATCH、PUT、DELETE）には`X-CSRF-Token`ヘッダーが必要です。トークンは`GET /api/auth/me`で受け取ります。Cookieを使わない`/api/widget/*`と`/api/mcp`は対象外です
+- 状態を変えるリクエスト（POST、PATCH、PUT、DELETE）には`X-CSRF-Token`ヘッダーが必要です。トークンは`GET /api/auth/me`で受け取ります。Cookieを使わない`/api/widget/*`、`/api/mcp`、`/api/oauth/register`、`/api/oauth/token`は対象外です
 - ウィジェットからの呼び出しは、Cookieを使わず、`widget_key`とレビュー用トークンで識別します（[06_widget.md](06_widget.md)）
 
 ### レスポンスの形
@@ -48,6 +48,12 @@
 | --- | --- | --- | --- |
 | POST | `/auth/register` | なし | 登録 |
 | POST | `/auth/login` | なし | ログイン |
+| GET | `/auth/providers` | なし | 使える外部ログイン（`{ "google": true, "github": false }`） |
+| GET | `/auth/{google,github}/start` | 任意 | ブラウザで開くと、GoogleやGitHubの画面へ移る。`return_to`は自分のサイトの中のパス。ログイン中なら、今のアカウントにつなぐ |
+| GET | `/auth/{google,github}/callback` | なし | 戻り先。終わったら画面へ移る（失敗は`/login?error=...`） |
+| GET | `/auth/external/pending` | なし | 初めての人の、登録の前の確認に出す内容 |
+| POST | `/auth/external/complete` | なし | 表示名を決めて登録する（`{ "display_name": "はな" }`） |
+| GET | `/me/identities` | 要 | つないでいるGoogleとGitHub |
 | POST | `/auth/logout` | 要 | ログアウト |
 | GET | `/auth/me` | 任意 | 自分の情報とCSRFトークン |
 | POST | `/auth/verify-email` | なし | メール確認 |
@@ -85,7 +91,13 @@
 | GET | `/me/mcp-tokens` | 要 | 自分のClaudeからつなぐトークンの一覧 |
 | POST | `/me/mcp-tokens` | 要 | トークンの発行（生の値はこのときだけ返す） |
 | DELETE | `/me/mcp-tokens/{id}` | 要 | トークンの取り消し |
-| POST | `/mcp` | 個人用トークン | MCP（[07_ai.md](07_ai.md)の9章）。Cookieは見ない |
+| GET | `/oauth/authorize` | 要 | 許可の画面に出す内容（つなぐアプリの名前、戻り先） |
+| POST | `/oauth/authorize` | 要 | 許可する、断る（`{ "request": {...}, "allow": true }`）。戻るURLを`redirect_to`で返す |
+| POST | `/oauth/register` | なし | つなぐアプリの登録（RFC 7591） |
+| POST | `/oauth/token` | なし | コードやリフレッシュトークンをトークンに換える |
+| GET | `/me/mcp-connections` | 要 | つないでいるアプリの一覧 |
+| DELETE | `/me/mcp-connections/{id}` | 要 | つながりを切る |
+| POST | `/mcp` | 個人用トークンかOAuth | MCP（[07_ai.md](07_ai.md)の9章）。Cookieは見ない |
 | GET | `/recommendations/review-targets` | 要 | レビューを待っている作品 |
 | GET | `/projects/{slug}/update-logs` | 任意 | 更新ログ一覧 |
 | POST | `/projects/{slug}/update-logs` | 作者 | 更新ログの投稿 |
