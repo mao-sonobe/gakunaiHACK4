@@ -2,6 +2,7 @@ import { Link, useParams } from "react-router-dom";
 import { ApiError } from "../../api/client";
 import { useProject } from "../../features/projects/useProjects";
 import { useVisitorReviews } from "../../features/reviews/useReviews";
+import { WidgetReviewButton } from "../../features/widget/WidgetReviewButton";
 import { originLabels } from "../../lib/labels";
 import { relativeTime } from "../../lib/time";
 import { NotFoundPage } from "../not-found/NotFoundPage";
@@ -98,12 +99,19 @@ export function ProjectDetailPage() {
           </Link>
         ) : (
           <div className="flex flex-col items-start gap-1">
-            <Link
-              to={`/projects/${p.slug}/review`}
-              className="rounded bg-brand px-4 py-2 text-white hover:bg-brand-dark"
-            >
-              フォームでレビューする
-            </Link>
+            <div className="flex flex-wrap items-start gap-2">
+              {p.widget_connected && <WidgetReviewButton slug={p.slug} />}
+              <Link
+                to={`/projects/${p.slug}/review`}
+                className={
+                  p.widget_connected
+                    ? "rounded border border-brand px-4 py-2 text-brand hover:bg-brand-light"
+                    : "rounded bg-brand px-4 py-2 text-white hover:bg-brand-dark"
+                }
+              >
+                フォームでレビューする
+              </Link>
+            </div>
             {teasers.length > 0 && (
               <ul className="my-2 flex flex-col gap-1" aria-label="良かったところ（冒頭）">
                 {teasers.map((r) => (
