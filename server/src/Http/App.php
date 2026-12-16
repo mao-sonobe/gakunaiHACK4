@@ -6,7 +6,7 @@ namespace Fbp\Http;
 
 use Fbp\Support\Logger;
 
-/** 入口の処理：CSRF の確認、ルーティング、例外を JSON にする */
+/** 入口の処理：CSRFの確認、ルーティング、例外をJSONにする */
 final class App
 {
     public function __construct(private Router $router, private Csrf $csrf, private ?Logger $logger = null)
@@ -21,9 +21,9 @@ final class App
         } catch (HttpException $e) {
             return Response::fromException($e);
         } catch (\Throwable $e) {
-            // 詳細はログにだけ出す（docs/04_api.md の server_error）
+            // 詳細はログにだけ出す（docs/04_api.mdのserver_error）
             $this->logger?->error('unhandled', ['type' => $e::class, 'message' => $e->getMessage(), 'at' => $e->getFile() . ':' . $e->getLine()]);
-            return Response::fromException(new HttpException(500, 'server_error', 'サーバーでエラーが起きました。時間をおいてお試しください'));
+            return Response::fromException(HttpException::serverError());
         }
     }
 }

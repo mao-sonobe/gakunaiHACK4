@@ -6,7 +6,7 @@ namespace Fbp\Repository;
 
 use PDO;
 
-/** 番号つきのSQLファイルを順に流し、schema_migrations に記録する（docs/03_database.md の4章） */
+/** 番号つきのSQLファイルを順に流し、schema_migrationsに記録する（docs/03_database.mdの4章） */
 final class MigrationRepository
 {
     public function __construct(private PDO $pdo)
@@ -16,12 +16,15 @@ final class MigrationRepository
     /** @return list<string> 適用したファイル名 */
     public function migrate(string $dir): array
     {
+        $files = glob(rtrim($dir, '/') . '/*.sql') ?: [];
+        if ($files === []) {
+            throw new \RuntimeException("マイグレーションのファイルが見つかりません（{$dir}）");
+        }
         $this->pdo->exec('CREATE TABLE IF NOT EXISTS schema_migrations (
             version VARCHAR(64) NOT NULL PRIMARY KEY,
             applied_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci');
         $done = array_flip($this->pdo->query('SELECT version FROM schema_migrations')->fetchAll(PDO::FETCH_COLUMN));
-        $files = glob(rtrim($dir, '/') . '/*.sql') ?: [];
         sort($files);
         $applied = [];
         foreach ($files as $file) {
@@ -29,7 +32,13 @@ final class MigrationRepository
             if (isset($done[$version])) {
                 continue;
             }
-            foreach (self::statements((string)file_get_contents($file)) as $i => $sql) {
+            $content = @file_get_contents($file);
+            $statements = $content === false ? [] : self::statements($content);
+            if ($statements === []) {
+                // 何もしないまま適用済みと記録すると、二度と流れなくなる
+                throw new \RuntimeException(basename($file) . 'を読めないか、SQLが1つもありません');
+            }
+            foreach ($statements as $i => $sql) {
                 try {
                     $this->pdo->exec($sql);
                 } catch (\PDOException $e) {

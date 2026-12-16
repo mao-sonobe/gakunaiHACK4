@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-// すべての /api/* の入口（docs/02_architecture.md の5.1）
+// すべての /api/* の入口（docs/02_architecture.mdの5.1）
 use Fbp\Controller\SystemController;
 use Fbp\Http\App;
 use Fbp\Http\Csrf;
@@ -28,16 +28,23 @@ $logger = new Logger($root . '/storage/logs', bin2hex(random_bytes(8)), $clock);
 try {
     $config = Config::load($root . '/config/config.php');
 
+    $basePath = rtrim((string)$config->get('app.base_path', ''), '/');
+    $request = Request::fromGlobals($basePath . '/api');
+
     session_name('fbp_sid');
     session_set_cookie_params([
         'lifetime' => 0,
         // 空のままだとCookieにPathが付かず、URLごとに別のセッションになる
-        'path' => rtrim((string)$config->get('app.base_path', ''), '/') . '/',
+        'path' => $basePath . '/',
         'secure' => (bool)$config->get('app.secure_cookie', true),
         'httponly' => true,
         'samesite' => 'Lax',
     ]);
-    session_start();
+    if ($request->usesSession()) {
+        session_start();
+    } else {
+        $_SESSION = [];
+    }
 
     $pdo = Db::connect($config->require('db'));
     $csrf = new Csrf($_SESSION);
@@ -47,10 +54,9 @@ try {
     $router->add('GET', '/health', [$system, 'health']);
     $router->add('GET', '/auth/me', [$system, 'me']);
 
-    $request = Request::fromGlobals(rtrim((string)$config->get('app.base_path', ''), '/') . '/api');
     (new App($router, $csrf, $logger))->handle($request)->send();
 } catch (Throwable $e) {
-    // 設定の読み込みやDBの接続で失敗しても、JSONの server_error を返す（詳細はログにだけ出す）
+    // 設定の読み込みやDBの接続で失敗しても、JSONのserver_errorを返す（詳細はログにだけ出す）
     $logger->error('bootstrap_failed', ['error' => $e::class, 'message' => $e->getMessage()]);
-    Response::fromException(new HttpException(500, 'server_error', 'サーバーでエラーが起きました。時間をおいてお試しください'))->send();
+    Response::fromException(HttpException::serverError())->send();
 }

@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Fbp\Http;
 
-/** API のエラー。入口で JSON にする（docs/04_api.md の1章） */
+/** APIのエラー。入口でJSONにする（docs/04_api.mdの1章） */
 final class HttpException extends \RuntimeException
 {
     /** @param array<string, string> $fields */
@@ -21,6 +21,11 @@ final class HttpException extends \RuntimeException
     public static function badRequest(string $message = 'リクエストの形が正しくありません'): self
     {
         return new self(400, 'bad_request', $message);
+    }
+
+    public static function serverError(): self
+    {
+        return new self(500, 'server_error', 'サーバーでエラーが起きました。時間をおいてお試しください');
     }
 
     public static function unauthenticated(): self
