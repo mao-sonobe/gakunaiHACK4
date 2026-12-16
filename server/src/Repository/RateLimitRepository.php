@@ -6,7 +6,7 @@ namespace Fbp\Repository;
 
 use PDO;
 
-/** rate_limits テーブルで回数を数える（docs/03_database.md の3.19） */
+/** rate_limitsテーブルで回数を数える（docs/03_database.mdの3.19） */
 final class RateLimitRepository
 {
     public function __construct(private PDO $pdo)

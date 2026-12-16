@@ -12,8 +12,8 @@ use Fbp\Support\Clock;
 use Fbp\Support\Config;
 
 /**
- * チームへの招待、招待を受ける、メンバーを外す（docs/04_api.md の2章）。
- * トークンは32バイトの乱数で、DBにはSHA-256だけを入れる。期限は7日（docs/09_security_privacy.md の2章）
+ * チームへの招待、招待を受ける、メンバーを外す（docs/04_api.mdの2章）。
+ * トークンは32バイトの乱数で、DBにはSHA-256だけを入れる。期限は7日（docs/09_security_privacy.mdの2章）
  */
 final class MemberService
 {

@@ -19,7 +19,7 @@ use RuntimeException;
 
 final class RepoSyncServiceTest extends DbTestCase
 {
-    /** @var array<string, array<string, mixed>|null|false> false は通信失敗 */
+    /** @var array<string, array<string, mixed>|null|false> falseは通信失敗 */
     private array $repos = [];
     /** @var array<string, list<string>> */
     private array $commits = [];

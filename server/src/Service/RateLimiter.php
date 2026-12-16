@@ -14,7 +14,7 @@ final class RateLimiter
     {
     }
 
-    /** 期間内に max 回に達していたら 429 */
+    /** 期間内にmax回に達していたら429 */
     public function check(string $bucket, int $max, int $windowSec): void
     {
         $since = $this->clock->now()->modify("-{$windowSec} seconds")->format('Y-m-d H:i:00');
@@ -23,7 +23,7 @@ final class RateLimiter
         }
     }
 
-    /** 1回足してから数え、max 回を超えたら 429（同時のリクエストでも上限を超えない） */
+    /** 1回足してから数え、max回を超えたら429（同時のリクエストでも上限を超えない） */
     public function consume(string $bucket, int $max, int $windowSec): void
     {
         $this->hit($bucket);

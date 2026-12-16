@@ -6,7 +6,7 @@ namespace Fbp\GitHub;
 
 use RuntimeException;
 
-/** file_get_contents で GitHub API を呼ぶ。トークンは任意（あると回数制限が緩くなる） */
+/** file_get_contentsでGitHub APIを呼ぶ。トークンは任意（あると回数制限が緩くなる） */
 final class HttpGitHubClient implements GitHubClient
 {
     public function __construct(private ?string $token = null, private int $timeoutSec = 10)
@@ -64,7 +64,7 @@ final class HttpGitHubClient implements GitHubClient
         ]]);
         $raw = @file_get_contents('https://api.github.com' . $path, false, $ctx);
         if ($raw === false) {
-            throw new RuntimeException('GitHub API に接続できません');
+            throw new RuntimeException('GitHub APIに接続できません');
         }
         $status = 0;
         foreach ($http_response_header ?? [] as $h) {
