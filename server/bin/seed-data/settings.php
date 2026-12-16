@@ -13,4 +13,5 @@ return [
     'ai.model' => 'claude-sonnet-5-5',
     'tracking.retention_days' => 180,
     'reminder.days_since_update' => 30,
+    'mcp.per_minute' => 30,
 ];

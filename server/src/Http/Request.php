@@ -39,6 +39,13 @@ final class Request
                 $headers[strtolower(str_replace('_', '-', substr($k, 5)))] = (string)$v;
             }
         }
+        // Apache の設定によっては Authorization が REDIRECT_ 付きで来るか、まったく来ない
+        if (!isset($headers['authorization'])) {
+            $auth = $_SERVER['REDIRECT_HTTP_AUTHORIZATION'] ?? (function_exists('getallheaders') ? (array_change_key_case((array)getallheaders())['authorization'] ?? null) : null);
+            if (is_string($auth) && $auth !== '') {
+                $headers['authorization'] = $auth;
+            }
+        }
         if (isset($_SERVER['CONTENT_TYPE'])) {
             $headers['content-type'] = (string)$_SERVER['CONTENT_TYPE'];
         }

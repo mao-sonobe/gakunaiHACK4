@@ -53,6 +53,27 @@ final class BehaviorRepository
             ->execute([$events, $pageviews, $now, $sessionId]);
     }
 
+    /** 直近の画面ごとの集計（集計表ができるまでは生ログから） @return list<array<string, mixed>> */
+    public function pageStats(int $projectId, int $days): array
+    {
+        $st = $this->pdo->prepare("SELECT e.page_path,
+                COUNT(DISTINCT e.session_id) AS sessions,
+                SUM(e.type = 'pageview') AS pageviews,
+                ROUND(AVG(CASE WHEN e.type = 'leave' THEN e.duration_ms END) / 1000) AS avg_duration_sec,
+                SUM(e.type = 'click') AS clicks
+            FROM behavior_events e
+            WHERE e.project_id = ? AND e.occurred_at >= (UTC_TIMESTAMP(3) - INTERVAL ? DAY)
+            GROUP BY e.page_path ORDER BY sessions DESC LIMIT 50");
+        $st->execute([$projectId, $days]);
+        return array_map(static fn ($r) => [
+            'path' => $r['page_path'],
+            'sessions' => (int)$r['sessions'],
+            'pageviews' => (int)$r['pageviews'],
+            'avg_duration_sec' => $r['avg_duration_sec'] === null ? null : (int)$r['avg_duration_sec'],
+            'clicks' => (int)$r['clicks'],
+        ], $st->fetchAll());
+    }
+
     /**
      * レビューを書いた人が、作品をどこまで使ったか（docs/04_api.md の behavior）
      * @param list<int> $reviewIds

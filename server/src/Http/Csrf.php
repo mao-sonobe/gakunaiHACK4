@@ -25,7 +25,8 @@ final class Csrf
     /** ウィジェット（/widget/*）は Cookie を使わないので対象外 */
     public function verify(Request $request): void
     {
-        if (!$request->isStateChanging() || str_starts_with($request->path, '/widget/')) {
+        // MCP（/mcp）も Cookie を使わず Authorization: Bearer で確かめるので対象外
+        if (!$request->isStateChanging() || str_starts_with($request->path, '/widget/') || $request->path === '/mcp') {
             return;
         }
         $sent = $request->header('X-CSRF-Token') ?? '';
