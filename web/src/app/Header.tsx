@@ -16,9 +16,11 @@ export function Header() {
   const unread = notifications.data?.unread ?? 0;
 
   const onLogout = async () => {
-    await logout.mutateAsync();
+    // 先にトップへ移る。守られたページのままログアウトすると、ログイン画面が
+    // そのページを覚えてしまい、次にログインした別の人がそこへ移ってしまう
     setOpen(false);
-    navigate("/");
+    navigate("/", { replace: true });
+    await logout.mutateAsync();
   };
 
   return (

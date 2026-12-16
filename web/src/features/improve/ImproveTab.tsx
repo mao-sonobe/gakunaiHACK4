@@ -1,4 +1,5 @@
 import { Link, useNavigate } from "react-router-dom";
+import { ApiError } from "../../api/client";
 import { Button } from "../../components/Button";
 import { FormAlert } from "../../components/FormAlert";
 import { formMessage } from "../../lib/errors";
@@ -20,6 +21,8 @@ export function ImproveTab({ slug, repoUrl }: { slug: string; repoUrl: string | 
   const logs = useUpdateLogs(slug);
   const remaining = suggestions.data?.remainingToday ?? null;
   const limitReason = suggestions.data?.limitReason ?? null;
+  // サーバーにまだ改善提案のAPIがないとき（404）は、ボタンを止めて準備中と出す
+  const unavailable = suggestions.error instanceof ApiError && suggestions.error.status === 404;
 
   const onRequest = () =>
     request.mutate(undefined, {
@@ -40,7 +43,7 @@ export function ImproveTab({ slug, repoUrl }: { slug: string; repoUrl: string | 
           <Button
             type="button"
             onClick={onRequest}
-            disabled={request.isPending || remaining === 0 || limitReason !== null}
+            disabled={request.isPending || remaining === 0 || limitReason !== null || unavailable}
           >
             改善提案を作る
           </Button>
@@ -55,6 +58,8 @@ export function ImproveTab({ slug, repoUrl }: { slug: string; repoUrl: string | 
         <FormAlert message={formMessage(request.error)} />
         {suggestions.isPending ? (
           <p>読み込んでいます</p>
+        ) : unavailable ? (
+          <p>AI改善提案は準備中です。もうすぐ使えるようになります。</p>
         ) : suggestions.error ? (
           <p className="text-danger">改善提案を読み込めませんでした。</p>
         ) : suggestions.data.suggestions.length === 0 ? (

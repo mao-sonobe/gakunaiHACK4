@@ -95,4 +95,29 @@ describe("ログインと登録", () => {
     await user.click(await screen.findByRole("button", { name: "ログアウト" }));
     expect(await screen.findByRole("link", { name: "ログイン" })).toBeInTheDocument();
   });
+
+  it("守られたページでログアウトしても、ログイン画面はそのページを覚えない", async () => {
+    let loggedIn = true;
+    mockFetch({
+      "GET /auth/me": () => ({
+        status: 200,
+        body: { data: { user: loggedIn ? sampleUser : null, csrf_token: "t" } },
+      }),
+      "POST /auth/logout": () => {
+        loggedIn = false;
+        return { status: 204 };
+      },
+      "GET /tags": () => ({ status: 200, body: { data: [] } }),
+      "GET /projects?sort=new": () => ({ status: 200, body: { data: [] } }),
+    });
+    const router = renderAt("/projects/new");
+    const visited: string[] = [];
+    router.subscribe((state) => visited.push(state.location.pathname));
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "ログアウト" }));
+    expect(await screen.findByRole("link", { name: "ログイン" })).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe("/");
+    // 途中でログイン画面に寄ると、そこで元のページを覚えてしまう
+    expect(visited).not.toContain("/login");
+  });
 });
