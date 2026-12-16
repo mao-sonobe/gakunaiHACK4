@@ -50,6 +50,7 @@ return [
         'events_per_request' => 50,
         'events_per_session' => 500,
         'report_detail_max' => 500,
+        'update_log_body_max' => 5000,
         'session_lifetime_sec' => 14 * 24 * 3600,
         'invite_valid_days' => 7,
     ],

@@ -267,6 +267,26 @@
 
 - `review_ids`はその作品のレビューで、作者が読めるものに限る
 - 投稿すると、該当レビューの`author_status`を`done`にし、レビューを書いた人に`update_log.published`を通知する
+- `title`は1〜100字、`body`は1〜5000字（`config.php`の`limits.update_log_body_max`）、`change_url`は`https://`で始まるURL
+- 作品の`last_update_log_at`を更新する（作品一覧の「最近更新された」と、継続の指標に使う）
+- 成功：201と`{ "id": "15", "notified_reviewers": 2 }`。通知は、同じ人のレビューが複数選ばれても1人1件
+
+### PUT・DELETE /reviews/{id}/helpful、PATCH /reviews/{id}/author-status
+
+- 作者（作品のメンバー）が、読める（解放済みの）レビューにだけ付けられる。読めないものは404
+- 「役に立った」は、初めて付けたときだけ、書いた人に`review.helpful`を通知する（メールなし）
+- `author_status`は`none`・`planned`・`done`・`wontfix`
+
+### GET /me/reviews
+
+自分が書いたレビュー（新しい順）と、実績を返します（S-12「あなたのレビューで直った作品」）。
+
+```json
+{
+  "data": [{ "id": "88", "project": { "slug": "ofukuro-no-aji", "title": "おふくろの味" }, "submitted_at": "...", "status": "submitted", "author_status": "done", "helpful_count": 1, "led_to_update": true }],
+  "meta": { "written": 5, "helpful": 2, "led_to_update": 1, "improved_projects": 1 }
+}
+```
 
 ### POST /projects/{slug}/suggestions
 

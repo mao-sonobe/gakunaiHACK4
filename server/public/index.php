@@ -10,6 +10,7 @@ use Fbp\Controller\ReviewController;
 use Fbp\Controller\NotificationController;
 use Fbp\Controller\AdminController;
 use Fbp\Controller\ReportController;
+use Fbp\Controller\FeedbackController;
 use Fbp\Controller\WidgetController;
 use Fbp\Controller\FileController;
 use Fbp\GitHub\HttpGitHubClient;
@@ -29,6 +30,7 @@ use Fbp\Repository\RateLimitRepository;
 use Fbp\Repository\UnlockRepository;
 use Fbp\Repository\NotificationRepository;
 use Fbp\Repository\ReportRepository;
+use Fbp\Repository\FeedbackRepository;
 use Fbp\Repository\WidgetRepository;
 use Fbp\Repository\BehaviorRepository;
 use Fbp\Repository\SettingsRepository;
@@ -44,6 +46,7 @@ use Fbp\Service\RateLimiter;
 use Fbp\Service\UnlockService;
 use Fbp\Service\NotificationService;
 use Fbp\Service\ReportService;
+use Fbp\Service\FeedbackService;
 use Fbp\Service\WidgetService;
 use Fbp\Service\BehaviorService;
 use Fbp\Service\ReviewService;
@@ -147,6 +150,15 @@ try {
     );
     $reportController = new ReportController($reportService, $auth);
     $adminController = new AdminController($reportService, $auth);
+    $feedbackController = new FeedbackController(new FeedbackService(
+        new FeedbackRepository($pdo),
+        $reviewRepository,
+        $projectRepository,
+        $unlockService,
+        $notificationService,
+        $config,
+        $clock,
+    ), $auth);
     $uploadDir = $root . '/storage/uploads';
     $widgetController = new WidgetController(new WidgetService(
         new WidgetRepository($pdo),
@@ -182,6 +194,12 @@ try {
     $router->add('DELETE', '/reviews/{id}', [$reviewController, 'delete']);
     $router->add('GET', '/me/unlock-status', [$reviewController, 'unlockStatus']);
     $router->add('POST', '/reviews/{id}/reports', [$reportController, 'create']);
+    $router->add('GET', '/projects/{slug}/update-logs', [$feedbackController, 'updateLogs']);
+    $router->add('POST', '/projects/{slug}/update-logs', [$feedbackController, 'postUpdateLog']);
+    $router->add('PUT', '/reviews/{id}/helpful', [$feedbackController, 'addHelpful']);
+    $router->add('DELETE', '/reviews/{id}/helpful', [$feedbackController, 'removeHelpful']);
+    $router->add('PATCH', '/reviews/{id}/author-status', [$feedbackController, 'authorStatus']);
+    $router->add('GET', '/me/reviews', [$feedbackController, 'myReviews']);
     $router->add('GET', '/admin/reports', [$adminController, 'reports']);
     $router->add('PATCH', '/admin/reports/{id}', [$adminController, 'resolveReport']);
     $router->add('PATCH', '/admin/reviews/{id}', [$adminController, 'reviewStatus']);
