@@ -45,10 +45,12 @@ final class AuthService
         if ($errors !== []) {
             throw HttpException::validation($errors);
         }
+        $conflict = new HttpException(409, 'conflict', 'このメールアドレスはすでに登録されています');
         if ($this->users->emailExists($email)) {
-            throw new HttpException(409, 'conflict', 'このメールアドレスはすでに登録されています');
+            throw $conflict;
         }
-        $id = $this->users->create($email, password_hash($password, PASSWORD_DEFAULT), $displayName, $this->affiliationFor($email));
+        $id = $this->users->create($email, password_hash($password, PASSWORD_DEFAULT), $displayName, $this->affiliationFor($email))
+            ?? throw $conflict;
         $this->startSession($id);
         return $this->requireUser($id);
     }
@@ -59,10 +61,10 @@ final class AuthService
         $email = strtolower(trim($email));
         // 同じメールアドレスで15分に5回まで（docs/08_business_rules.md の5章）
         $bucket = 'login:' . hash('sha256', $email);
-        $this->limiter->check($bucket, (int)$this->config->get('limits.login_max', 5), (int)$this->config->get('limits.login_window_sec', 900));
+        // 先に数えてから確かめる（同時に送られても上限を超えて試せないように）。成功したら消す
+        $this->limiter->consume($bucket, (int)$this->config->get('limits.login_max', 5), (int)$this->config->get('limits.login_window_sec', 900));
         $user = $this->users->findByEmail($email);
         if ($user === null || !password_verify($password, (string)$user['password_hash'])) {
-            $this->limiter->hit($bucket);
             throw new HttpException(401, 'unauthenticated', 'メールアドレスかパスワードが違います');
         }
         $this->limiter->reset($bucket);

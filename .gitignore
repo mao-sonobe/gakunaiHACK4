@@ -23,6 +23,7 @@ server/storage/uploads/*
 server/storage/logs/*
 server/storage/cache/*
 server/storage/mail/*
+server/storage/sessions/*
 !server/storage/**/.gitkeep
 
 # 分析
