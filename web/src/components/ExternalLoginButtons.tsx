@@ -15,16 +15,12 @@ export function ExternalLoginButtons({ returnTo }: { returnTo: string }) {
   return (
     <div className="flex flex-col gap-3">
       {usable.map((p) => (
-        <a
-          key={p}
-          href={externalLoginUrl(p, returnTo)}
-          className="inline-flex min-h-11 items-center justify-center gap-3 rounded border border-gray-400 bg-white px-4 py-2 font-medium hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-brand focus:ring-offset-2"
-        >
+        <a key={p} href={externalLoginUrl(p, returnTo)} className="btn btn-outline">
           <ProviderIcon provider={p} />
           {providerLabels[p]}で続ける
         </a>
       ))}
-      <p className="flex items-center gap-3 text-sm text-gray-600 before:h-px before:flex-1 before:bg-gray-300 after:h-px after:flex-1 after:bg-gray-300">
+      <p className="flex items-center gap-3 text-sm text-gray-600 before:h-px before:flex-1 before:bg-gray-200 after:h-px after:flex-1 after:bg-gray-200">
         またはメールアドレスで
       </p>
     </div>

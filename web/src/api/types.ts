@@ -151,6 +151,8 @@ export interface MyReview {
   is_anonymous: boolean;
   submitted_at: string | null;
   editable_until: string | null;
+  /** 作品の画面に貼った付箋 */
+  pins?: { id: string; page_path: string; comment: string }[];
 }
 
 /** PATCH /reviews/{id} の本文 */

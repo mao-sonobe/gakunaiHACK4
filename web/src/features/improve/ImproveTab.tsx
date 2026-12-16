@@ -68,7 +68,7 @@ export function ImproveTab({ slug, repoUrl }: { slug: string; repoUrl: string | 
           <ul className="flex flex-col gap-1">
             {suggestions.data.suggestions.map((s) => (
               <li key={s.id}>
-                <Link to={`/projects/${slug}/suggestions/${s.id}`} className="text-brand underline">
+                <Link to={`/projects/${slug}/suggestions/${s.id}`} className="link">
                   {relativeTime(s.created_at)}の改善提案
                 </Link>
                 <span className="ml-2 text-sm text-gray-600">
@@ -88,10 +88,7 @@ export function ImproveTab({ slug, repoUrl }: { slug: string; repoUrl: string | 
         <p className="text-sm text-gray-600">
           直したことを書くと、もとになったレビューを書いた人に届きます。
         </p>
-        <Link
-          to={`/projects/${slug}/update-logs/new`}
-          className="self-start rounded border border-brand px-4 py-2 text-brand hover:bg-brand-light"
-        >
+        <Link to={`/projects/${slug}/update-logs/new`} className="self-start btn btn-outline">
           更新ログを書く
         </Link>
         {logs.isPending ? (
@@ -103,7 +100,7 @@ export function ImproveTab({ slug, repoUrl }: { slug: string; repoUrl: string | 
         ) : (
           <ul className="flex flex-col gap-3">
             {logs.data.map((log) => (
-              <li key={log.id} className="rounded border border-gray-300 bg-white p-4">
+              <li key={log.id} className="card p-4">
                 <p className="font-bold">{log.title}</p>
                 <p className="text-sm text-gray-600">
                   {relativeTime(log.published_at)}・{log.author.display_name}
@@ -115,7 +112,7 @@ export function ImproveTab({ slug, repoUrl }: { slug: string; repoUrl: string | 
                     href={log.change_url}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="text-sm text-brand underline"
+                    className="text-sm link"
                   >
                     変更を見る
                   </a>

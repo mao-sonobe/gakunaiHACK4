@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import type { OriginType, ProjectInput } from "../../api/types";
 import { Button } from "../../components/Button";
+import { FieldNote } from "../../components/FieldNote";
 import { FormAlert } from "../../components/FormAlert";
 import { TextField } from "../../components/TextField";
 import { useProject, useSaveProject, useTags } from "../../features/projects/useProjects";
@@ -90,8 +91,8 @@ export function ProjectFormPage() {
 
   return (
     <section className="mx-auto flex max-w-2xl flex-col gap-6">
-      <h1 className="text-2xl font-bold">{editing ? "作品を編集する" : "作品を登録する"}</h1>
-      <form onSubmit={onSubmit} className="flex flex-col gap-5" noValidate>
+      <h1 className="text-2xl font-extrabold">{editing ? "作品を編集する" : "作品を登録する"}</h1>
+      <form onSubmit={onSubmit} className="card flex flex-col gap-7 p-5 sm:p-8" noValidate>
         <FormAlert message={alert} />
         <TextField
           label="作品名"
@@ -128,7 +129,7 @@ export function ProjectFormPage() {
         />
 
         <div className="flex flex-col gap-1">
-          <label htmlFor="description" className="font-medium">
+          <label htmlFor="description" className="font-bold">
             説明
           </label>
           <textarea
@@ -138,7 +139,7 @@ export function ProjectFormPage() {
             onChange={(e) => set("description", e.target.value)}
             aria-invalid={errors.description ? true : undefined}
             aria-describedby={errors.description ? "description-error" : undefined}
-            className="rounded border border-gray-400 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-brand"
+            className="field"
           />
           {errors.description && (
             <p id="description-error" className="text-sm text-danger">
@@ -148,17 +149,18 @@ export function ProjectFormPage() {
         </div>
 
         <fieldset className="flex flex-col gap-2" aria-describedby="tags-error">
-          <legend className="font-medium">
-            技術タグ<span className="ml-1 text-sm text-danger">必須</span>
+          <legend className="font-bold">
+            技術タグ<FieldNote required>必須</FieldNote>
           </legend>
           <div className="flex flex-wrap gap-2">
             {(tags ?? []).map((t) => (
               <label
                 key={t.id}
-                className="flex items-center gap-1 rounded border border-gray-300 bg-white px-2 py-1 text-sm"
+                className="flex min-h-11 cursor-pointer items-center gap-2 rounded-full border border-gray-300 bg-white px-4 text-sm has-[:checked]:border-ink has-[:checked]:bg-note-light has-[:checked]:font-bold"
               >
                 <input
                   type="checkbox"
+                  className="h-4 w-4 accent-ink"
                   checked={v.tag_ids.includes(t.id)}
                   onChange={() => toggleTag(t.id)}
                 />
@@ -174,14 +176,14 @@ export function ProjectFormPage() {
         </fieldset>
 
         <div className="flex flex-col gap-1">
-          <label htmlFor="origin_type" className="font-medium">
+          <label htmlFor="origin_type" className="font-bold">
             出どころ
           </label>
           <select
             id="origin_type"
             value={v.origin_type}
             onChange={(e) => set("origin_type", e.target.value as OriginType)}
-            className="rounded border border-gray-400 px-3 py-2"
+            className="field"
           >
             {(Object.keys(originLabels) as OriginType[]).map((o) => (
               <option key={o} value={o}>
@@ -199,11 +201,12 @@ export function ProjectFormPage() {
         />
 
         <fieldset className="flex flex-col gap-1">
-          <legend className="font-medium">公開設定</legend>
+          <legend className="font-bold">公開設定</legend>
           {(["public", "private"] as const).map((vis) => (
-            <label key={vis} className="flex items-center gap-2">
+            <label key={vis} className="flex min-h-11 items-center gap-3">
               <input
                 type="radio"
+                className="h-5 w-5 accent-ink"
                 name="visibility"
                 checked={v.visibility === vis}
                 onChange={() => set("visibility", vis)}

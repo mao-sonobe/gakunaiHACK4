@@ -1,4 +1,6 @@
 import type { AuthorStatus, LockedReview, UnlockedReview } from "../../api/types";
+import { Icon } from "../../components/Icon";
+import { PinNumber } from "../../components/Thumbnail";
 import { relativeTime } from "../../lib/time";
 
 export const authorStatusLabels: Record<AuthorStatus, string> = {
@@ -32,14 +34,14 @@ interface Props {
 export function ReviewCard({ review: r, onHelpful, onStatus, busy }: Props) {
   const reached = r.behavior?.reached_pages ?? [];
   return (
-    <article className="flex flex-col gap-3 rounded border border-gray-300 bg-white p-4">
+    <article className="card flex flex-col gap-4 p-5 sm:p-6">
       <p className="flex flex-wrap gap-x-3 text-sm text-gray-600">
-        <span>{r.reviewer.display_name}</span>
+        <span className="font-bold text-ink">{r.reviewer.display_name}</span>
         <span>{relativeTime(r.submitted_at)}</span>
         <span>{deviceLabels[r.device_type]}</span>
       </p>
-      <div>
-        <h3 className="text-sm font-medium text-gray-600">1つ直すなら</h3>
+      <div className="note">
+        <h3 className="text-sm font-medium text-gray-700">1つ直すなら</h3>
         <p className="whitespace-pre-wrap font-bold">{r.one_fix}</p>
       </div>
       {r.stuck_point && (
@@ -66,11 +68,12 @@ export function ReviewCard({ review: r, onHelpful, onStatus, busy }: Props) {
           <ol className="flex flex-col gap-2">
             {r.pins.map((pin, i) => (
               <li key={pin.id} className="flex flex-col gap-1">
-                <span>
-                  <span className="mr-2 inline-block rounded-full bg-brand px-2 text-sm text-white">
-                    {i + 1}
+                <span className="flex items-start gap-3">
+                  <PinNumber n={i + 1} />
+                  <span className="min-w-0">
+                    <code className="block truncate text-xs text-gray-600">{pin.page_path}</code>
+                    {pin.comment}
                   </span>
-                  <code className="text-sm">{pin.page_path}</code>：{pin.comment}
                 </span>
                 {pin.screenshot_url && (
                   <img
@@ -95,10 +98,9 @@ export function ReviewCard({ review: r, onHelpful, onStatus, busy }: Props) {
           aria-pressed={r.helpful}
           disabled={busy}
           onClick={() => onHelpful(!r.helpful)}
-          className={`rounded border px-3 py-1 ${
-            r.helpful ? "border-brand bg-brand text-white" : "border-gray-400"
-          }`}
+          className={`btn px-4 text-sm ${r.helpful ? "btn-ink" : "btn-outline"}`}
         >
+          <Icon name="thumbsUp" size={16} />
           役に立った
         </button>
         <label className="flex items-center gap-2 text-sm">
@@ -107,7 +109,7 @@ export function ReviewCard({ review: r, onHelpful, onStatus, busy }: Props) {
             value={r.author_status}
             disabled={busy}
             onChange={(e) => onStatus(e.target.value as AuthorStatus)}
-            className="rounded border border-gray-400 px-2 py-1"
+            className="min-h-11 rounded border border-gray-400 bg-white px-3"
           >
             {(Object.keys(authorStatusLabels) as AuthorStatus[]).map((k) => (
               <option key={k} value={k}>
@@ -124,9 +126,9 @@ export function ReviewCard({ review: r, onHelpful, onStatus, busy }: Props) {
 /** まだ読めないレビュー。冒頭をぼかし、鍵の印を付ける */
 export function LockedReviewCard({ review: r }: { review: LockedReview }) {
   return (
-    <article className="flex flex-col gap-2 rounded border border-dashed border-gray-400 bg-gray-50 p-4">
-      <p className="flex flex-wrap gap-x-3 text-sm text-gray-600">
-        <span aria-hidden="true">🔒</span>
+    <article className="flex flex-col gap-2 rounded-lg border border-dashed border-gray-400 p-5">
+      <p className="flex flex-wrap items-center gap-x-3 text-sm text-gray-600">
+        <Icon name="lock" size={16} />
         <span>まだ読めません</span>
         <span>{relativeTime(r.submitted_at)}</span>
         {r.pin_count > 0 && <span>付箋{r.pin_count}件</span>}

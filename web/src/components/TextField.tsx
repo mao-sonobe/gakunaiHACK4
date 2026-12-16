@@ -1,4 +1,5 @@
 import { useId, type InputHTMLAttributes } from "react";
+import { FieldNote } from "./FieldNote";
 
 interface Props extends InputHTMLAttributes<HTMLInputElement> {
   label: string;
@@ -13,18 +14,16 @@ export function TextField({ label, error, hint, ...input }: Props) {
   const errorId = `${id}-error`;
   const describedBy = [hint ? hintId : null, error ? errorId : null].filter(Boolean).join(" ");
   return (
-    <div className="flex flex-col gap-1">
-      <label htmlFor={id} className="font-medium">
+    <div className="flex flex-col gap-1.5">
+      <label htmlFor={id} className="font-bold">
         {label}
-        {input.required && <span className="ml-1 text-sm text-danger">必須</span>}
+        {input.required && <FieldNote required>必須</FieldNote>}
       </label>
       <input
         id={id}
         aria-invalid={error ? true : undefined}
         aria-describedby={describedBy || undefined}
-        className={`rounded border px-3 py-2 focus:outline-none focus:ring-2 focus:ring-brand ${
-          error ? "border-danger" : "border-gray-400"
-        }`}
+        className="field"
         {...input}
       />
       {hint && (

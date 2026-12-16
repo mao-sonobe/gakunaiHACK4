@@ -83,10 +83,10 @@ describe("S-12 マイページ", () => {
 
     const reviews = screen.getByRole("region", { name: "自分が書いたレビュー" });
     expect(
-      await within(reviews).findByText(/あなたのレビューで直った作品\s*1件/),
-    ).toBeInTheDocument();
+      (await within(reviews).findByText("あなたのレビューで直った作品")).nextElementSibling,
+    ).toHaveTextContent("1件");
     expect(within(reviews).getByText("作者の対応：対応した")).toBeInTheDocument();
-    expect(within(reviews).getByText("🔧 更新につながった")).toBeInTheDocument();
+    expect(within(reviews).getByText("更新につながった")).toBeInTheDocument();
     expect(within(reviews).getByText("下書き")).toBeInTheDocument();
   });
 });

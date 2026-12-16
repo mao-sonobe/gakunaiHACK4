@@ -27,16 +27,13 @@ export function LoginMethods() {
         {usable.map((p) => {
           const linked = identities.find((i) => i.provider === p);
           return (
-            <li
-              key={p}
-              className="flex flex-wrap items-center gap-3 rounded border border-gray-300 bg-white p-3"
-            >
+            <li key={p} className="flex flex-wrap items-center gap-3 card p-4">
               <ProviderIcon provider={p} />
               <span className="font-bold">{providerLabels[p]}</span>
               {linked ? (
                 <span className="text-sm text-gray-600">{linked.email || "つないでいます"}</span>
               ) : (
-                <a href={externalLoginUrl(p, "/mypage")} className="ml-auto text-brand underline">
+                <a href={externalLoginUrl(p, "/mypage")} className="ml-auto link">
                   {providerLabels[p]}をつなぐ
                 </a>
               )}

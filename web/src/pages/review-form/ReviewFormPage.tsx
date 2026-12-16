@@ -4,7 +4,9 @@ import { ApiError } from "../../api/client";
 import type { MyReview, ReviewInput } from "../../api/types";
 import { Button } from "../../components/Button";
 import { FormAlert } from "../../components/FormAlert";
+import { Icon } from "../../components/Icon";
 import { TextArea } from "../../components/TextArea";
+import { PinNumber, Thumbnail } from "../../components/Thumbnail";
 import {
   useReview,
   useReviewTargets,
@@ -118,30 +120,15 @@ function ReviewForm({ review }: { review: MyReview }) {
   const p = review.project;
 
   return (
-    <div className="flex flex-col gap-6">
-      <header className="flex flex-wrap items-center gap-4">
-        {p?.thumbnail_url && (
-          <img src={p.thumbnail_url} alt="" className="h-16 w-28 rounded object-cover" />
-        )}
-        <div className="flex flex-col gap-1">
-          <h1 className="text-2xl font-bold">{p ? `${p.title}へのレビュー` : "レビューを書く"}</h1>
-          {p && (
-            <a
-              href={p.deploy_url}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="text-brand underline"
-            >
-              作品を開く（新しいタブ）
-            </a>
-          )}
-        </div>
-      </header>
+    <div className="grid gap-x-10 gap-y-8 lg:grid-cols-[minmax(0,1fr)_22rem]">
+      <h1 className="text-2xl font-extrabold lg:col-span-2">
+        {p ? `${p.title}へのレビュー` : "レビューを書く"}
+      </h1>
 
       {locked ? (
         <p>このレビューは提出から時間がたったので、もう変更できません。</p>
       ) : (
-        <form onSubmit={onSubmit} noValidate className="flex flex-col gap-4">
+        <form onSubmit={onSubmit} noValidate className="flex flex-col gap-8">
           <FormAlert message={formMessage(submit.error) ?? formMessage(save.error)} />
           <TextArea
             label="1つ直すなら"
@@ -151,45 +138,52 @@ function ReviewForm({ review }: { review: MyReview }) {
             error={errors.one_fix}
             onChange={(e) => set("one_fix", e.target.value)}
           />
-          <TextArea
-            label="詰まったところ"
-            hint="分からなかった、迷ったところ"
-            requiredNote="どちらか1つ必須"
-            value={values.stuck_point}
-            error={errors.stuck_point}
-            onChange={(e) => set("stuck_point", e.target.value)}
-          />
-          <TextArea
-            label="良かったところ"
-            hint="残してほしいところ"
-            requiredNote="どちらか1つ必須"
-            value={values.good_point}
-            error={errors.good_point}
-            onChange={(e) => set("good_point", e.target.value)}
-          />
+          <fieldset className="flex flex-col gap-4">
+            <legend className="mb-3 text-sm font-bold text-gray-700">
+              次の2つは、どちらか1つを書いてください。
+            </legend>
+            <div className="grid items-start gap-6 sm:grid-cols-2">
+              <TextArea
+                label="詰まったところ"
+                hint="分からなかった、迷ったところ"
+                value={values.stuck_point}
+                error={errors.stuck_point}
+                onChange={(e) => set("stuck_point", e.target.value)}
+              />
+              <TextArea
+                label="良かったところ"
+                hint="残してほしいところ"
+                value={values.good_point}
+                error={errors.good_point}
+                onChange={(e) => set("good_point", e.target.value)}
+              />
+            </div>
+          </fieldset>
           <TextArea
             label="自由記述"
+            requiredNote="任意"
             hint="そのほか何でも"
             value={values.free_text}
             error={errors.free_text}
             onChange={(e) => set("free_text", e.target.value)}
           />
-          <label className="flex items-center gap-2">
+          <label className="flex min-h-11 items-center gap-3">
             <input
               type="checkbox"
+              className="h-5 w-5 accent-ink"
               checked={values.is_anonymous}
               onChange={(e) => set("is_anonymous", e.target.checked)}
             />
             匿名で出す（作者に名前を見せない）
           </label>
 
-          <div className="flex flex-wrap items-center gap-4">
+          <div className="flex flex-wrap items-center gap-4 border-t border-gray-200 pt-6">
             {submitted ? (
               <Button type="button" onClick={() => void flush()} disabled={save.isPending}>
                 変更を保存する
               </Button>
             ) : (
-              <Button type="submit" disabled={submit.isPending}>
+              <Button type="submit" disabled={submit.isPending} className="px-12">
                 提出する
               </Button>
             )}
@@ -204,7 +198,59 @@ function ReviewForm({ review }: { review: MyReview }) {
           )}
         </form>
       )}
+      <Aside review={review} />
     </div>
+  );
+}
+
+/** 横に出す、作品へのリンクと貼った付箋 */
+function Aside({ review }: { review: MyReview }) {
+  const p = review.project;
+  const pins = review.pins ?? [];
+  if (!p && pins.length === 0) return null;
+  return (
+    <aside aria-label="作品と付箋" className="flex flex-col gap-6">
+      {p && (
+        <div className="card overflow-hidden">
+          <Thumbnail
+            slug={p.slug}
+            url={p.thumbnail_url}
+            pins={pins.length}
+            className="hidden aspect-[5/3] w-full lg:block"
+          />
+          <p className="px-4 py-2">
+            <a
+              href={p.deploy_url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="link flex min-h-11 items-center gap-1 text-sm"
+            >
+              作品を開く（新しいタブ）
+              <Icon name="external" size={14} />
+            </a>
+          </p>
+        </div>
+      )}
+      {pins.length > 0 && (
+        <section className="flex flex-col gap-2.5">
+          <h2 className="flex items-baseline justify-between font-bold">
+            貼った付箋
+            <span className="text-sm font-normal text-gray-600">{pins.length}枚</span>
+          </h2>
+          <ol className="flex flex-col gap-2.5">
+            {pins.map((pin, i) => (
+              <li key={pin.id} className="note flex gap-3 text-sm">
+                <PinNumber n={i + 1} />
+                <span className="min-w-0">
+                  <code className="block truncate text-xs text-gray-700">{pin.page_path}</code>
+                  {pin.comment}
+                </span>
+              </li>
+            ))}
+          </ol>
+        </section>
+      )}
+    </aside>
   );
 }
 
@@ -213,29 +259,38 @@ function Submitted({ review }: { review: MyReview }) {
   const p = review.project;
   const next = (targets ?? []).filter((t) => t.slug !== p?.slug).slice(0, 3);
   return (
-    <div className="flex flex-col gap-4">
-      <h1 className="text-2xl font-bold">ありがとうございます</h1>
-      <p role="status">
+    <div className="flex flex-col gap-8">
+      <h1 className="text-2xl font-extrabold">ありがとうございます</h1>
+      <p role="status" className="rounded-lg bg-note-light p-5">
         {p ? `${p.title}へのレビューを提出しました。` : "レビューを提出しました。"}
         自分の作品を登録していれば、届いたレビューが読めるようになります。
       </p>
       {next.length > 0 && (
         <section className="flex flex-col gap-2">
           <h2 className="text-xl font-bold">レビューを待っている作品</h2>
-          <ul className="flex flex-col gap-1">
+          <ul className="grid gap-4 sm:grid-cols-3">
             {next.map((t) => (
-              <li key={t.slug}>
-                <Link to={`/projects/${t.slug}`} className="text-brand underline">
-                  {t.title}
-                </Link>
-                <span className="ml-2 text-sm text-gray-600">{t.summary}</span>
+              <li
+                key={t.slug}
+                className="card relative overflow-hidden focus-within:border-ink hover:border-ink"
+              >
+                <Thumbnail slug={t.slug} url={t.thumbnail_url} className="aspect-[5/2] w-full" />
+                <div className="p-4">
+                  <Link
+                    to={`/projects/${t.slug}`}
+                    className="font-bold after:absolute after:inset-0"
+                  >
+                    {t.title}
+                  </Link>
+                  <p className="text-sm text-gray-700">{t.summary}</p>
+                </div>
               </li>
             ))}
           </ul>
         </section>
       )}
       {p && (
-        <Link to={`/projects/${p.slug}`} className="text-brand underline">
+        <Link to={`/projects/${p.slug}`} className="link">
           作品のページに戻る
         </Link>
       )}

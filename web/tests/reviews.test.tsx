@@ -73,7 +73,7 @@ describe("S-02 からレビューを始める", () => {
     // 作者以外には、良かったところの冒頭だけを見せる（空のものは出さない）
     const teasers = await screen.findByRole("list", { name: "良かったところ（冒頭）" });
     expect(within(teasers).getAllByRole("listitem")).toHaveLength(1);
-    expect(within(teasers).getByText("良かったところ：色が見やすい")).toBeInTheDocument();
+    expect(within(teasers).getByText("色が見やすい")).toBeInTheDocument();
     await userEvent
       .setup()
       .click(await screen.findByRole("link", { name: "フォームでレビューする" }));
@@ -82,6 +82,39 @@ describe("S-02 からレビューを始める", () => {
     ).toBeInTheDocument();
     expect(router.state.location.pathname).toBe("/reviews/120/edit");
     expect(calls.filter((c) => c.key === "POST /projects/ofukuro/reviews")).toHaveLength(1);
+  });
+
+  it("ウィジェットがつながっていれば、作品を付箋つきで開き、仕上げるリンクを出す", async () => {
+    const tab = { opener: window, location: { replace: vi.fn() }, close: vi.fn() };
+    vi.stubGlobal(
+      "open",
+      vi.fn(() => tab),
+    );
+    mockFetch({
+      "GET /auth/me": loggedIn,
+      "GET /projects/ofukuro": () => ({
+        status: 200,
+        body: { data: { ...project, widget_connected: true } },
+      }),
+      "POST /projects/ofukuro/review-sessions": () => ({
+        status: 201,
+        body: {
+          data: { review_id: "120", open_url: "https://o.example/?fbp_t=x", expires_at: "" },
+        },
+      }),
+    });
+    renderAt("/projects/ofukuro");
+    // ログインの確認が終わってから押す
+    await screen.findByRole("button", { name: "ログアウト" });
+    await userEvent
+      .setup()
+      .click(await screen.findByRole("button", { name: "使ってレビューする" }));
+    expect(await screen.findByRole("link", { name: "レビューを仕上げる" })).toHaveAttribute(
+      "href",
+      "/reviews/120/edit",
+    );
+    expect(tab.location.replace).toHaveBeenCalledWith("https://o.example/?fbp_t=x");
+    expect(tab.opener).toBeNull();
   });
 
   it("作者には、レビューを書くボタンの代わりにダッシュボードへのリンクを出す", async () => {

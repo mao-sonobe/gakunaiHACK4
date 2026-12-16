@@ -50,6 +50,30 @@ describe("S-01 作品一覧", () => {
     expect(calls.map((c) => c.key)).toContain("GET /projects?sort=needs_review&tag=react%2Cphp");
   });
 
+  it("出どころで絞り込み、続きがあれば「もっと見る」で足す", async () => {
+    const page = (title: string, next: string | null) => () => ({
+      status: 200,
+      body: {
+        data: [{ ...summary, id: title, slug: title, title }],
+        meta: { next_cursor: next },
+      },
+    });
+    mockFetch({
+      "GET /auth/me": guestMe,
+      "GET /tags": () => ({ status: 200, body: { data: tags } }),
+      "GET /projects?sort=new": page("a", null),
+      "GET /projects?sort=new&origin=class": page("b", "c2"),
+      "GET /projects?sort=new&origin=class&cursor=c2": page("c", null),
+    });
+    renderAt("/");
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("radio", { name: "授業課題" }));
+    await user.click(await screen.findByRole("button", { name: "もっと見る" }));
+    expect(await screen.findByRole("link", { name: "c" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "b" })).toBeInTheDocument();
+    expect(screen.getByText("2件")).toBeInTheDocument();
+  });
+
   it("作品がないときは、登録をすすめる", async () => {
     mockFetch({
       "GET /auth/me": loggedIn,
