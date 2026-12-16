@@ -10,6 +10,7 @@
 | [usability-test.md](usability-test.md) | #29 | 試用テストのやり方と記録のしかた | 要る |
 | [first-reviewers.md](first-reviewers.md) | #25 | 自分たちと先輩でレビューを支える計画、頼む文面 | 要る |
 | [terms-privacy.md](terms-privacy.md) | #20 | 利用規約とプライバシーの説明の下書き、決めること | 学外の人に試してもらうなら要る |
+| [starter-kit.md](starter-kit.md) | #17 | 無料枠で止まる条件、手順書の組み立て、テンプレートのリポジトリ | 発表後 |
 | [engineer-interviews.md](engineer-interviews.md) | #4 | 現役エンジニアへの聞き取りの進め方 | 発表後 |
 | [improvement-event.md](improvement-event.md) | #7 | 改善を評価するイベントの企画案 | 発表後 |
 
