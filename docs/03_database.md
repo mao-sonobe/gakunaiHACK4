@@ -435,7 +435,7 @@ IPアドレスとユーザーエージェントの生の値は保存しません
 
 `jobs`：`name`（主キー）、`last_started_at`、`last_finished_at`、`last_status`、`last_error`。`last_finished_at`が`last_started_at`より前（またはNULL）なら実行中とみなし、次を始めません。行を`FOR UPDATE`で押さえてから確かめます。処理の途中で落ちたときに永久に止まらないよう、`last_started_at`から決まった時間（`config.php`の`jobs.stale_sec`、既定30分。GitHub同期は長め）が過ぎたら、止まったものとみなして次を始めます。
 
-`rate_limits`：`bucket VARCHAR(100)`（`ai:project:12`、`login:<メールアドレスのハッシュ>`など）、`window_start DT`、`count INT`。主キー`(bucket, window_start)`。
+`rate_limits`：`bucket VARCHAR(100)`（`login:<メールアドレスのハッシュ>`など。AI改善提案の1日の回数は`ai_suggestions`から数える）、`window_start DT`、`count INT`。主キー`(bucket, window_start)`。
 `audit_logs`：`id`、`actor_id`、`action`、`target_type`、`target_id`、`meta JSON`、`created_at`。
 
 ## 4. マイグレーション

@@ -10,6 +10,8 @@ return [
         // ローカル（http）ではfalse。本番（https）ではtrue
         'secure_cookie' => false,
         'url' => 'http://localhost:8080',
+        // 1日や1か月の区切りに使うタイムゾーン。保存する日時はUTCのまま（docs/03_database.md）
+        'timezone' => 'Asia/Tokyo',
     ],
     'db' => [
         'dsn' => 'mysql:host=db;dbname=fbp;charset=utf8mb4',
@@ -139,6 +141,15 @@ return [
         'timeout_seconds' => 180,
         // AIが安全のために依頼を断ったとき、サーバー側で別のモデルに任せ直すか
         'server_fallback' => true,
+        // 月の費用の上限（ドル）。超えたら改善提案を止める（docs/07_ai.mdの7章）
+        // 金額はチームで決める（docs/12_roadmap.mdの決めること5）。提案1回は約0.2ドル、直してもらうと最大で約0.4ドルの見込み
+        'monthly_budget_usd' => 20,
+        // モデルごとの料金（100万トークンあたりのドル）。導入時と見直すときに、Anthropicの料金ページで確かめる
+        // 表にないモデルが使われたときは、表で一番高い料金で数える
+        'pricing' => [
+            'claude-sonnet-5-5' => ['input' => 2.00, 'output' => 10.00],
+            'claude-sonnet-5' => ['input' => 2.00, 'output' => 10.00],
+        ],
         // 改善提案のプロンプトに入れる量の上限（docs/07_ai.mdの3章）
         'prompt' => [
             'max_total_chars' => 120000,
