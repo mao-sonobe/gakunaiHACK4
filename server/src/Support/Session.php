@@ -27,7 +27,7 @@ final class Session
         $this->data[$key] = $value;
     }
 
-    /** ログインのたびにセッションIDを作り直す（docs/09_security_privacy.md の2章） */
+    /** ログインのたびにセッションIDを作り直す（docs/09_security_privacy.mdの2章） */
     public function regenerate(): void
     {
         ($this->regenerate)();

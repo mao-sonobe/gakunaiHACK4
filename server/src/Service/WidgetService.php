@@ -12,8 +12,8 @@ use Fbp\Support\Clock;
 use Fbp\Support\Config;
 
 /**
- * 作品に埋め込んだ widget.js からの受け口（docs/06_widget.md、docs/09_security_privacy.md の5章）。
- * Cookie は使わず、widget_key と Origin の組み合わせ、レビュー用トークンで確かめる
+ * 作品に埋め込んだwidget.jsからの受け口（docs/06_widget.md、docs/09_security_privacy.mdの5章）。
+ * Cookieは使わず、widget_keyとOriginの組み合わせ、レビュー用トークンで確かめる
  */
 final class WidgetService
 {
@@ -45,7 +45,7 @@ final class WidgetService
         $review = null;
         if ($s !== null) {
             if ($s['activated_at'] === null) {
-                // 使い始めたら、そこから3時間に延ばす（docs/03_database.md の3.11）
+                // 使い始めたら、そこから3時間に延ばす（docs/03_database.mdの3.11）
                 $hours = (int)$this->config->get('limits.review_session_hours', 3);
                 $this->widget->activateSession((int)$s['id'], $this->now(), $this->clock->now()->modify("+{$hours} hours")->format('Y-m-d H:i:s.v'));
             }
@@ -122,7 +122,7 @@ final class WidgetService
     }
 
     /**
-     * POST /widget/pins/{id}/screenshot。中身で JPEG か確かめ、GD で読み直して縮小・保存し直す（メタデータを落とす）
+     * POST /widget/pins/{id}/screenshot。中身でJPEGか確かめ、GDで読み直して縮小・保存し直す（メタデータを落とす）
      * @param array<string, mixed> $form @param array<string, mixed>|null $file $_FILES['image']
      */
     public function saveScreenshot(int $pinId, array $form, ?array $file, string $origin): void
@@ -182,7 +182,7 @@ final class WidgetService
         return ['review_id' => (string)$reviewId, 'open_url' => $openUrl, 'expires_at' => Time::iso($expires->format('Y-m-d H:i:s.v'))];
     }
 
-    /** オリジンごとの回数制限（docs/08_business_rules.md の5章） */
+    /** オリジンごとの回数制限（docs/08_business_rules.mdの5章） */
     public function rateLimit(string $origin): void
     {
         $bucket = 'widget:' . hash('sha256', $origin);
@@ -190,7 +190,7 @@ final class WidgetService
         $this->limiter->hit($bucket);
     }
 
-    /** widget_key と Origin の組み合わせが登録されているときだけ受け付ける @param array<string, mixed> $b @return array<string, mixed> */
+    /** widget_keyとOriginの組み合わせが登録されているときだけ受け付ける @param array<string, mixed> $b @return array<string, mixed> */
     private function project(array $b, string $origin): array
     {
         $project = $this->widget->projectByKey((string)($b['widget_key'] ?? ''));
@@ -229,7 +229,7 @@ final class WidgetService
         }
     }
 
-    /** トークンや検索語が入らないよう、クエリとハッシュを落とす（docs/06_widget.md の5.2） */
+    /** トークンや検索語が入らないよう、クエリとハッシュを落とす（docs/06_widget.mdの5.2） */
     public static function stripQuery(string $url): string
     {
         $u = parse_url($url);

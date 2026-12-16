@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Fbp\Tests\Db;
 
-/** docs/08_business_rules.md の1.7の表をそのままテストにする（1対1方式） */
+/** docs/08_business_rules.mdの1.7の表をそのままテストにする（1対1方式） */
 final class UnlockOneForOneTest extends ReviewTestCase
 {
     public function test設計書の17の表どおりに解放される(): void

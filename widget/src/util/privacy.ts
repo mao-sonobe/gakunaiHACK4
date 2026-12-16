@@ -1,4 +1,4 @@
-// 記録・撮影してはいけない要素の判定（docs/06_widget.md の5.2）
+// 記録・撮影してはいけない要素の判定（docs/06_widget.mdの5.2）
 export function isIgnored(el: Element | null): boolean {
   return !!el?.closest("[data-fbp-ignore]");
 }

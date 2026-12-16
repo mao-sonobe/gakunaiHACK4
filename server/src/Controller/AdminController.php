@@ -9,7 +9,7 @@ use Fbp\Http\Response;
 use Fbp\Service\AuthService;
 use Fbp\Service\ReportService;
 
-/** 運営だけの操作（/admin/*）。入口で role=admin を確かめる（docs/09_security_privacy.md の4章） */
+/** 運営だけの操作（/admin/*）。入口でrole=adminを確かめる（docs/09_security_privacy.mdの4章） */
 final class AdminController
 {
     public function __construct(private ReportService $reports, private AuthService $auth)

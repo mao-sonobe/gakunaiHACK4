@@ -11,7 +11,7 @@ use Fbp\Support\Config;
 
 /**
  * ウィジェットの設定（S-07）：埋め込みコード、接続状況、許可するオリジン、行動ログのスイッチ、鍵の作り直し。
- * 作品のメンバーだけ（docs/09_security_privacy.md の4章・5章）
+ * 作品のメンバーだけ（docs/09_security_privacy.mdの4章・5章）
  */
 final class WidgetSettingsService
 {
@@ -26,7 +26,7 @@ final class WidgetSettingsService
     }
 
     /**
-     * PUT /projects/{slug}/origins：許可するオリジンをまるごと置き換える。https のみ。http は localhost だけ（テスト用）
+     * PUT /projects/{slug}/origins：許可するオリジンをまるごと置き換える。httpsのみ。httpはlocalhostだけ（テスト用）
      * @param array<string, mixed> $user @param array<string, mixed> $b @return array<string, mixed>
      */
     public function setOrigins(string $slug, array $user, array $b): array
@@ -40,7 +40,7 @@ final class WidgetSettingsService
         foreach ($b['origins'] as $o) {
             $norm = self::normalize((string)$o);
             if ($norm === null) {
-                throw HttpException::validation(['origins' => "「{$o}」は使えません。https://example.com のように、https:// とホストだけを書いてください（http は localhost だけ）"]);
+                throw HttpException::validation(['origins' => "「{$o}」は使えません。https://example.comのように、https:// とホストだけを書いてください（httpはlocalhostだけ）"]);
             }
             $origins[$norm] = true;
         }
@@ -57,7 +57,7 @@ final class WidgetSettingsService
         $p = $this->memberProject($slug, $user);
         if (array_key_exists('tracking_enabled', $b)) {
             if (!is_bool($b['tracking_enabled'])) {
-                throw HttpException::validation(['tracking_enabled' => 'true か false で送ってください']);
+                throw HttpException::validation(['tracking_enabled' => 'trueかfalseで送ってください']);
             }
             $this->widget->setTracking((int)$p['id'], $b['tracking_enabled']);
         }

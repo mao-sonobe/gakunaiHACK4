@@ -11,8 +11,8 @@ use Fbp\Repository\ProjectRepository;
 use Fbp\Repository\ReviewRepository;
 
 /**
- * MCPサーバー（docs/07_ai.md の9章）。JSON-RPC 2.0 を1回のPOSTで受けてJSONで答える（Streamable HTTP、常駐なし）。
- * 道具は読むだけ。レビューの本文は ReviewPresenter（UnlockService::canRead()）を通すので、MCPから読んでも解放ルールは同じ
+ * MCPサーバー（docs/07_ai.mdの9章）。JSON-RPC 2.0を1回のPOSTで受けてJSONで答える（Streamable HTTP、常駐なし）。
+ * 道具は読むだけ。レビューの本文はReviewPresenter（UnlockService::canRead()）を通すので、MCPから読んでも解放ルールは同じ
  */
 final class McpServer
 {
@@ -28,7 +28,7 @@ final class McpServer
     }
 
     /**
-     * 1つのJSON-RPCメッセージを処理する。通知（id なし）なら null を返す
+     * 1つのJSON-RPCメッセージを処理する。通知（idなし）ならnullを返す
      * @param array<string, mixed> $msg @param array<string, mixed> $user
      * @return array<string, mixed>|null
      */
@@ -40,7 +40,7 @@ final class McpServer
             return self::error($id, -32600, 'Invalid Request');
         }
         if (!array_key_exists('id', $msg)) {
-            return null; // notifications/initialized など
+            return null; // notifications/initializedなど
         }
         $params = is_array($msg['params'] ?? null) ? $msg['params'] : [];
         return match ($method) {
@@ -74,7 +74,7 @@ final class McpServer
         } catch (\InvalidArgumentException $e) {
             return self::error($id, -32602, $e->getMessage());
         } catch (HttpException $e) {
-            // 道具の失敗は isError で返し、会話の中でClaudeが理由を読めるようにする
+            // 道具の失敗はisErrorで返し、会話の中でClaudeが理由を読めるようにする
             return self::result($id, ['content' => [['type' => 'text', 'text' => $e->getMessage()]], 'isError' => true]);
         }
         return self::result($id, [
@@ -118,7 +118,7 @@ final class McpServer
         ];
     }
 
-    /** 改善提案の材料（docs/07_ai.md の4.2と同じまとまり） @param array<string, mixed> $p @return array<string, mixed> */
+    /** 改善提案の材料（docs/07_ai.mdの4.2と同じまとまり） @param array<string, mixed> $p @return array<string, mixed> */
     private function improvementContext(array $p): array
     {
         $reviews = $this->presenter->forAuthor($p);
@@ -143,7 +143,7 @@ final class McpServer
         }
         $p = $this->projects->findBySlug($slug);
         if ($p === null || $this->projects->memberRole((int)$p['id'], (int)$user['id']) === null) {
-            throw new HttpException(404, 'not_found', 'その作品は見つからないか、あなたが作者ではありません。list_my_projects で確かめてください');
+            throw new HttpException(404, 'not_found', 'その作品は見つからないか、あなたが作者ではありません。list_my_projectsで確かめてください');
         }
         return $p;
     }
@@ -151,7 +151,7 @@ final class McpServer
     /** @return list<array<string, mixed>> */
     private static function tools(): array
     {
-        $project = ['type' => 'object', 'properties' => ['project' => ['type' => 'string', 'description' => '作品のslug（list_my_projects で分かる）']], 'required' => ['project']];
+        $project = ['type' => 'object', 'properties' => ['project' => ['type' => 'string', 'description' => '作品のslug（list_my_projectsで分かる）']], 'required' => ['project']];
         $ro = ['readOnlyHint' => true, 'openWorldHint' => false];
         return [
             ['name' => 'list_my_projects', 'title' => '自分の作品', 'description' => '自分が作者になっている作品と、届いたレビューの数、まだ読めないレビューの数。',

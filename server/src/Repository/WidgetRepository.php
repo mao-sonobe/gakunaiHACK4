@@ -6,7 +6,7 @@ namespace Fbp\Repository;
 
 use PDO;
 
-/** ウィジェットの受け口で使う（docs/06_widget.md、docs/04_api.md の /widget/*） */
+/** ウィジェットの受け口で使う（docs/06_widget.md、docs/04_api.mdの /widget/*） */
 final class WidgetRepository
 {
     public function __construct(private PDO $pdo)

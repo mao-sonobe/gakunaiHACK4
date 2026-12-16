@@ -6,7 +6,7 @@ namespace Fbp\Repository;
 
 use PDO;
 
-/** 通知（docs/03_database.md の3.17、docs/08_business_rules.md の4章） */
+/** 通知（docs/03_database.mdの3.17、docs/08_business_rules.mdの4章） */
 final class NotificationRepository
 {
     public function __construct(private PDO $pdo)
@@ -36,7 +36,7 @@ final class NotificationRepository
         return (int)$st->fetchColumn();
     }
 
-    /** @param list<int>|null $ids null なら全部 */
+    /** @param list<int>|null $ids nullなら全部 */
     public function markRead(int $userId, ?array $ids, string $at): void
     {
         if ($ids === null) {

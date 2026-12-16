@@ -9,7 +9,7 @@ use Fbp\Repository\McpTokenRepository;
 use Fbp\Support\Clock;
 use Fbp\Support\Config;
 
-/** MCP用の個人用トークン（docs/07_ai.md の9.3）。生のトークンは発行したときに1回だけ返す */
+/** MCP用の個人用トークン（docs/07_ai.mdの9.3）。生のトークンは発行したときに1回だけ返す */
 final class McpTokenService
 {
     private const PREFIX = 'fbp_mcp_';
@@ -54,7 +54,7 @@ final class McpTokenService
         }
     }
 
-    /** Authorization: Bearer のトークンから持ち主を探す @return array<string, mixed>|null */
+    /** Authorization: Bearerのトークンから持ち主を探す @return array<string, mixed>|null */
     public function userFor(string $bearer): ?array
     {
         if (!str_starts_with($bearer, self::PREFIX)) {
