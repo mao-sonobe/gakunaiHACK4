@@ -11,7 +11,7 @@
 ### 認証
 
 - プラットフォームの画面からの呼び出しは、セッションCookie（`fbp_sid`、`HttpOnly`、`Secure`、`SameSite=Lax`）で認証します
-- 状態を変えるリクエスト（POST、PATCH、PUT、DELETE）には`X-CSRF-Token`ヘッダーが必要です。トークンは`GET /api/auth/me`で受け取ります
+- 状態を変えるリクエスト（POST、PATCH、PUT、DELETE）には`X-CSRF-Token`ヘッダーが必要です。トークンは`GET /api/auth/me`で受け取ります。Cookieを使わない`/api/widget/*`と`/api/mcp`は対象外です
 - ウィジェットからの呼び出しは、Cookieを使わず、`widget_key`とレビュー用トークンで識別します（[06_widget.md](06_widget.md)）
 
 ### レスポンスの形
@@ -82,6 +82,10 @@
 | GET | `/me/reviews` | 要 | 自分が書いたレビュー |
 | GET | `/me/projects` | 要 | 自分の作品 |
 | GET | `/me/unlock-status` | 要 | 作品ごとの解放状況 |
+| GET | `/me/mcp-tokens` | 要 | 自分のClaudeからつなぐトークンの一覧 |
+| POST | `/me/mcp-tokens` | 要 | トークンの発行（生の値はこのときだけ返す） |
+| DELETE | `/me/mcp-tokens/{id}` | 要 | トークンの取り消し |
+| POST | `/mcp` | 個人用トークン | MCP（[07_ai.md](07_ai.md)の9章）。Cookieは見ない |
 | GET | `/recommendations/review-targets` | 要 | レビューを待っている作品 |
 | GET | `/projects/{slug}/update-logs` | 任意 | 更新ログ一覧 |
 | POST | `/projects/{slug}/update-logs` | 作者 | 更新ログの投稿 |

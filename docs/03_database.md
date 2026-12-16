@@ -39,6 +39,7 @@ erDiagram
 
   projects ||--o{ repo_snapshots : ""
   users ||--o{ notifications : ""
+  users ||--o{ mcp_tokens : ""
   events ||--o{ event_entries : ""
   projects ||--o{ event_entries : ""
 ```
@@ -74,6 +75,7 @@ erDiagram
 | | `ai_suggestions` | AIへの依頼1回分 |
 | | `ai_suggestion_items` | AIが出した改善候補 |
 | その他 | `notifications` | 通知 |
+| | `mcp_tokens` | 自分のClaudeからつなぐための個人用トークン（[07_ai.md](07_ai.md)の9.5） |
 | | `events` | 改善を評価するイベント（後で使う） |
 | | `event_entries` | イベントへのエントリー |
 | | `settings` | 解放ルールなどの設定 |
@@ -415,6 +417,7 @@ IPアドレスとユーザーエージェントの生の値は保存しません
 | `ai.model` | `"claude-sonnet-5-5"` | 導入時にAnthropicのドキュメントで最新のモデル名を確認する |
 | `tracking.retention_days` | `180` | |
 | `reminder.days_since_update` | `30` | |
+| `mcp.per_minute` | `30` | MCP（`/api/mcp`）を1人が1分に呼べる回数 |
 
 `jobs`：`name`（主キー）、`last_started_at`、`last_finished_at`、`last_status`、`last_error`。
 `rate_limits`：`bucket VARCHAR(100)`（`ai:project:12`、`login:ip-hash`など）、`window_start DT`、`count INT`。主キー`(bucket, window_start)`。
