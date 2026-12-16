@@ -2,6 +2,8 @@ import { Link } from "react-router-dom";
 import { useMyReviews, useMyUnlockStatus } from "../../features/me/useMe";
 import { authorStatusLabels } from "../../features/reviews/ReviewCard";
 import { relativeTime } from "../../lib/time";
+import { LoginMethods } from "./LoginMethods";
+import { McpSection } from "./McpSection";
 
 /** S-12 マイページ。プロフィールの編集は、サーバーの PATCH /me が受け付けるようになったら足す */
 export function MyPage() {
@@ -10,6 +12,8 @@ export function MyPage() {
       <h1 className="text-2xl font-bold">マイページ</h1>
       <MyProjects />
       <MyReviews />
+      <McpSection />
+      <LoginMethods />
     </div>
   );
 }

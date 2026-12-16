@@ -1,9 +1,11 @@
 import { useState, type FormEvent } from "react";
-import { Link, useLocation, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { Button } from "../../components/Button";
+import { ExternalLoginButtons } from "../../components/ExternalLoginButtons";
 import { FormAlert } from "../../components/FormAlert";
 import { TextField } from "../../components/TextField";
 import { useLogin } from "../../features/auth/useAuth";
+import { externalErrorMessage } from "../../features/auth/useExternalLogin";
 import { fieldErrors, formMessage } from "../../lib/errors";
 
 /** S-03 ログイン */
@@ -11,6 +13,12 @@ export function LoginPage() {
   const login = useLogin();
   const navigate = useNavigate();
   const location = useLocation();
+  const [params] = useSearchParams();
+  // 画面の中で来たときは state、GoogleやGitHubから戻ってきたときは return_to。別のサイトへは送らない
+  const returnTo = params.get("return_to");
+  const from =
+    (location.state as { from?: string } | null)?.from ??
+    (returnTo && /^\/(?![/\\])/.test(returnTo) ? returnTo : "/");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const errors = fieldErrors(login.error);
@@ -19,8 +27,7 @@ export function LoginPage() {
     e.preventDefault();
     try {
       await login.mutateAsync({ email, password });
-      const from = (location.state as { from?: string } | null)?.from;
-      navigate(from ?? "/", { replace: true });
+      navigate(from, { replace: true });
     } catch {
       // エラーは login.error から画面に出す
     }
@@ -29,6 +36,8 @@ export function LoginPage() {
   return (
     <section className="mx-auto flex max-w-md flex-col gap-6">
       <h1 className="text-2xl font-bold">ログイン</h1>
+      <FormAlert message={externalErrorMessage(params.get("error"))} />
+      <ExternalLoginButtons returnTo={from} />
       <form onSubmit={onSubmit} className="flex flex-col gap-4" noValidate>
         <FormAlert message={formMessage(login.error)} />
         <TextField
@@ -55,7 +64,7 @@ export function LoginPage() {
       </form>
       <p>
         はじめての方は
-        <Link to="/register" className="text-brand underline">
+        <Link to="/register" state={{ from }} className="text-brand underline">
           登録
         </Link>
         してください。

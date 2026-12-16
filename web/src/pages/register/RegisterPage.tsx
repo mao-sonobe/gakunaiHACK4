@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { Button } from "../../components/Button";
+import { ExternalLoginButtons } from "../../components/ExternalLoginButtons";
 import { FormAlert } from "../../components/FormAlert";
 import { TextField } from "../../components/TextField";
 import { useRegister } from "../../features/auth/useAuth";
@@ -10,6 +11,7 @@ import { fieldErrors, formMessage } from "../../lib/errors";
 export function RegisterPage() {
   const register = useRegister();
   const navigate = useNavigate();
+  const from = (useLocation().state as { from?: string } | null)?.from ?? "/";
   const [displayName, setDisplayName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -19,7 +21,7 @@ export function RegisterPage() {
     e.preventDefault();
     try {
       await register.mutateAsync({ email, password, display_name: displayName });
-      navigate("/", { replace: true });
+      navigate(from, { replace: true });
     } catch {
       // エラーは register.error から画面に出す
     }
@@ -31,6 +33,7 @@ export function RegisterPage() {
       <p>
         大学のメールアドレスで登録すると、すぐに使えます。卒業生の方は、ほかのアドレスで登録すると運営が確認します。
       </p>
+      <ExternalLoginButtons returnTo={from} />
       <form onSubmit={onSubmit} className="flex flex-col gap-4" noValidate>
         <FormAlert message={formMessage(register.error)} />
         <TextField
@@ -67,7 +70,7 @@ export function RegisterPage() {
       </form>
       <p>
         登録済みの方は
-        <Link to="/login" className="text-brand underline">
+        <Link to="/login" state={{ from }} className="text-brand underline">
           ログイン
         </Link>
         してください。
