@@ -28,7 +28,8 @@ final class WidgetServiceTest extends ReviewTestCase
         $this->dir = sys_get_temp_dir() . '/fbp-test-' . bin2hex(random_bytes(4));
     }
 
-    private function widget(): WidgetService
+    /** @param array<string, int> $limits */
+    private function widget(array $limits = []): WidgetService
     {
         $clock = new Clock(new DateTimeImmutable($this->now));
         return new WidgetService(
@@ -37,7 +38,7 @@ final class WidgetServiceTest extends ReviewTestCase
             new ProjectRepository($this->pdo),
             $this->service(),
             new RateLimiter(new RateLimitRepository($this->pdo), $clock),
-            new Config(['app' => ['url' => 'https://fbp.example']]),
+            new Config(['app' => ['url' => 'https://fbp.example'], 'limits' => $limits]),
             $clock,
             $this->dir,
             new BehaviorService(new BehaviorRepository($this->pdo), new Config([]), $clock),
@@ -115,6 +116,44 @@ final class WidgetServiceTest extends ReviewTestCase
             self::fail('例外が出ませんでした');
         } catch (HttpException $e) {
             self::assertSame(422, $e->status);
+        }
+    }
+
+    public function test付箋は上限までで消したあとも順番は重ならない(): void
+    {
+        [$key, , $reviewId, $token] = $this->setUpReview();
+        $add = fn () => (int)$this->widget(['pins_per_review' => 2])->createPin($this->pinBody($key, $token, $reviewId), self::ORIGIN)['id'];
+        $first = $add();
+        $second = $add();
+        try {
+            $add();
+            self::fail('例外が出ませんでした');
+        } catch (HttpException $e) {
+            self::assertSame(422, $e->status);
+        }
+        $this->widget()->deletePin($first, ['widget_key' => $key, 'review_token' => $token], self::ORIGIN);
+        $third = $add();
+        $repo = new WidgetRepository($this->pdo);
+        self::assertSame([2, 3], [(int)$repo->findPin($second)['sort_order'], (int)$repo->findPin($third)['sort_order']]);
+    }
+
+    public function test縦横が大きすぎる画像は開かずに断る(): void
+    {
+        [$key, , $reviewId, $token] = $this->setUpReview();
+        $id = (int)$this->widget()->createPin($this->pinBody($key, $token, $reviewId), self::ORIGIN)['id'];
+        $tmp = tempnam(sys_get_temp_dir(), 'shot');
+        imagejpeg(imagecreatetruecolor(200, 100), $tmp);
+        $this->expectExceptionObject(HttpException::validation(['image' => '画像の縦横が大きすぎます']));
+        $this->widget(['screenshot_max_pixels' => 10000])->saveScreenshot($id, ['widget_key' => $key, 'review_token' => $token], ['error' => UPLOAD_ERR_OK, 'size' => filesize($tmp), 'tmp_name' => $tmp], self::ORIGIN);
+    }
+
+    public function testハッシュの中に疑問符がある作品でも開くURLが正しい(): void
+    {
+        $slug = $this->project('a', [$this->user('Author')]);
+        $r = $this->user('R');
+        foreach (['https://x.app/#/home?tab=1' => '#^https://x\.app/\?fbp_t=[0-9a-f]{64}\#/home\?tab=1$#', 'https://x.app/?a=1' => '#^https://x\.app/\?a=1&fbp_t=[0-9a-f]{64}$#'] as $url => $pattern) {
+            $this->pdo->prepare('UPDATE projects SET deploy_url = ?')->execute([$url]);
+            self::assertMatchesRegularExpression($pattern, $this->widget()->startReviewSession($slug, $r)['open_url']);
         }
     }
 

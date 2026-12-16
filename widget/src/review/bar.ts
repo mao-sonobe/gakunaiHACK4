@@ -39,14 +39,14 @@ export function mountReviewBar(shell: Shell, review: ReviewInfo, api: Api, scrip
         const id = await api.createPin({ review_id: review.id, page_url: location.origin + location.pathname, comment, ...draft });
         count += 1;
         render();
-        const job = (async () => {
-          const blob = await takeScreenshot(scriptBase);
-          if (blob) await api.uploadShot(id, blob).catch((e) => console.debug("[fbp] upload failed", e));
-        })();
+        const job = takeScreenshot(scriptBase, draft)
+          .then((blob) => (blob ? api.uploadShot(id, blob) : undefined))
+          .catch((e) => console.debug("[fbp] upload failed", e))
+          .finally(() => {
+            pending.delete(job);
+            render();
+          });
         pending.add(job);
-        render();
-        await job;
-        pending.delete(job);
         render();
       },
       onExit: () => {

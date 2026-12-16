@@ -9,6 +9,7 @@ use Fbp\Mail\Mailer;
 use Fbp\Repository\NotificationRepository;
 use Fbp\Support\Clock;
 use Fbp\Support\Config;
+use Fbp\Support\Logger;
 
 /**
  * 通知（docs/08_business_rules.mdの4章）。プラットフォームの中に出し、決まった種類だけメールでも知らせる。
@@ -16,6 +17,8 @@ use Fbp\Support\Config;
  */
 final class NotificationService
 {
+    private const DB_TIME = 'Y-m-d H:i:s.v';
+
     /** メールでも知らせる種類（4章の表の「メール：する」） */
     public const EMAIL_TYPES = ['review.received', 'update_log.published', 'project.invited', 'project.reminder', 'admin.report'];
 
@@ -24,6 +27,7 @@ final class NotificationService
         private Mailer $mailer,
         private Config $config,
         private Clock $clock,
+        private ?Logger $logger = null,
     ) {
     }
 
@@ -38,7 +42,7 @@ final class NotificationService
     /** GET /notifications @param array<string, mixed> $user @param array<string, string> $query @return array{data: list<array<string, mixed>>, meta: array<string, mixed>} */
     public function list(array $user, array $query): array
     {
-        $limit = max(1, min(50, (int)($query['limit'] ?? 20)));
+        $limit = max(1, min($this->config->int('limits.list_page_max'), (int)($query['limit'] ?? $this->config->int('limits.list_page_size'))));
         $cursor = isset($query['cursor']) && ctype_digit($query['cursor']) ? (int)$query['cursor'] : null;
         $rows = $this->repo->listFor((int)$user['id'], $limit, $cursor);
         $data = array_map(fn ($n) => $this->present($n), $rows);
@@ -72,9 +76,12 @@ final class NotificationService
      */
     public function sendPendingEmails(): int
     {
-        $gap = (int)$this->config->get('notifications.email_min_interval_sec', 3600);
+        $gap = $this->config->int('notifications.email_min_interval_sec');
         $groups = [];
-        foreach ($this->repo->pendingEmails(self::EMAIL_TYPES) as $n) {
+        $now = $this->clock->now();
+        $since = $now->modify('-' . $this->config->int('notifications.email_max_age_days') . ' days')->format(self::DB_TIME);
+        $retryBefore = $now->modify('-' . $this->config->int('notifications.email_retry_sec') . ' seconds')->format(self::DB_TIME);
+        foreach ($this->repo->pendingEmails(self::EMAIL_TYPES, $since, $retryBefore) as $n) {
             $groups[$n['user_id'] . '|' . $n['type']][] = $n;
         }
         $sent = 0;
@@ -85,8 +92,21 @@ final class NotificationService
                 continue; // 1時間以内に同じ種類を送っている。次の回にまとめる
             }
             [$subject, $body] = $this->mail($rows);
-            $this->mailer->send((string)$first['email'], $subject, $body);
-            $this->repo->markEmailed(array_map(static fn ($r) => (int)$r['id'], $rows), $this->now());
+            $ids = array_map(static fn ($r) => (int)$r['id'], $rows);
+            try {
+                $this->mailer->send((string)$first['email'], $subject, $body);
+            } catch (\Throwable $e) {
+                // 1人に送れなくても、ほかの人の分は続ける。送れなかった分は、時間をおいてもう一度試す
+                $this->repo->markEmailFailed($ids, $this->now());
+                $this->logger?->error('notification_email_failed', [
+                    'user_id' => (int)$first['user_id'],
+                    'type' => $first['type'],
+                    // メールアドレスはログに残さない
+                    'message' => preg_replace('/\S+@\S+/u', '（メール）', $e->getMessage()),
+                ]);
+                continue;
+            }
+            $this->repo->markEmailed($ids, $this->now());
             $sent++;
         }
         return $sent;
@@ -141,6 +161,6 @@ final class NotificationService
 
     private function now(): string
     {
-        return $this->clock->now()->format('Y-m-d H:i:s.v');
+        return $this->clock->now()->format(self::DB_TIME);
     }
 }

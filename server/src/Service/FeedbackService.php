@@ -40,15 +40,16 @@ final class FeedbackService
         $title = trim((string)($b['title'] ?? ''));
         $body = trim((string)($b['body'] ?? ''));
         $url = trim((string)($b['change_url'] ?? ''));
-        $bodyMax = (int)$this->config->get('limits.update_log_body_max', 5000);
+        $bodyMax = $this->config->int('limits.update_log_body_max');
+        $titleMax = $this->config->int('limits.update_log_title_max');
         $errors = [];
-        if ($title === '' || mb_strlen($title) > 100) {
-            $errors['title'] = 'タイトルは1〜100字で書いてください';
+        if ($title === '' || mb_strlen($title) > $titleMax) {
+            $errors['title'] = "タイトルは1〜{$titleMax}字で書いてください";
         }
         if ($body === '' || mb_strlen($body) > $bodyMax) {
             $errors['body'] = "本文は1〜{$bodyMax}字で書いてください";
         }
-        if ($url !== '' && (mb_strlen($url) > 500 || !preg_match('#^https://#', $url) || filter_var($url, FILTER_VALIDATE_URL) === false)) {
+        if ($url !== '' && (mb_strlen($url) > $this->config->int('limits.update_log_url_max') || !preg_match('#^https://#', $url) || filter_var($url, FILTER_VALIDATE_URL) === false)) {
             $errors['change_url'] = 'https:// で始まるURLにしてください';
         }
         $ids = array_values(array_unique(array_map('intval', array_filter((array)($b['review_ids'] ?? []), 'is_numeric'))));
@@ -64,24 +65,21 @@ final class FeedbackService
             throw HttpException::validation($errors);
         }
         $now = $this->clock->now()->format('Y-m-d H:i:s.v');
-        $logId = $this->feedback->transaction(function () use ($project, $user, $title, $body, $url, $now, $ids): int {
+        // 選ばれたレビューを書いた人に「あなたのレビューをもとに更新されました」（メールあり）
+        $reviewers = array_values(array_unique(array_map(fn (int $rid) => (int)$this->reviews->findById($rid)['reviewer_id'], $ids)));
+        // 知らせるところまで1つのトランザクションにする（更新ログだけ残ると、送り直したときに2件になる）
+        $logId = $this->feedback->transaction(function () use ($project, $user, $title, $body, $url, $now, $ids, $reviewers): int {
             $logId = $this->feedback->createUpdateLog((int)$project['id'], (int)$user['id'], $title, $body, $url === '' ? null : $url, $now);
             $this->feedback->linkReviews($logId, $ids);
             $this->feedback->setAuthorStatus($ids, 'done');
+            $this->notifications->notify($reviewers, 'update_log.published', [
+                'project_slug' => $project['slug'],
+                'project_title' => $project['title'],
+                'update_log_id' => (string)$logId,
+                'title' => $title,
+            ]);
             return $logId;
         });
-        // 選ばれたレビューを書いた人に「あなたのレビューをもとに更新されました」（メールあり）
-        $reviewers = [];
-        foreach ($ids as $rid) {
-            $reviewers[] = (int)$this->reviews->findById($rid)['reviewer_id'];
-        }
-        $reviewers = array_values(array_unique($reviewers));
-        $this->notifications->notify($reviewers, 'update_log.published', [
-            'project_slug' => $project['slug'],
-            'project_title' => $project['title'],
-            'update_log_id' => (string)$logId,
-            'title' => $title,
-        ]);
         return ['id' => (string)$logId, 'notified_reviewers' => count($reviewers)];
     }
 
@@ -108,13 +106,18 @@ final class FeedbackService
     {
         [$review, $project] = $this->readableByAuthor($reviewId, $user);
         if ($on) {
-            if ($this->feedback->addHelpful($reviewId, (int)$user['id'])) {
-                $this->notifications->notify([(int)$review['reviewer_id']], 'review.helpful', [
-                    'project_slug' => $project['slug'],
-                    'project_title' => $project['title'],
-                    'review_id' => (string)$reviewId,
-                ]);
-            }
+            $this->feedback->transaction(function () use ($reviewId, $review, $project, $user): void {
+                // 外してから付け直しただけなら、もう知らせない
+                if ($this->feedback->addHelpful($reviewId, (int)$user['id'])
+                    && !$this->feedback->helpfulNotified((int)$review['reviewer_id'], $reviewId, (int)$user['id'])) {
+                    $this->notifications->notify([(int)$review['reviewer_id']], 'review.helpful', [
+                        'project_slug' => $project['slug'],
+                        'project_title' => $project['title'],
+                        'review_id' => (string)$reviewId,
+                        'by_user_id' => (string)$user['id'],
+                    ]);
+                }
+            });
         } else {
             $this->feedback->removeHelpful($reviewId, (int)$user['id']);
         }

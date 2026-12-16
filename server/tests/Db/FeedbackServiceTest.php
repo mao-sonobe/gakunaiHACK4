@@ -102,6 +102,9 @@ final class FeedbackServiceTest extends ReviewTestCase
         self::assertSame(1, $this->feedback()->myReviews($r1)['meta']['helpful']);
         $this->feedback()->setHelpful($ids[0], $author, false);
         self::assertFalse($this->service()->listForProject('a', $author)['data'][0]['helpful']);
+        // 付け直しても、もう知らせない
+        $this->feedback()->setHelpful($ids[0], $author, true);
+        self::assertCount(1, array_filter($this->notificationsOf($r1), static fn ($t) => $t === 'review.helpful'));
     }
 
     public function test対応状況は読めるレビューにだけ付けられる(): void

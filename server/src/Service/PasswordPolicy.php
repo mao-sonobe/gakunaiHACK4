@@ -14,8 +14,14 @@ final class PasswordPolicy
 
     public static function fromFile(int $minLength, string $path): self
     {
-        $lines = is_file($path) ? file($path, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) : [];
-        return new self($minLength, array_map('strtolower', $lines ?: []));
+        $lines = is_file($path) ? file($path, FILE_SKIP_EMPTY_LINES) : false;
+        // 改行がCRLFでも読めるよう、前後の空白を落とす
+        $common = array_values(array_filter(array_map(static fn (string $l): string => strtolower(trim($l)), $lines ?: []), static fn (string $l): bool => $l !== ''));
+        if ($common === []) {
+            // 空のまま動くと、よく使われるパスワードが黙って通る
+            throw new \RuntimeException('よく使われるパスワードの一覧を読めません');
+        }
+        return new self($minLength, $common);
     }
 
     public function problem(string $password): ?string
