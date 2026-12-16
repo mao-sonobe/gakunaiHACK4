@@ -1,5 +1,6 @@
 // プラットフォームへの送信。Cookieは使わない（docs/04_api.md）
 import type { WidgetConfig } from "./config";
+import { deviceType } from "./util/device";
 import type { BehaviorEvent } from "./tracker/queue";
 
 export type ReviewInfo = { id: string; project_title: string; pin_count: number; return_url: string };
@@ -35,7 +36,7 @@ export function createApi(cfg: WidgetConfig, token: string | null) {
           session_uid: sessionUid,
           page_path: location.pathname,
           viewport: [innerWidth, innerHeight],
-          device_type: innerWidth < 768 ? "mobile" : "desktop",
+          device_type: deviceType(),
           consent: "unknown",
         })
       ).data,
@@ -46,7 +47,7 @@ export function createApi(cfg: WidgetConfig, token: string | null) {
         review_token: token ?? "",
         session_uid: sessionUid,
         viewport: [innerWidth, innerHeight],
-        device_type: innerWidth < 768 ? "mobile" : "desktop",
+        device_type: deviceType(),
         events,
       });
       if (beacon && navigator.sendBeacon?.(cfg.apiBase + "/widget/events", new Blob([body], { type: "text/plain" }))) return;

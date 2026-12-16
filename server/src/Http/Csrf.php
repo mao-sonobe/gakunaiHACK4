@@ -22,11 +22,10 @@ final class Csrf
         return $this->session[self::KEY];
     }
 
-    /** ウィジェット（/widget/*）はCookieを使わないので対象外 */
+    /** Cookieを使わない入口（ウィジェット、MCP）は対象外 */
     public function verify(Request $request): void
     {
-        // MCP（/mcp）もCookieを使わずAuthorization: Bearerで確かめるので対象外
-        if (!$request->isStateChanging() || str_starts_with($request->path, '/widget/') || $request->path === '/mcp') {
+        if (!$request->isStateChanging() || !$request->usesSession()) {
             return;
         }
         $sent = $request->header('X-CSRF-Token') ?? '';

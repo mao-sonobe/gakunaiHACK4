@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Fbp\Service;
 
+use Fbp\GitHub\GitHubClient;
 use Fbp\Http\HttpException;
 use Fbp\Repository\ProjectRepository;
 use Fbp\Support\Config;
@@ -14,8 +15,10 @@ final class ProjectService
     private const ORIGIN_TYPES = ['hackathon', 'personal', 'class', 'other'];
     private const VISIBILITIES = ['public', 'private'];
     private const SORTS = ['new', 'needs_review', 'recently_updated'];
+    /** 画面のパスと重なるので、slugにしない語（docs/05_screens.mdの /projects/new） */
+    private const RESERVED_SLUGS = ['new'];
 
-    public function __construct(private ProjectRepository $projects, private Config $config)
+    public function __construct(private ProjectRepository $projects, private Config $config, private ?GitHubClient $github = null)
     {
     }
 
@@ -29,9 +32,16 @@ final class ProjectService
     public function create(array $user, array $b): array
     {
         [$fields, $tagIds, $origin] = $this->validate($b, true);
-        $fields['slug'] = $this->newSlug((string)$fields['title']);
-        $fields['widget_key'] = bin2hex(random_bytes(16));
-        $this->projects->create($fields, $tagIds ?? [], (int)$user['id'], (string)$origin);
+        $id = null;
+        for ($i = 0; $id === null; $i++) {
+            if ($i === 5) {
+                throw new \RuntimeException('重ならないslugを作れませんでした');
+            }
+            // 同時に同じ名前で登録されてslugが重なったら（null）、作り直す
+            $fields['slug'] = $this->newSlug((string)$fields['title']);
+            $fields['widget_key'] = bin2hex(random_bytes(16));
+            $id = $this->projects->create($fields, $tagIds ?? [], (int)$user['id'], (string)$origin);
+        }
         return $this->detail((string)$fields['slug'], $user);
     }
 
@@ -42,8 +52,8 @@ final class ProjectService
         if ($this->projects->memberRole((int)$p['id'], (int)$user['id']) === null) {
             throw HttpException::forbidden();
         }
-        [$fields, $tagIds, $origin] = $this->validate($b, false);
-        $this->projects->update((int)$p['id'], $fields, $tagIds, $origin);
+        [$fields, $tagIds, $origin] = $this->validate($b, false, $p['repo_url'] === null ? null : (string)$p['repo_url']);
+        $this->projects->update((int)$p['id'], $fields, $tagIds, self::originOf((string)$p['deploy_url']), $origin);
         return $this->detail($slug, $user);
     }
 
@@ -69,15 +79,54 @@ final class ProjectService
         return $out;
     }
 
-    /** @param array<string, string> $query @return list<array<string, mixed>> */
-    public function list(array $query): array
+    /**
+     * 作品一覧。カーソル方式のページング（docs/04_api.mdの1章）
+     * @param array<string, string> $query
+     * @return array{items: list<array<string, mixed>>, next_cursor: string|null}
+     */
+    public function page(array $query): array
     {
         $sort = in_array($query['sort'] ?? 'new', self::SORTS, true) ? ($query['sort'] ?? 'new') : 'new';
-        $tags = array_values(array_filter(array_map('trim', explode(',', (string)($query['tag'] ?? ''))), static fn (string $s) => $s !== ''));
+        // tag=react&tag=phpはRequestがカンマでつなぐ。並べたタグをすべて含む作品だけを返す
+        $tags = array_values(array_unique(array_filter(array_map('trim', explode(',', (string)($query['tag'] ?? ''))), static fn (string $s) => $s !== '')));
+        $maxTags = $this->config->int('limits.project_tags_max');
+        if (count($tags) > $maxTags) {
+            throw HttpException::validation(['tag' => "タグは{$maxTags}個までです"]);
+        }
         $origin = in_array($query['origin'] ?? '', self::ORIGIN_TYPES, true) ? $query['origin'] : null;
         $q = trim((string)($query['q'] ?? ''));
-        $limit = (int)$this->config->get('limits.project_list_max', 100);
-        return $this->presentMany($this->projects->listPublic($sort, $tags, $origin, $q === '' ? null : $q, max(1, $limit)));
+        $limit = min($this->config->int('limits.list_page_max'), max(1, (int)($query['limit'] ?? $this->config->int('limits.list_page_size'))));
+        $after = self::decodeCursor((string)($query['cursor'] ?? ''), $sort);
+        // 1件多く取り、次のページがあるかを見る
+        $rows = $this->projects->listPublic($sort, $tags, $origin, $q === '' ? null : $q, $limit + 1, $after);
+        $more = count($rows) > $limit;
+        $rows = array_slice($rows, 0, $limit);
+        $last = $rows === [] ? null : $rows[count($rows) - 1];
+        return [
+            'items' => $this->presentMany($rows),
+            'next_cursor' => $more && $last !== null ? self::encodeCursor($sort, $last) : null,
+        ];
+    }
+
+    /** @param array<string, mixed> $row */
+    private static function encodeCursor(string $sort, array $row): string
+    {
+        $json = json_encode([$sort, (string)$row['sort_key'], (string)$row['created_at'], (int)$row['id']], JSON_THROW_ON_ERROR);
+        return rtrim(strtr(base64_encode($json), '+/', '-_'), '=');
+    }
+
+    /** @return array{0: string, 1: string, 2: int}|null前のページの最後の並び順の値、作成日時、ID */
+    private static function decodeCursor(string $cursor, string $sort): ?array
+    {
+        if ($cursor === '') {
+            return null;
+        }
+        $v = json_decode((string)base64_decode(strtr($cursor, '-_', '+/'), true), true);
+        if (!is_array($v) || count($v) !== 4 || $v[0] !== $sort || !is_string($v[1]) || !is_string($v[2]) || !is_int($v[3])
+            || preg_match('/^[\d :.-]*$/', $v[1] . $v[2]) !== 1) {
+            throw HttpException::badRequest('cursorが正しくありません。最初のページから取り直してください');
+        }
+        return [$v[1], $v[2], $v[3]];
     }
 
     /** @param list<array<string, mixed>> $rows @return list<array<string, mixed>> */
@@ -110,7 +159,7 @@ final class ProjectService
      * @param array<string, mixed> $b
      * @return array{0: array<string, mixed>, 1: list<int>|null, 2: string|null}列、タグID、追加するオリジン
      */
-    private function validate(array $b, bool $creating): array
+    private function validate(array $b, bool $creating, ?string $currentRepoUrl = null): array
     {
         $errors = [];
         $fields = [];
@@ -121,21 +170,23 @@ final class ProjectService
 
         if ($has('title')) {
             $v = trim((string)($b['title'] ?? ''));
-            $len($v) >= 1 && $len($v) <= 80 ? $fields['title'] = $v : $errors['title'] = '1〜80文字で入力してください';
+            $max = $this->config->int('limits.project_title_max');
+            $len($v) >= 1 && $len($v) <= $max ? $fields['title'] = $v : $errors['title'] = "1〜{$max}文字で入力してください";
         }
         if ($has('summary')) {
             $v = trim((string)($b['summary'] ?? ''));
-            $len($v) >= 1 && $len($v) <= 140 ? $fields['summary'] = $v : $errors['summary'] = '1〜140文字で入力してください';
+            $max = $this->config->int('limits.project_summary_max');
+            $len($v) >= 1 && $len($v) <= $max ? $fields['summary'] = $v : $errors['summary'] = "1〜{$max}文字で入力してください";
         }
         if ($has('description')) {
             $v = trim((string)($b['description'] ?? ''));
-            $max = (int)$this->config->get('limits.project_description_max', 10000);
+            $max = $this->config->int('limits.project_description_max');
             $len($v) <= $max ? $fields['description'] = ($v === '' ? null : $v) : $errors['description'] = $max . '文字以内で入力してください';
         }
         if ($has('deploy_url')) {
             $v = trim((string)($b['deploy_url'] ?? ''));
             $o = self::originOf($v);
-            if ($o === null || strlen($v) > 500) {
+            if ($o === null || strlen($v) > $this->config->int('limits.project_url_max')) {
                 $errors['deploy_url'] = 'https://で始まるURLを入力してください';
             } else {
                 $fields['deploy_url'] = $v;
@@ -159,7 +210,8 @@ final class ProjectService
         }
         if ($has('origin_label')) {
             $v = trim((string)($b['origin_label'] ?? ''));
-            $len($v) <= 100 ? $fields['origin_label'] = ($v === '' ? null : $v) : $errors['origin_label'] = '100文字以内で入力してください';
+            $max = $this->config->int('limits.project_origin_label_max');
+            $len($v) <= $max ? $fields['origin_label'] = ($v === '' ? null : $v) : $errors['origin_label'] = "{$max}文字以内で入力してください";
         }
         if ($has('visibility')) {
             $v = (string)($b['visibility'] ?? 'public');
@@ -167,7 +219,7 @@ final class ProjectService
         }
         if ($has('tag_ids')) {
             $raw = $b['tag_ids'] ?? [];
-            $max = (int)$this->config->get('limits.project_tags_max', 10);
+            $max = $this->config->int('limits.project_tags_max');
             if (!is_array($raw) || count($raw) > $max) {
                 $errors['tag_ids'] = 'タグは' . $max . '個までです';
             } else {
@@ -176,10 +228,29 @@ final class ProjectService
                 count($found) === count($ids) ? $tagIds = $found : $errors['tag_ids'] = 'ないタグが含まれています';
             }
         }
+        // ほかの項目が正しいときだけGitHubに聞く（GitHub APIの回数は全員で共有している）
+        if ($errors === [] && ($fields['repo_url'] ?? null) !== null && $fields['repo_url'] !== $currentRepoUrl
+            && !$this->isPublicRepo((string)$fields['repo_owner'], (string)$fields['repo_name'])) {
+            $errors['repo_url'] = '公開リポジトリのみ登録できます';
+        }
         if ($errors !== []) {
             throw HttpException::validation($errors);
         }
         return [$fields, $tagIds, $origin];
+    }
+
+    /** GitHubにつながらないときは、登録を止めない（公開かどうかは定期の同期でも確かめる） */
+    private function isPublicRepo(string $owner, string $name): bool
+    {
+        if ($this->github === null) {
+            return true;
+        }
+        try {
+            $repo = $this->github->repo($owner, $name);
+        } catch (\RuntimeException) {
+            return true;
+        }
+        return $repo !== null && !$repo['private'];
     }
 
     /** httpsのURLからオリジン（scheme://host[:port]）を取り出す。https以外はnull */
@@ -199,7 +270,7 @@ final class ProjectService
         $base = trim((string)preg_replace('/[^a-z0-9]+/', '-', strtolower($title)), '-');
         $base = $base === '' ? 'p-' . bin2hex(random_bytes(3)) : substr($base, 0, 50);
         $slug = $base;
-        while ($this->projects->slugExists($slug)) {
+        while (in_array($slug, self::RESERVED_SLUGS, true) || $this->projects->slugExists($slug)) {
             $slug = $base . '-' . bin2hex(random_bytes(2));
         }
         return $slug;

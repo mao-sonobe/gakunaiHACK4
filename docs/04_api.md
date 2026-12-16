@@ -63,7 +63,7 @@
 | POST | `/projects/{slug}/images` | 作者 | スクリーンショットの追加 |
 | DELETE | `/projects/{slug}/images/{id}` | 作者 | |
 | POST | `/projects/{slug}/invites` | owner | メンバー招待 |
-| POST | `/invites/{token}/accept` | 要 | 招待を受ける |
+| POST | `/invites/{token}/accept` | 要 | 招待を受ける。招待したメールアドレスと同じアカウントだけが受けられる（違うときは404） |
 | DELETE | `/projects/{slug}/members/{userId}` | owner | メンバーを外す |
 | GET | `/projects/{slug}/widget` | 作者 | 埋め込みコードと接続状況 |
 | PUT | `/projects/{slug}/origins` | 作者 | 許可するオリジンの設定 |
@@ -134,7 +134,7 @@
 | 名前 | 値 | 説明 |
 | --- | --- | --- |
 | `sort` | `new`（既定）、`needs_review`、`recently_updated` | |
-| `tag` | タグのslug（複数可：`tag=react&tag=fastapi`） | |
+| `tag` | タグのslug（複数可：`tag=react&tag=fastapi`、`tag=react,fastapi`） | 並べたタグをすべて含む作品だけを返す。10個まで |
 | `origin` | `hackathon`など | |
 | `q` | 文字列 | 作品名と概要の部分一致 |
 
@@ -175,8 +175,9 @@
 }
 ```
 
-- `deploy_url`：`https://`で始まること。登録時に、そのオリジンを`project_origins`に自動で入れる
-- `repo_url`：`https://github.com/{owner}/{repo}`の形のみ。GitHub APIで公開かを確認し、非公開なら422（`fields.repo_url = "公開リポジトリのみ登録できます"`）
+- `deploy_url`：`https://`で始まること。登録時に、そのオリジンを`project_origins`に自動で入れる。`PATCH`で変えたときは、前の`deploy_url`のオリジンを新しいものに入れ替える（手放したドメインから送られないように）
+- 作品名からslugを作る。画面のパスと重なる`new`は使わず、後ろに文字を足す
+- `repo_url`：`https://github.com/{owner}/{repo}`の形のみ。GitHub APIで公開かを確認し、非公開か見つからないなら422（`fields.repo_url = "公開リポジトリのみ登録できます"`）。GitHubにつながらないときは登録を止めない
 - 成功：201。`slug`と`widget_key`を含めて返す
 
 ### GET /projects/{slug}/reviews
@@ -246,7 +247,7 @@
 ### GET /admin/reports、PATCH /admin/reports/{id}、PATCH /admin/reviews/{id}
 
 - `GET /admin/reports?status=open`（既定）または`resolved`。通報と、レビューの本文（匿名でも書いた人の名前を含む）を返す
-- `PATCH /admin/reports/{id}`：`{ "resolution": "hidden" }`でレビューを非表示、`"kept"`でそのまま残す。そのレビューへの未対応の通報をまとめて閉じる
+- `PATCH /admin/reports/{id}`：`{ "resolution": "hidden" }`でレビューを非表示、`"kept"`でそのまま残す。そのレビューへの未対応の通報をまとめて閉じる。対応済みの通報には409を返す（あとから状態を変えるときは`PATCH /admin/reviews/{id}`）
 - `PATCH /admin/reviews/{id}`：`{ "status": "submitted" }`で非表示を戻す、`"hidden"`で通報なしに非表示にする
 - 非表示のレビューは作者の一覧に出ず、クレジットにも数えない。`projects.review_count`も1減らす（戻すと1増やす）。すでに解放されたものは解放のまま（[08_business_rules.md](08_business_rules.md)の1.6）
 - 運営の操作は`audit_logs`に残す

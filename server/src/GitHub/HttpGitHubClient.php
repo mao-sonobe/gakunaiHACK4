@@ -25,31 +25,37 @@ final class HttpGitHubClient implements GitHubClient
         return [
             'private' => (bool)($body['private'] ?? true),
             'default_branch' => (string)($body['default_branch'] ?? ''),
-            'pushed_at' => isset($body['pushed_at']) ? (string)$body['pushed_at'] : null,
         ];
     }
 
-    public function commitDatesSince(string $owner, string $name, string $since): array
+    public function commits(string $owner, string $name, ?string $since): array
     {
-        $path = '/repos/' . rawurlencode($owner) . '/' . rawurlencode($name) . '/commits?per_page=100&since=' . rawurlencode($since);
-        [$status, $body] = $this->get($path);
+        // 1件ずつのページにすると、最後のページ番号がそのままコミット数になる（100件を超えても1回で数えられる）
+        $path = '/repos/' . rawurlencode($owner) . '/' . rawurlencode($name) . '/commits?per_page=1'
+            . ($since === null ? '' : '&since=' . rawurlencode($since));
+        [$status, $body, $headers] = $this->get($path);
         if ($status === 409) {
-            return []; // 空のリポジトリ
+            return ['count' => 0, 'latest' => null]; // 空のリポジトリ
         }
         if ($status !== 200 || !is_array($body)) {
             throw new RuntimeException('GitHub API ' . $status);
         }
-        $dates = [];
-        foreach ($body as $c) {
-            $d = $c['commit']['committer']['date'] ?? null;
-            if (is_string($d)) {
-                $dates[] = $d;
-            }
-        }
-        return $dates;
+        $latest = $body[0]['commit']['committer']['date'] ?? null;
+        return ['count' => self::lastPage($headers) ?? count($body), 'latest' => is_string($latest) ? $latest : null];
     }
 
-    /** @return array{0: int, 1: mixed} */
+    /** Linkヘッダーのrel="last"のページ番号。1ページしかなければnull @param list<string> $headers */
+    public static function lastPage(array $headers): ?int
+    {
+        foreach ($headers as $h) {
+            if (stripos($h, 'link:') === 0 && preg_match('/<[^>]*[?&]page=(\d+)[^>]*>;\s*rel="last"/', $h, $m) === 1) {
+                return (int)$m[1];
+            }
+        }
+        return null;
+    }
+
+    /** @return array{0: int, 1: mixed, 2: list<string>} */
     private function get(string $path): array
     {
         $headers = ['Accept: application/vnd.github+json', 'User-Agent: fbp-server', 'X-GitHub-Api-Version: 2022-11-28'];
@@ -72,6 +78,6 @@ final class HttpGitHubClient implements GitHubClient
                 $status = (int)$m[1];
             }
         }
-        return [$status, json_decode($raw, true)];
+        return [$status, json_decode($raw, true), $http_response_header ?? []];
     }
 }

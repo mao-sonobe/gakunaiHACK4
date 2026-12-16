@@ -50,8 +50,8 @@ erDiagram
 | --- | --- | --- |
 | ユーザー | `users` | アカウント |
 | | `user_tags` | ユーザーの得意な技術 |
-| | `email_verifications` | メール確認のトークン |
-| | `password_resets` | パスワード再設定のトークン |
+| | `email_verifications` | メール確認のトークン（メールの確認を作るときのマイグレーションで足す） |
+| | `password_resets` | パスワード再設定のトークン（パスワードの再設定を作るときのマイグレーションで足す） |
 | 作品 | `projects` | 作品 |
 | | `project_members` | 作品のチームメンバー（作者） |
 | | `project_invites` | チームへの招待 |
@@ -187,9 +187,9 @@ erDiagram
 | project_id | BIGINT U | |
 | fetched_at | DT(3) | |
 | default_branch | VARCHAR(100) | |
-| last_commit_at | DT(3) NULL | |
-| commits_last_30d | INT U | 直近30日のコミット数 |
-| is_public | TINYINT(1) | 取得時点で公開か |
+| last_commit_at | DT(3) NULL | 既定のブランチの最新のコミットの日時（ほかのブランチへのpushは数えない）。空のリポジトリはNULL |
+| commits_last_30d | INT U | 既定のブランチの、直近30日のコミット数 |
+| is_public | TINYINT(1) NULL | 取得時点で公開か。通信に失敗して分からなかったときはNULL |
 | error | VARCHAR(255) NULL | 取得に失敗した理由 |
 
 継続度の分析に使うので、上書きせず履歴として残します。`INDEX(project_id, fetched_at)`
@@ -397,6 +397,7 @@ IPアドレスとユーザーエージェントの生の値は保存しません
 | payload | JSON | 表示に使う値（作品名、リンク先など） |
 | read_at | DT(3) NULL | |
 | emailed_at | DT(3) NULL | |
+| email_failed_at | DT(3) NULL | メールを送れなかった時刻。時間をおいてもう一度試す |
 
 `INDEX(user_id, read_at, created_at)`
 
@@ -445,7 +446,7 @@ MySQLのDDL（`CREATE TABLE`など）は1文ごとに自動でコミットされ
 
 - `tags`：React、Next.js、Vue、TypeScript、JavaScript、Python、FastAPI、Flask、Django、PHP、Laravel、Go、Firebase、Supabase、PostgreSQL、MySQL、Vercel、Render、OpenAI API、Claude API、Gemini API、Power Platform、Unity、その他
 - `settings`：上の表の初期値
-- 運営アカウント1件（メールアドレスとパスワードは`config.php`から読む）
+- 運営アカウント1件（メールアドレスとパスワードは`config.php`から読む）。同じメールのユーザーがすでにいるときは、何も変えません。本番では、見本のままのパスワードと短いパスワードは使えません
 
 ## 6. 容量の見積もり
 

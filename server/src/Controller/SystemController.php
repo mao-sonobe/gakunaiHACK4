@@ -17,7 +17,10 @@ final class SystemController
 
     public function health(Request $request): Response
     {
-        return Response::data(['ok' => true, 'db' => $this->system->ping(), 'schema_version' => $this->system->schemaVersion()]);
+        $db = $this->system->ping();
+        $version = $this->system->schemaVersion();
+        // マイグレーションがまだなら、使える状態ではないのでokはfalse
+        return Response::data(['ok' => $db && $version !== null, 'db' => $db, 'schema_version' => $version]);
     }
 
 }

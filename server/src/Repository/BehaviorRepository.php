@@ -13,6 +13,20 @@ final class BehaviorRepository
     {
     }
 
+    /** @param callable(): int $fn */
+    public function transaction(callable $fn): int
+    {
+        $this->pdo->beginTransaction();
+        try {
+            $result = $fn();
+            $this->pdo->commit();
+            return $result;
+        } catch (\Throwable $e) {
+            $this->pdo->rollBack();
+            throw $e;
+        }
+    }
+
     /** セッションを作るか、最後に見た時刻を進める。レビュー中ならレビューと結びつける */
     public function upsertSession(int $projectId, string $uid, ?int $reviewId, string $device, int $vw, int $vh, string $now): int
     {
@@ -23,9 +37,10 @@ final class BehaviorRepository
         return (int)$this->pdo->lastInsertId();
     }
 
-    public function eventCount(int $sessionId): int
+    /** トランザクションの中で、行を押さえてから読む */
+    public function lockEventCount(int $sessionId): int
     {
-        $st = $this->pdo->prepare('SELECT event_count FROM behavior_sessions WHERE id = ?');
+        $st = $this->pdo->prepare('SELECT event_count FROM behavior_sessions WHERE id = ? FOR UPDATE');
         $st->execute([$sessionId]);
         return (int)$st->fetchColumn();
     }

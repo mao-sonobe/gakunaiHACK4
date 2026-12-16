@@ -43,11 +43,9 @@ final class McpController
                 ->withHeaders(['WWW-Authenticate' => 'Bearer realm="gakunai-feedback"']);
         }
         try {
-            $bucket = 'mcp:' . $user['id'];
-            $this->limiter->check($bucket, (int)$this->settings->get('mcp.per_minute', 30), 60);
-            $this->limiter->hit($bucket);
+            $this->limiter->consume('mcp:' . $user['id'], (int)$this->settings->get('mcp.per_minute', 30), 60);
         } catch (HttpException $e) {
-            return Response::json(McpServer::error(null, -32000, $e->getMessage()), 429)->withHeaders(['Retry-After' => '60']);
+            return Response::json(McpServer::error(null, -32000, $e->getMessage()), 429)->withHeaders(['Retry-After' => (string)($e->retryAfter ?? 60)]);
         }
         $msg = json_decode($request->body, true);
         if (!is_array($msg) || array_is_list($msg)) {

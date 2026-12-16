@@ -72,6 +72,15 @@ final class FeedbackRepository
         return $st->rowCount() > 0;
     }
 
+    /** この人からこのレビューへの「役に立った」を、もう知らせたか */
+    public function helpfulNotified(int $reviewerId, int $reviewId, int $byUserId): bool
+    {
+        $st = $this->pdo->prepare("SELECT 1 FROM notifications WHERE user_id = ? AND type = 'review.helpful'
+            AND JSON_VALUE(payload, '$.review_id') = ? AND JSON_VALUE(payload, '$.by_user_id') = ? LIMIT 1");
+        $st->execute([$reviewerId, (string)$reviewId, (string)$byUserId]);
+        return (bool)$st->fetchColumn();
+    }
+
     public function removeHelpful(int $reviewId, int $userId): void
     {
         $this->pdo->prepare('DELETE FROM review_helpful WHERE review_id = ? AND user_id = ?')->execute([$reviewId, $userId]);

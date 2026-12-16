@@ -15,6 +15,7 @@ final class NotificationServiceTest extends ReviewTestCase
 {
     /** @var list<array{0: string, 1: string, 2: string}> */
     public array $mails = [];
+    public string $broken = '';
 
     private function notifications(): NotificationService
     {
@@ -26,6 +27,9 @@ final class NotificationServiceTest extends ReviewTestCase
 
             public function send(string $to, string $subject, string $body): void
             {
+                if ($to === $this->t->broken) {
+                    throw new \RuntimeException('recipient rejected: ' . $to);
+                }
                 $this->t->mails[] = [$to, $subject, $body];
             }
         };
@@ -65,6 +69,31 @@ final class NotificationServiceTest extends ReviewTestCase
         $this->now = '2026-12-16 04:10:00';
         self::assertSame(1, $this->notifications()->sendPendingEmails());
         self::assertCount(2, $this->mails);
+    }
+
+    public function test1人に送れなくてもほかの人には届き時間をおいて試し直す(): void
+    {
+        $this->project('a', [$this->user('A1'), $this->user('A2')]);
+        $this->review('a', $this->user('R1'));
+        $this->broken = 'a1@stu.example.ac.jp';
+        self::assertSame(1, $this->notifications()->sendPendingEmails());
+        self::assertSame(['a2@stu.example.ac.jp'], array_column($this->mails, 0));
+        $this->broken = '';
+        $this->now = '2026-12-16 03:10:00';
+        self::assertSame(0, $this->notifications()->sendPendingEmails());
+        $this->now = '2026-12-16 04:10:00';
+        self::assertSame(1, $this->notifications()->sendPendingEmails());
+        self::assertSame('a1@stu.example.ac.jp', $this->mails[1][0]);
+    }
+
+    public function test古い通知はメールで送らない(): void
+    {
+        $a1 = $this->user('A1');
+        $this->project('a', [$a1]);
+        $this->review('a', $this->user('R1'));
+        $this->pdo->exec("UPDATE notifications SET created_at = '2026-12-08 03:00:00'");
+        self::assertSame(0, $this->notifications()->sendPendingEmails());
+        self::assertSame(1, $this->notifications()->list($a1, [])['meta']['unread_count']);
     }
 
     public function test1対1方式で解放されたら作者に知らせるがメールは送らない(): void

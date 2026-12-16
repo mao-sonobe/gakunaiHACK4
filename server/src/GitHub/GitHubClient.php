@@ -9,13 +9,13 @@ interface GitHubClient
 {
     /**
      * リポジトリの情報。見つからないか非公開ならnull。通信に失敗したらRuntimeException
-     * @return array{private: bool, default_branch: string, pushed_at: ?string}|null
+     * @return array{private: bool, default_branch: string}|null
      */
     public function repo(string $owner, string $name): ?array;
 
     /**
-     * $since（ISO 8601）以降のコミットの日時。新しい順、最大100件
-     * @return list<string>
+     * 既定のブランチの、$since（ISO 8601）以降のコミット数と最新の日時。$sinceがnullなら全期間。空のリポジトリは0件
+     * @return array{count: int, latest: ?string}
      */
-    public function commitDatesSince(string $owner, string $name, string $since): array;
+    public function commits(string $owner, string $name, ?string $since): array;
 }
