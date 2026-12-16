@@ -8,7 +8,10 @@ use Fbp\Job\JobRunner;
 use Fbp\Mail\MailerFactory;
 use Fbp\Repository\JobRepository;
 use Fbp\Repository\NotificationRepository;
+use Fbp\Repository\ReminderRepository;
+use Fbp\Repository\SettingsRepository;
 use Fbp\Service\NotificationService;
+use Fbp\Service\Reminder\ReminderJob;
 use Fbp\Support\Clock;
 use Fbp\Support\Logger;
 
@@ -18,6 +21,7 @@ $clock = new Clock();
 $logger = new Logger($root . '/storage/logs', bin2hex(random_bytes(8)), $clock);
 $runner = new JobRunner(new JobRepository($pdo), $clock, $config);
 $notifications = new NotificationService(new NotificationRepository($pdo), MailerFactory::make($config, $root, $clock), $config, $clock, $logger);
+$reminders = new ReminderJob(new ReminderRepository($pdo), $notifications, new SettingsRepository($pdo), $clock);
 
 $jobs = [
     // 通知メール：人ごと・種類ごとに1時間に1通まで（docs/08_business_rules.mdの4章）
@@ -27,6 +31,8 @@ $jobs = [
         passthru('php ' . escapeshellarg($root . '/bin/sync-repos.php'), $code);
         return 'exit=' . $code;
     }, $config->int('jobs.repo_sync_stale_sec')],
+    // 止まりそうな作品への通知：1日1回（docs/08_business_rules.mdの4.1）
+    ['project_reminder', $config->int('jobs.project_reminder_interval_sec'), fn () => 'projects=' . $reminders->run()],
 ];
 foreach ($jobs as $job) {
     [$name, $interval, $fn] = $job;

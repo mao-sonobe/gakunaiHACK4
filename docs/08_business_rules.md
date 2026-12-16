@@ -182,6 +182,8 @@ stateDiagram-v2
 
 通知の`payload`には、`project_id`、`project_slug`、`project_title`、`days`（最後の活動からの日数）を入れます。名前は、ほかの通知（`review.received`など）とそろえています。前の通知の日時は、`notifications`の`type = 'project.reminder'`で`payload`の`project_id`が同じものの、一番新しい`created_at`を使います。メンバーが何人いても、作品ごとに1回送ったものとして数えます。
 
+定期処理は`bin/cron.php`の`project_reminder`です（間隔は`config.php`の`jobs.project_reminder_interval_sec`、初期値は1日）。ハッカソン作品の開始は、`event_entries`でつながったイベントの`held_at`（いくつもあれば一番遅い日）にします。つながったイベントがなければ登録日です。退会したメンバーには送りません。
+
 #### 14日にする理由
 
 継続度の分析（[10_analytics.md](10_analytics.md)の3.1）では、30日なにもない作品を止まったとみなします。30日で知らせると、止まったあとに届くことになります。止まる前に届くよう、半分の14日にします。
