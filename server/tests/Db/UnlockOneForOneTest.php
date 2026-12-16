@@ -55,6 +55,6 @@ final class UnlockOneForOneTest extends ReviewTestCase
         self::assertSame('登録ボタンを押したあと何も出ず、登録でき…', $item['teaser']);
         self::assertArrayNotHasKey('one_fix', $item);
         self::assertArrayNotHasKey('reviewer', $item);
-        self::assertSame('他の作品に1件レビューを書くと、もう1件読めます', $this->service()->listForProject($a, $author)['meta']['unlock']['next_action']);
+        self::assertSame('まだレビューしていない作品に1件書くと、古い順にもう1件読めます。', $this->service()->listForProject($a, $author)['meta']['unlock']['next_action']);
     }
 }

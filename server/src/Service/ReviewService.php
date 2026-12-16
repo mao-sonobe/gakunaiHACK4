@@ -56,13 +56,12 @@ final class ReviewService
             throw HttpException::notFound();
         }
         $fields = $this->validateFields($b);
-        $this->reviews->updateFields($id, $fields);
-        // 提出後に必須の項目を消されないよう、提出済みなら同じ検証をもう一度かける
-        $after = $this->reviews->findById($id) ?? throw HttpException::notFound();
-        if ($after['status'] === 'submitted') {
-            $this->validateForSubmit($after);
+        // 提出後に必須の項目を消されないよう、提出済みなら、書き込む前に変えたあとの形で同じ検証をかける
+        if ($r['status'] === 'submitted') {
+            $this->validateForSubmit($fields + $r);
         }
-        return $this->presenter->forWriter($after);
+        $this->reviews->updateFields($id, $fields);
+        return $this->presenter->forWriter($this->reviews->findById($id) ?? throw HttpException::notFound());
     }
 
     /** @param array<string, mixed> $user */
@@ -78,24 +77,29 @@ final class ReviewService
     /** 提出（docs/04_api.mdのPOST /reviews/{id}/submit） @param array<string, mixed> $user @return array<string, mixed> */
     public function submit(int $id, array $user): array
     {
-        $r = $this->ownReview($id, $user);
-        if ($r['status'] !== 'draft') {
-            throw new HttpException(409, 'conflict', 'このレビューはもう提出されています');
-        }
-        $projectId = (int)$r['project_id'];
-        $project = $this->projects->findById($projectId) ?? throw HttpException::notFound();
-        if ($this->projects->memberRole($projectId, (int)$user['id']) !== null) {
-            throw HttpException::forbidden('自分の作品にはレビューを書けません');
-        }
-        $this->validateForSubmit($r);
-        $max = (int)$this->config->get('limits.review_submit_per_day', 20);
-        $since = $this->clock->now()->modify('-1 day')->format('Y-m-d H:i:s.v');
-        if ($this->reviews->countSubmittedSince((int)$user['id'], $since) >= $max) {
-            throw new HttpException(429, 'rate_limited', "レビューの提出は1日{$max}件までです", [], 3600);
-        }
+        $projectId = (int)$this->ownReview($id, $user)['project_id'];
         $reviewerProjects = $this->reviews->projectIdsOfMember((int)$user['id']);
-        $this->reviews->transaction(function () use ($r, $id, $projectId, $project, $user, $reviewerProjects): void {
+        $this->reviews->transaction(function () use ($id, $projectId, $user, $reviewerProjects): void {
+            // 先に行を押さえてから確かめる。二度押しや同時の提出でも、1回だけ、1日の上限までしか通らない
+            $this->users->lock((int)$user['id']);
             $this->reviews->lockProjects([$projectId, ...$reviewerProjects]);
+            $r = $this->reviews->lockById($id) ?? throw HttpException::notFound();
+            if ($r['status'] !== 'draft') {
+                throw new HttpException(409, 'conflict', 'このレビューはもう提出されています');
+            }
+            $project = $this->projects->findById($projectId);
+            if ($project === null || $project['visibility'] !== 'public') {
+                throw new HttpException(409, 'conflict', 'この作品は今は公開されていないので、提出できません');
+            }
+            if ($this->projects->memberRole($projectId, (int)$user['id']) !== null) {
+                throw HttpException::forbidden('自分の作品にはレビューを書けません');
+            }
+            $this->validateForSubmit($r);
+            $max = $this->config->int('limits.review_submit_per_day');
+            $since = $this->clock->now()->modify('-1 day')->format('Y-m-d H:i:s.v');
+            if ($this->reviews->countSubmittedSince((int)$user['id'], $since) >= $max) {
+                throw new HttpException(429, 'rate_limited', "レビューの提出は1日{$max}件までです", [], 3600);
+            }
             $gotCredit = !$this->reviews->hasSubmittedFor((int)$user['id'], $projectId, $id);
             $now = $this->clock->now();
             $hours = (int)$this->settings->get('review.edit_hours', 24);
@@ -193,7 +197,7 @@ final class ReviewService
     /** @param array<string, mixed> $b @return array<string, mixed> */
     private function validateFields(array $b): array
     {
-        $max = (int)$this->config->get('limits.review_text_max', 2000);
+        $max = $this->config->int('limits.review_text_max');
         $fields = [];
         $errors = [];
         foreach (['stuck_point', 'good_point', 'one_fix', 'free_text'] as $k) {

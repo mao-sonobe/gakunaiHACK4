@@ -36,6 +36,14 @@ final class ReviewRepository
         return $st->fetch() ?: null;
     }
 
+    /** 行を押さえて、最新の状態を読む（トランザクションの中で呼ぶ） @return array<string, mixed>|null */
+    public function lockById(int $id): ?array
+    {
+        $st = $this->pdo->prepare('SELECT * FROM reviews WHERE id = ? FOR UPDATE');
+        $st->execute([$id]);
+        return $st->fetch() ?: null;
+    }
+
     /** @return array<string, mixed>|null */
     public function findDraft(int $projectId, int $reviewerId): ?array
     {
