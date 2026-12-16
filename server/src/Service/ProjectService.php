@@ -114,7 +114,7 @@ final class ProjectService
         return rtrim(strtr(base64_encode($json), '+/', '-_'), '=');
     }
 
-    /** @return array{0: string, 1: string, 2: int}|null 前のページの最後の並び順の値、作成日時、ID */
+    /** @return array{0: string, 1: string, 2: int}|null前のページの最後の並び順の値、作成日時、ID */
     private static function decodeCursor(string $cursor, string $sort): ?array
     {
         if ($cursor === '') {
