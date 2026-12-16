@@ -1,6 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../../api/client";
-import type { Suggestion, SuggestionItem, UpdateLog, UpdateLogInput } from "../../api/types";
+import type {
+  Suggestion,
+  SuggestionDecision,
+  SuggestionItem,
+  UpdateLog,
+  UpdateLogInput,
+} from "../../api/types";
 
 /** 作成中の改善提案を取り直す間隔（docs/04_api.md） */
 export const SUGGESTION_POLL_MS = 3000;
@@ -15,9 +21,11 @@ export function useSuggestions(slug: string, enabled: boolean) {
     queryFn: async () => {
       const res = await api.get<Suggestion[]>(`/projects/${slug}/suggestions`);
       const remaining = res.meta?.remaining_today;
+      const reason = res.meta?.limit_reason;
       return {
         suggestions: res.data,
         remainingToday: typeof remaining === "number" ? remaining : null,
+        limitReason: reason === "daily" || reason === "monthly" ? reason : null,
       };
     },
     enabled,
@@ -52,7 +60,7 @@ export function useSuggestion(id: string) {
 export function useDecideItem(suggestionId: string) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async ({ id, decision }: { id: string; decision: "adopted" | "dismissed" }) =>
+    mutationFn: async ({ id, decision }: { id: string; decision: SuggestionDecision }) =>
       (await api.patch<SuggestionItem>(`/suggestion-items/${id}`, { decision })).data,
     onSuccess: (item) => {
       qc.setQueryData<Suggestion>(oneKey(suggestionId), (s) =>
@@ -74,9 +82,11 @@ export function useCreateUpdateLog(slug: string) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (input: UpdateLogInput) => {
-      const res = await api.post<UpdateLog>(`/projects/${slug}/update-logs`, input);
-      const notified = res.meta?.notified_count;
-      return { log: res.data, notified: typeof notified === "number" ? notified : null };
+      const res = await api.post<{ id: string; notified_reviewers: number }>(
+        `/projects/${slug}/update-logs`,
+        input,
+      );
+      return { id: res.data.id, notified: res.data.notified_reviewers };
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: logsKey(slug) });

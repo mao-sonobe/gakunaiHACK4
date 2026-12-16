@@ -19,6 +19,7 @@ export function ImproveTab({ slug, repoUrl }: { slug: string; repoUrl: string | 
   const request = useRequestSuggestion(slug);
   const logs = useUpdateLogs(slug);
   const remaining = suggestions.data?.remainingToday ?? null;
+  const limitReason = suggestions.data?.limitReason ?? null;
 
   const onRequest = () =>
     request.mutate(undefined, {
@@ -36,10 +37,20 @@ export function ImproveTab({ slug, repoUrl }: { slug: string; repoUrl: string | 
           {repoUrl ? "GitHubのコードも読みます。" : "GitHubのURLを登録すると、コードも読みます。"}
         </p>
         <div className="flex flex-wrap items-center gap-3">
-          <Button type="button" onClick={onRequest} disabled={request.isPending || remaining === 0}>
+          <Button
+            type="button"
+            onClick={onRequest}
+            disabled={request.isPending || remaining === 0 || limitReason !== null}
+          >
             改善提案を作る
           </Button>
-          {remaining !== null && <span className="text-sm">今日はあと{remaining}回作れます</span>}
+          {limitReason === "monthly" ? (
+            <span className="text-sm">今月はAIの利用上限に達しました</span>
+          ) : limitReason === "daily" ? (
+            <span className="text-sm">この作品の今日の改善提案の回数を使い切りました</span>
+          ) : (
+            remaining !== null && <span className="text-sm">今日はあと{remaining}回作れます</span>
+          )}
         </div>
         <FormAlert message={formMessage(request.error)} />
         {suggestions.isPending ? (
@@ -90,8 +101,8 @@ export function ImproveTab({ slug, repoUrl }: { slug: string; repoUrl: string | 
               <li key={log.id} className="rounded border border-gray-300 bg-white p-4">
                 <p className="font-bold">{log.title}</p>
                 <p className="text-sm text-gray-600">
-                  {relativeTime(log.created_at)}
-                  {log.review_ids.length > 0 && `・対応したレビュー${log.review_ids.length}件`}
+                  {relativeTime(log.published_at)}・{log.author.display_name}
+                  {log.review_count > 0 && `・対応したレビュー${log.review_count}件`}
                 </p>
                 {log.body && <p className="mt-2 whitespace-pre-wrap">{log.body}</p>}
                 {log.change_url && (

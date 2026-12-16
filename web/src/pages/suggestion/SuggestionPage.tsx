@@ -40,25 +40,35 @@ export function SuggestionPage() {
 
       {s.status === "failed" && (
         <p role="alert" className="text-danger">
-          改善提案を作れませんでした。届いたレビューはそのまま読めます。時間をおいて、ダッシュボードからもう一度お試しください。
+          {s.failure_reason === "ai_unavailable"
+            ? "AIのサービスにつながりませんでした。時間をおいてもう一度試してください。"
+            : "提案を作れませんでした。"}
+          回数は使っていません。届いたレビューはそのまま読めます。
         </p>
       )}
 
       {s.status === "done" && (
         <>
           {s.overall && <p className="rounded bg-brand-light p-4">{s.overall}</p>}
+          {s.repo_read === false && (
+            <p className="text-sm text-gray-600">
+              リポジトリを読めなかったので、ファイルの指定はありません。
+            </p>
+          )}
           <ol className="flex flex-col gap-4">
-            {s.items.map((item, i) => (
-              <li key={item.id}>
-                <ItemCard
-                  item={item}
-                  rank={i + 1}
-                  suggestionId={s.id}
-                  slug={slug}
-                  repoUrl={repoUrl}
-                />
-              </li>
-            ))}
+            {[...s.items]
+              .sort((a, b) => a.rank - b.rank)
+              .map((item) => (
+                <li key={item.id}>
+                  <ItemCard
+                    item={item}
+                    rank={item.rank}
+                    suggestionId={s.id}
+                    slug={slug}
+                    repoUrl={repoUrl}
+                  />
+                </li>
+              ))}
           </ol>
           <p className="text-sm text-gray-600">
             提案は参考です。直す内容は自分で確かめてから決めてください。
@@ -191,9 +201,9 @@ function ItemCard({
         <Button
           type="button"
           variant="secondary"
-          aria-pressed={item.decision === "dismissed"}
+          aria-pressed={item.decision === "skipped"}
           disabled={decide.isPending}
-          onClick={() => decide.mutate({ id: item.id, decision: "dismissed" })}
+          onClick={() => decide.mutate({ id: item.id, decision: "skipped" })}
         >
           見送る
         </Button>

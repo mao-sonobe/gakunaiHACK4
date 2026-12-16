@@ -90,14 +90,16 @@ export interface ReviewPin {
   page_y: number;
   viewport_w: number;
   viewport_h: number;
+  scroll_x?: number;
+  scroll_y?: number;
 }
 
 /** 作者が読めるレビュー */
 export interface UnlockedReview {
   id: string;
   locked: false;
-  /** 匿名のときは null */
-  reviewer: { id: string; display_name: string } | null;
+  /** 匿名や退会したユーザーのときは id が null で、display_name が「匿名」など */
+  reviewer: { id: string | null; display_name: string };
   submitted_at: string;
   one_fix: string;
   stuck_point: string | null;
@@ -129,10 +131,19 @@ export interface UnlockMeta {
   next_action: string | null;
 }
 
+/** 作者以外が GET /projects/{slug}/reviews を呼んだときの1件 */
+export interface VisitorReview {
+  id: string;
+  submitted_at: string;
+  good_point_teaser: string;
+}
+
 /** 自分が書いているレビュー（GET /reviews/{id}） */
 export interface MyReview {
   id: string;
-  project: { slug: string; title: string; deploy_url: string; thumbnail_url: string | null };
+  project_id: string;
+  /** サーバーが返すようになったら作品名とリンクを出す */
+  project?: { slug: string; title: string; deploy_url: string; thumbnail_url: string | null };
   status: "draft" | "submitted" | "hidden";
   one_fix: string;
   stuck_point: string;
@@ -155,6 +166,8 @@ export type SuggestionStatus = "queued" | "running" | "done" | "failed";
 
 export interface SuggestionItem {
   id: string;
+  /** 1が最優先 */
+  rank: number;
   title: string;
   rationale: string;
   evidence_review_ids: string[];
@@ -165,8 +178,10 @@ export interface SuggestionItem {
   steps: string[];
   prompt: string;
   effort: "S" | "M" | "L";
-  decision: "adopted" | "dismissed" | null;
+  decision: SuggestionDecision;
 }
+
+export type SuggestionDecision = "adopted" | "skipped" | null;
 
 export interface Suggestion {
   id: string;
@@ -175,6 +190,9 @@ export interface Suggestion {
   /** 作成中に出す「レビュー5件、ファイル12個を読んでいます」の数 */
   review_count: number | null;
   file_count: number | null;
+  /** GitHubのリポジトリを読めたか。入力を集め終わるまでは null */
+  repo_read: boolean | null;
+  failure_reason: "ai_unavailable" | "invalid_output" | null;
   overall: string | null;
   items: SuggestionItem[];
 }
@@ -186,8 +204,10 @@ export interface UpdateLog {
   title: string;
   body: string;
   change_url: string | null;
-  created_at: string;
-  review_ids: string[];
+  author: { id: string; display_name: string };
+  /** 対応したレビューの数 */
+  review_count: number;
+  published_at: string;
 }
 
 export interface UpdateLogInput {

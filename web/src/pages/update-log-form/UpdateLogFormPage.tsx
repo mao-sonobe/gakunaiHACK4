@@ -13,6 +13,7 @@ import { fieldErrors, formMessage } from "../../lib/errors";
 export function checkUpdateLogInput(v: UpdateLogInput): Record<string, string> {
   const e: Record<string, string> = {};
   if (v.title.trim() === "") e.title = "タイトルを入力してください";
+  if (v.body.trim() === "") e.body = "本文を入力してください";
   if (v.change_url.trim() !== "" && !v.change_url.trim().startsWith("https://"))
     e.change_url = "https://で始まるURLを入力してください";
   return e;
@@ -47,7 +48,12 @@ export function UpdateLogFormPage() {
     const errs = checkUpdateLogInput(values);
     setLocalErrors(errs);
     if (Object.keys(errs).length > 0) return;
-    create.mutate({ ...values, title: values.title.trim(), change_url: values.change_url.trim() });
+    create.mutate({
+      ...values,
+      title: values.title.trim(),
+      body: values.body.trim(),
+      change_url: values.change_url.trim(),
+    });
   };
 
   const back = (
@@ -62,7 +68,7 @@ export function UpdateLogFormPage() {
       <div className="flex flex-col gap-4">
         <h1 className="text-2xl font-bold">更新ログを投稿しました</h1>
         <p role="status">
-          {n !== null && n > 0
+          {n > 0
             ? `${n}人のレビュアーに通知しました。`
             : "対応したレビューを選んでいないので、通知は送っていません。"}
         </p>
@@ -92,6 +98,7 @@ export function UpdateLogFormPage() {
         <TextArea
           label="本文"
           hint="直した理由や、試してほしいところ。Markdownで書けます"
+          required
           value={values.body}
           error={errors.body}
           onChange={(e) => setValues({ ...values, body: e.target.value })}
@@ -124,9 +131,7 @@ export function UpdateLogFormPage() {
                 />
                 <span>
                   {r.one_fix}
-                  <span className="ml-2 text-sm text-gray-600">
-                    {r.reviewer?.display_name ?? "匿名"}
-                  </span>
+                  <span className="ml-2 text-sm text-gray-600">{r.reviewer.display_name}</span>
                 </span>
               </label>
             ))
