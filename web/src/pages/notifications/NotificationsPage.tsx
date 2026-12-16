@@ -1,6 +1,6 @@
 import { Link } from "react-router-dom";
 import { Button } from "../../components/Button";
-import { describeNotification } from "../../features/me/notificationText";
+import { notificationIcon } from "../../features/me/notificationText";
 import { useMarkRead, useNotifications } from "../../features/me/useMe";
 import { relativeTime } from "../../lib/time";
 
@@ -35,20 +35,19 @@ export function NotificationsPage() {
       ) : (
         <ul className="flex flex-col divide-y divide-gray-200 rounded border border-gray-300 bg-white">
           {data.items.map((n) => {
-            const d = describeNotification(n);
-            const unread = n.read_at === null;
+            const unread = !n.read;
             return (
               <li key={n.id}>
                 <Link
-                  to={d.to}
+                  to={n.link}
                   onClick={() => unread && markRead.mutate([n.id])}
                   className={`flex gap-3 p-3 hover:bg-brand-light ${unread ? "font-bold" : ""}`}
                 >
-                  <span aria-hidden="true">{d.icon}</span>
+                  <span aria-hidden="true">{notificationIcon(n.type)}</span>
                   <span className="flex flex-col">
                     <span>
                       {unread && <span className="sr-only">未読：</span>}
-                      {d.text}
+                      {n.text}
                     </span>
                     <span className="text-sm font-normal text-gray-600">
                       {relativeTime(n.created_at)}

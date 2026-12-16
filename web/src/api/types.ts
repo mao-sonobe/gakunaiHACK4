@@ -11,7 +11,6 @@ export interface User {
   affiliation: Affiliation;
   grade: number | null;
   email_verified: boolean;
-  bio?: string | null;
 }
 
 /** GET /auth/me、POST /auth/login、POST /auth/register の data */
@@ -219,10 +218,10 @@ export interface UpdateLogInput {
 
 // マイページ（S-12）と通知（S-13）
 
-/** GET /me/projects の1件。解放状況を足したもの */
-export interface MyProject extends ProjectSummary {
-  locked_review_count: number;
-  unread_review_count: number;
+/** GET /me/unlock-status の1件：自分の作品ごとの解放状況 */
+export interface MyUnlockStatus extends UnlockMeta {
+  project_slug: string;
+  project_title: string;
 }
 
 /** GET /me/reviews の1件 */
@@ -232,27 +231,34 @@ export interface MyReviewSummary {
   status: "draft" | "submitted" | "hidden";
   submitted_at: string | null;
   author_status: AuthorStatus;
-  helpful: boolean;
+  helpful_count: number;
+  /** このレビューをもとに更新ログが書かれたか */
+  led_to_update: boolean;
 }
 
-/** PATCH /me の本文 */
-export interface ProfileInput {
-  display_name: string;
-  grade: number | null;
-  bio: string;
+/** GET /me/reviews の meta */
+export interface MyReviewStats {
+  written: number;
+  helpful: number;
+  led_to_update: number;
+  improved_projects: number;
 }
 
 export type NotificationType =
   | "review.received"
+  | "review.unlocked"
   | "update_log.published"
   | "review.helpful"
-  | "project.reminder";
+  | "project.invited"
+  | "project.reminder"
+  | "admin.report";
 
+/** 文と開く先はサーバーが作る（設定で変わる日数などもサーバーが入れる） */
 export interface AppNotification {
   id: string;
   type: NotificationType | string;
-  /** 表示に使う値（docs/03_database.md の3.17） */
-  payload: { project_slug?: string; project_title?: string; days?: number };
-  read_at: string | null;
+  text: string;
+  link: string;
+  read: boolean;
   created_at: string;
 }

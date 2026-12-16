@@ -2,48 +2,42 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../../api/client";
 import type {
   AppNotification,
-  MyProject,
+  MyReviewStats,
   MyReviewSummary,
-  ProfileInput,
-  User,
+  MyUnlockStatus,
 } from "../../api/types";
-import { meKey } from "../auth/useAuth";
 
-export function useMyProjects() {
+/** 自分の作品ごとの解放状況 */
+export function useMyUnlockStatus() {
   return useQuery({
-    queryKey: ["me", "projects"],
-    queryFn: async () => (await api.get<MyProject[]>("/me/projects")).data,
+    queryKey: ["me", "unlock-status"],
+    queryFn: async () => (await api.get<MyUnlockStatus[]>("/me/unlock-status")).data,
   });
 }
 
 export function useMyReviews() {
   return useQuery({
     queryKey: ["me", "reviews"],
-    queryFn: async () => (await api.get<MyReviewSummary[]>("/me/reviews")).data,
-  });
-}
-
-export function useSaveProfile() {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: async (input: ProfileInput) => (await api.patch<User>("/me", input)).data,
-    onSuccess: (user) => qc.setQueryData(meKey, user),
+    queryFn: async () => {
+      const res = await api.get<MyReviewSummary[]>("/me/reviews");
+      return { reviews: res.data, stats: (res.meta as MyReviewStats | undefined) ?? null };
+    },
   });
 }
 
 const notificationsKey = ["notifications"];
+type NotificationList = { items: AppNotification[]; unread: number };
 
 /** 通知の一覧と未読の数。ヘッダーでも使うので、1分ごとに取り直す */
 export function useNotifications(enabled: boolean) {
   return useQuery({
     queryKey: notificationsKey,
-    queryFn: async () => {
+    queryFn: async (): Promise<NotificationList> => {
       const res = await api.get<AppNotification[]>("/notifications");
       const unread = res.meta?.unread_count;
       return {
         items: res.data,
-        unread:
-          typeof unread === "number" ? unread : res.data.filter((n) => n.read_at === null).length,
+        unread: typeof unread === "number" ? unread : res.data.filter((n) => !n.read).length,
       };
     },
     enabled,
@@ -56,7 +50,18 @@ export function useMarkRead() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (ids?: string[]) =>
-      api.post<void>("/notifications/read", ids ? { ids } : { all: true }),
-    onSuccess: () => qc.invalidateQueries({ queryKey: notificationsKey }),
+      (await api.post<{ unread_count: number }>("/notifications/read", ids ? { ids } : {})).data,
+    onSuccess: ({ unread_count }, ids) => {
+      qc.setQueryData<NotificationList>(notificationsKey, (old) =>
+        old
+          ? {
+              unread: unread_count,
+              items: old.items.map((n) =>
+                ids === undefined || ids.includes(n.id) ? { ...n, read: true } : n,
+              ),
+            }
+          : old,
+      );
+    },
   });
 }
