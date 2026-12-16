@@ -38,6 +38,8 @@ return [
         'login_window_sec' => 900,
         'password_min' => 10,
         'display_name_max' => 50,
+        'review_submit_per_day' => 20,
+        'review_text_max' => 2000,
         'session_lifetime_sec' => 14 * 24 * 3600,
         'invite_valid_days' => 7,
     ],
