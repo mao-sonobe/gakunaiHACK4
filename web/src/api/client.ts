@@ -29,7 +29,10 @@ export class ApiError extends Error {
   }
 }
 
-export type ApiResult<T> = { data: T; meta?: { next_cursor?: string | null } };
+export type ApiResult<T> = {
+  data: T;
+  meta?: { next_cursor?: string | null; [key: string]: unknown };
+};
 
 const BASE = "/api";
 let csrfToken: string | null = null;
@@ -114,7 +117,7 @@ export const api = {
   get: <T>(path: string) => send<T>("GET", path),
   post: <T>(path: string, body: unknown = {}) => sendWithCsrfRetry<T>("POST", path, body),
   patch: <T>(path: string, body: unknown) => sendWithCsrfRetry<T>("PATCH", path, body),
-  put: <T>(path: string, body: unknown) => sendWithCsrfRetry<T>("PUT", path, body),
+  put: <T>(path: string, body: unknown = {}) => sendWithCsrfRetry<T>("PUT", path, body),
   delete: <T>(path: string) => sendWithCsrfRetry<T>("DELETE", path),
 };
 

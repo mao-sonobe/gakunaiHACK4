@@ -5,7 +5,7 @@ import { originLabels } from "../../lib/labels";
 import { relativeTime } from "../../lib/time";
 import { NotFoundPage } from "../not-found/NotFoundPage";
 
-/** S-02 作品詳細。レビューの部分は #9 ができたらつなぐ */
+/** S-02 作品詳細 */
 export function ProjectDetailPage() {
   const { slug } = useParams();
   const { data: p, isPending, error } = useProject(slug);
@@ -86,7 +86,24 @@ export function ProjectDetailPage() {
 
       <section className="flex flex-col gap-2">
         <h2 className="text-xl font-bold">レビュー</h2>
-        <p>届いたレビュー：{p.review_count}件。レビューを書く機能は準備中です。</p>
+        <p>届いたレビュー：{p.review_count}件</p>
+        {p.my_role ? (
+          <Link to={`/projects/${p.slug}/dashboard`} className="text-brand underline">
+            届いたレビューを読む（ダッシュボード）
+          </Link>
+        ) : (
+          <div className="flex flex-col items-start gap-1">
+            <Link
+              to={`/projects/${p.slug}/review`}
+              className="rounded bg-brand px-4 py-2 text-white hover:bg-brand-dark"
+            >
+              フォームでレビューする
+            </Link>
+            <p className="text-sm text-gray-600">
+              作品を使ってみてから書いてください。レビューを書くと、自分の作品に届いたレビューが読めるようになります。
+            </p>
+          </div>
+        )}
       </section>
     </article>
   );
