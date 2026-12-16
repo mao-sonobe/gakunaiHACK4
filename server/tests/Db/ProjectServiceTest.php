@@ -6,6 +6,7 @@ namespace Fbp\Tests\Db;
 
 use Fbp\Http\HttpException;
 use Fbp\Repository\ProjectRepository;
+use Fbp\Repository\SeedRepository;
 use Fbp\Repository\UserRepository;
 use Fbp\Service\ProjectService;
 use Fbp\Support\Config;
@@ -26,8 +27,8 @@ final class ProjectServiceTest extends DbTestCase
 
     private function tag(string $slug, string $name): string
     {
-        $this->pdo->prepare('INSERT INTO tags (name, slug) VALUES (?, ?)')->execute([$name, $slug]);
-        return (string)$this->pdo->lastInsertId();
+        (new SeedRepository($this->pdo))->tags([[$name, $slug, 'other']]);
+        return (string)array_column((new ProjectRepository($this->pdo))->allTags(), 'id', 'slug')[$slug];
     }
 
     /** @return array<string, mixed> */
@@ -93,7 +94,7 @@ final class ProjectServiceTest extends DbTestCase
         } catch (HttpException $e) {
             self::assertSame(404, $e->status);
         }
-        self::assertSame([$pub['slug']], array_column($this->service()->list([]), 'slug'));
+        self::assertSame([$pub['slug']], array_column($this->service()->page([])['items'], 'slug'));
     }
 
     public function test一覧はタグとキーワードで絞り込める(): void
@@ -103,11 +104,11 @@ final class ProjectServiceTest extends DbTestCase
         $this->tag('php', 'PHP');
         $this->service()->create($u, $this->body(['title' => 'alpha', 'tag_ids' => [$react]]));
         $this->service()->create($u, $this->body(['title' => 'beta', 'summary' => '100%の割引']));
-        self::assertSame(['alpha'], array_column($this->service()->list(['tag' => 'react']), 'title'));
-        self::assertSame([], array_column($this->service()->list(['tag' => 'react,php']), 'title'));
-        self::assertSame(['beta'], array_column($this->service()->list(['q' => '100%']), 'title'));
-        self::assertCount(2, $this->service()->list(['sort' => 'needs_review']));
-        self::assertCount(2, $this->service()->list(['sort' => 'recently_updated']));
+        self::assertSame(['alpha'], array_column($this->service()->page(['tag' => 'react'])['items'], 'title'));
+        self::assertSame([], array_column($this->service()->page(['tag' => 'react,php'])['items'], 'title'));
+        self::assertSame(['beta'], array_column($this->service()->page(['q' => '100%'])['items'], 'title'));
+        self::assertCount(2, $this->service()->page(['sort' => 'needs_review'])['items']);
+        self::assertCount(2, $this->service()->page(['sort' => 'recently_updated'])['items']);
     }
 
     public function test更新はメンバーだけで送った項目だけ変わる(): void
@@ -117,7 +118,8 @@ final class ProjectServiceTest extends DbTestCase
         $u = $this->service()->update($p['slug'], $owner, ['summary' => '新しい概要', 'deploy_url' => 'https://new.example.app']);
         self::assertSame('新しい概要', $u['summary']);
         self::assertSame('Ofukuro no Aji', $u['title']);
-        self::assertSame(['https://ofukuro.example.app', 'https://new.example.app'], $u['origins']);
+        // 前のオリジンは残さない
+        self::assertSame(['https://new.example.app'], $u['origins']);
 
         try {
             $this->service()->update($p['slug'], $this->user('b@stu.example.ac.jp', 'ほか'), ['title' => 'x']);
@@ -125,6 +127,50 @@ final class ProjectServiceTest extends DbTestCase
         } catch (HttpException $e) {
             self::assertSame(403, $e->status);
         }
+    }
+
+    public function test一覧はどの並びでもカーソルで抜けなく重ならず進む(): void
+    {
+        $u = $this->user();
+        foreach (['a', 'b', 'c', 'd', 'e'] as $title) {
+            $this->service()->create($u, $this->body(['title' => $title]));
+        }
+        foreach (['new', 'needs_review', 'recently_updated'] as $sort) {
+            $seen = [];
+            $cursor = '';
+            $pages = 0;
+            do {
+                $page = $this->service()->page(['sort' => $sort, 'limit' => '2', 'cursor' => $cursor]);
+                $seen = [...$seen, ...array_column($page['items'], 'title')];
+                $cursor = (string)$page['next_cursor'];
+                $pages++;
+            } while ($cursor !== '');
+            self::assertSame(3, $pages, $sort);
+            self::assertSame(['e', 'd', 'c', 'b', 'a'], $seen, $sort);
+        }
+        $this->expectExceptionMessage('cursorが正しくありません');
+        $this->service()->page(['cursor' => 'xxxx']);
+    }
+
+    public function test画面のパスと重なるslugは使わない(): void
+    {
+        self::assertMatchesRegularExpression('/^new-[0-9a-f]{4}$/', $this->service()->create($this->user(), $this->body(['title' => 'New!']))['slug']);
+    }
+
+    public function test同じslugが重なったらnullを返す(): void
+    {
+        $repo = new ProjectRepository($this->pdo);
+        $u = $this->user();
+        $p = ['slug' => 'todo', 'title' => 'Todo', 'summary' => 's', 'description' => null, 'deploy_url' => 'https://a.example', 'repo_url' => null,
+            'repo_owner' => null, 'repo_name' => null, 'origin_type' => 'other', 'origin_label' => null, 'visibility' => 'public', 'widget_key' => 'k1'];
+        self::assertIsInt($repo->create($p, [], (int)$u['id'], 'https://a.example'));
+        self::assertNull($repo->create(['widget_key' => 'k2'] + $p, [], (int)$u['id'], 'https://a.example'));
+    }
+
+    public function test一覧で絞り込めるタグの数には上限がある(): void
+    {
+        $this->expectException(HttpException::class);
+        $this->service()->page(['tag' => implode(',', range(1, 11))]);
     }
 
     public function testオリジンの取り出し(): void
