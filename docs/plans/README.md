@@ -6,6 +6,7 @@
 | --- | --- | --- | --- |
 | [presentation.md](presentation.md) | #18 | 発表の組み立て、審査の基準との対応、質疑の準備 | 要る |
 | [demo.md](demo.md) | #26 | 3分のデモの台本、デモデータ、失敗したとき | 要る |
+| [demo-data.md](demo-data.md) | #26、#73 | デモデータの中身（アカウント、作品、レビュー、付箋、行動データ、改善提案） | 要る |
 | [usability-test.md](usability-test.md) | #29 | 試用テストのやり方と記録のしかた | 要る |
 | [first-reviewers.md](first-reviewers.md) | #25 | 自分たちと先輩でレビューを支える計画、頼む文面 | 要る |
 | [terms-privacy.md](terms-privacy.md) | #20 | 利用規約とプライバシーの説明の下書き、決めること | 学外の人に試してもらうなら要る |
