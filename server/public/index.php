@@ -12,6 +12,7 @@ use Fbp\Controller\AdminController;
 use Fbp\Controller\ReportController;
 use Fbp\Controller\FeedbackController;
 use Fbp\Controller\McpController;
+use Fbp\Controller\WidgetSettingsController;
 use Fbp\Controller\WidgetController;
 use Fbp\Controller\FileController;
 use Fbp\GitHub\HttpGitHubClient;
@@ -51,6 +52,7 @@ use Fbp\Service\ReportService;
 use Fbp\Service\FeedbackService;
 use Fbp\Service\McpServer;
 use Fbp\Service\McpTokenService;
+use Fbp\Service\WidgetSettingsService;
 use Fbp\Service\WidgetService;
 use Fbp\Service\BehaviorService;
 use Fbp\Service\ReviewService;
@@ -185,6 +187,7 @@ try {
         $settingsRepository,
         $config,
     );
+    $widgetSettingsController = new WidgetSettingsController(new WidgetSettingsService($projectRepository, new WidgetRepository($pdo), $config), $auth);
     $router = new Router();
     $router->add('GET', '/health', [$system, 'health']);
     $router->add('GET', '/auth/me', [$authController, 'me']);
@@ -225,6 +228,10 @@ try {
     $router->add('POST', '/notifications/read', [$notificationController, 'read']);
     $router->add('PATCH', '/me', [$notificationController, 'updateMe']);
     $router->add('POST', '/projects/{slug}/review-sessions', [$widgetController, 'startSession']);
+    $router->add('GET', '/projects/{slug}/widget', [$widgetSettingsController, 'show']);
+    $router->add('PATCH', '/projects/{slug}/widget', [$widgetSettingsController, 'update']);
+    $router->add('PUT', '/projects/{slug}/origins', [$widgetSettingsController, 'origins']);
+    $router->add('POST', '/projects/{slug}/widget-key', [$widgetSettingsController, 'regenerateKey']);
     $router->add('GET', '/files/pins/{name}', [$fileController, 'pin']);
     foreach (['/widget/session', '/widget/events', '/widget/pins', '/widget/pins/{id}', '/widget/pins/{id}/screenshot'] as $path) {
         $router->add('OPTIONS', $path, [$widgetController, 'preflight']);
@@ -237,7 +244,7 @@ try {
     $router->add('DELETE', '/projects/{slug}/members/{userId}', [$memberController, 'remove']);
 
     $request = Request::fromGlobals(rtrim((string)$config->get('app.base_path', ''), '/') . '/api');
-    (new App($router, $csrf, $logger))->handle($request)->send();
+    (new App($router, $csrf, $logger, (int)$config->get('limits.widget_body_max_bytes', 65536)))->handle($request)->send();
 } catch (Throwable $e) {
     // 設定の読み込みやDBの接続で失敗しても、JSONの server_error を返す（詳細はログにだけ出す）
     $logger->error('bootstrap_failed', ['error' => $e::class, 'message' => $e->getMessage()]);
