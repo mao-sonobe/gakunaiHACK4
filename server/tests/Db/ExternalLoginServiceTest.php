@@ -94,6 +94,28 @@ final class ExternalLoginServiceTest extends DbTestCase implements HttpClient
         $this->auth()->login('victim@stu.example.ac.jp', 'attacker password 1');
     }
 
+    public function test先に作った人がつないでおいたGitHubからは入れなくなる(): void
+    {
+        // 他人のメールで登録し、自分のGitHubをつないでおく
+        $this->auth()->register('victim@stu.example.ac.jp', 'attacker password 1', 'だれか');
+        $this->github = ['user' => ['id' => 66, 'login' => 'attacker'], 'emails' => [['email' => 'attacker@gmail.com', 'primary' => true, 'verified' => true]]];
+        $github = function (): string {
+            parse_str((string)parse_url($this->login()->start('github', '/'), PHP_URL_QUERY), $q);
+            return $this->login()->finish('github', ['state' => $q['state'], 'code' => 'c']);
+        };
+        self::assertSame('/', $github());
+        // 本人がGoogleで入ると、アカウントは本人のものになる
+        $this->data = [];
+        self::assertSame('/', $this->google('victim@stu.example.ac.jp'));
+        $victimId = $this->auth()->currentUser()['id'];
+        self::assertSame([['provider' => 'google', 'email' => 'victim@stu.example.ac.jp']], $this->login()->linked(['id' => $victimId]));
+        // 攻撃者のGitHubでは、もう本人のアカウントに入れない
+        $this->data = [];
+        $github();
+        $current = $this->auth()->currentUser();
+        self::assertTrue($current === null || $current['id'] !== $victimId);
+    }
+
     public function testメールの持ち主を保証できないときと運営のアカウントには勝手につながない(): void
     {
         $this->auth()->register('a@example.com', 'correct horse battery', 'A');
