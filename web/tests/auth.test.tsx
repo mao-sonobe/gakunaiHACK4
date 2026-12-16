@@ -19,7 +19,7 @@ describe("ログインと登録", () => {
     await user.click(screen.getByRole("button", { name: "ログイン" }));
 
     await waitFor(() => expect(router.state.location.pathname).toBe("/"));
-    expect(await screen.findByRole("link", { name: "マイページ（まおさん）" })).toBeInTheDocument();
+    expect(await screen.findByRole("link", { name: "マイページ（まお）" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "ログアウト" })).toBeInTheDocument();
     const login = calls.find((c) => c.key === "POST /auth/login");
     expect(JSON.parse(String(login?.init?.body))).toEqual({

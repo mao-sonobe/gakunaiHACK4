@@ -65,7 +65,7 @@ export function Header() {
                 )}
               </NavLink>
               <NavLink to="/mypage" className={navClass} onClick={() => setOpen(false)}>
-                マイページ（{user.display_name}さん）
+                マイページ（{user.display_name}）
               </NavLink>
               <button
                 type="button"
