@@ -116,7 +116,8 @@ final class AuthService
     {
         $errors = [];
         foreach (['display_name', 'bio'] as $key) {
-            if (array_key_exists($key, $b) && !is_string($b[$key])) {
+            // 自己紹介のnullは空と同じ（GET /auth/me は空のときnullを返すので、そのまま送り返せるようにする）
+            if (array_key_exists($key, $b) && !is_string($b[$key]) && !($key === 'bio' && $b[$key] === null)) {
                 $errors[$key] = '文字で送ってください';
             }
         }
@@ -125,14 +126,14 @@ final class AuthService
         }
         $name = array_key_exists('display_name', $b) ? trim($b['display_name']) : (string)$user['display_name'];
         $grade = array_key_exists('grade', $b) ? $b['grade'] : $user['grade'];
-        $bio = array_key_exists('bio', $b) ? trim($b['bio']) : (string)$user['bio'];
+        $bio = array_key_exists('bio', $b) ? trim((string)$b['bio']) : (string)$user['bio'];
         $nameMax = $this->config->int('limits.display_name_max');
         $bioMax = $this->config->int('limits.bio_max');
         if ($name === '' || mb_strlen($name) > $nameMax) {
             $errors['display_name'] = "表示名は1〜{$nameMax}字で書いてください";
         }
         // "3.5" や "3年" を通さない。整数か、整数だけの文字列
-        $gradeInt = $grade === null ? null : filter_var($grade, FILTER_VALIDATE_INT);
+        $gradeInt = $grade === null ? null : (is_bool($grade) ? false : filter_var($grade, FILTER_VALIDATE_INT));
         if ($grade !== null && ($gradeInt === false || $gradeInt < 1 || $gradeInt > 6)) {
             $errors['grade'] = '学年は1〜6で選んでください';
         }
