@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Fbp\Support;
 
-/** 1行1JSONのログ。個人情報は書かない（docs/11_dev_guide.md の7章） */
+/** 1行1JSONのログ。個人情報は書かない（docs/11_dev_guide.mdの7章） */
 final class Logger
 {
     public function __construct(private string $dir, private string $requestId, private Clock $clock)
