@@ -75,7 +75,44 @@ final class WidgetService
         if ((string)($b['review_id'] ?? '') !== (string)$s['review_id']) {
             throw HttpException::forbidden('レビューが合いません。プラットフォームから開き直してください');
         }
-        $reviewId = (int)$s['review_id'];
+        return $this->storePin((int)$s['review_id'], $b);
+    }
+
+    /**
+     * POST /reviews/{id}/pins：作品を枠の中に出して、上から貼った付箋（docs/06_widget.mdの1.1）。
+     * 中の画面は読めないので、場所は枠の中の位置だけ、URLは登録してある作品のURLにする
+     * @param array<string, mixed> $user @param array<string, mixed> $b @return array{id: string}
+     */
+    public function createOverlayPin(int $reviewId, array $user, array $b): array
+    {
+        $project = $this->projects->findById((int)$this->ownDraft($reviewId, $user)['project_id']) ?? throw HttpException::notFound();
+        $out = $this->storePin($reviewId, [
+            'page_url' => (string)$project['deploy_url'],
+            'page_xy' => $b['page_xy'] ?? null,
+            'viewport' => $b['viewport'] ?? null,
+            'comment' => $b['comment'] ?? '',
+        ]);
+        $this->reviews->markViaWidget($reviewId);
+        return $out;
+    }
+
+    /** DELETE /reviews/{id}/pins/{pinId} @param array<string, mixed> $user */
+    public function deleteOwnPin(int $reviewId, int $pinId, array $user): void
+    {
+        $this->ownDraftPin($reviewId, $pinId, $user);
+        $this->removePin($pinId);
+    }
+
+    /** POST /reviews/{id}/pins/{pinId}/screenshot @param array<string, mixed> $user @param array<string, mixed>|null $file $_FILES['image'] */
+    public function saveOwnScreenshot(int $reviewId, int $pinId, array $user, ?array $file): void
+    {
+        $this->ownDraftPin($reviewId, $pinId, $user);
+        $this->storeScreenshot($pinId, $file);
+    }
+
+    /** @param array<string, mixed> $b @return array{id: string} */
+    private function storePin(int $reviewId, array $b): array
+    {
         $max = $this->config->int('limits.pins_per_review');
         $comment = trim((string)($b['comment'] ?? ''));
         $commentMax = $this->config->int('limits.pin_comment_max');
@@ -120,6 +157,11 @@ final class WidgetService
     public function deletePin(int $pinId, array $b, string $origin): void
     {
         $this->ownPin($pinId, $b, $origin);
+        $this->removePin($pinId);
+    }
+
+    private function removePin(int $pinId): void
+    {
         $this->widget->deletePin($pinId);
         @unlink($this->uploadDir . '/pins/' . $pinId . '.jpg');
     }
@@ -131,6 +173,12 @@ final class WidgetService
     public function saveScreenshot(int $pinId, array $form, ?array $file, string $origin): void
     {
         $this->ownPin($pinId, $form, $origin);
+        $this->storeScreenshot($pinId, $file);
+    }
+
+    /** @param array<string, mixed>|null $file */
+    private function storeScreenshot(int $pinId, ?array $file): void
+    {
         $maxBytes = $this->config->int('limits.screenshot_max_bytes');
         if ($file === null || ($file['error'] ?? 1) !== UPLOAD_ERR_OK || (int)$file['size'] > $maxBytes || !is_file((string)$file['tmp_name'])) {
             throw HttpException::validation(['image' => '画像は1MB以下のJPEGで送ってください']);
@@ -227,6 +275,29 @@ final class WidgetService
         $s = $this->validSession((int)$project['id'], (string)($b['review_token'] ?? ''), true);
         $pin = $this->widget->findPin($pinId);
         if ($pin === null || (int)$pin['review_id'] !== (int)$s['review_id']) {
+            throw HttpException::notFound();
+        }
+    }
+
+    /** 自分の、まだ提出していないレビューか @param array<string, mixed> $user @return array<string, mixed> */
+    private function ownDraft(int $reviewId, array $user): array
+    {
+        $r = $this->reviews->findById($reviewId);
+        if ($r === null || (int)$r['reviewer_id'] !== (int)$user['id'] || $r['status'] === 'hidden') {
+            throw HttpException::notFound();
+        }
+        if ($r['status'] !== 'draft') {
+            throw new HttpException(409, 'conflict', '提出したレビューの付箋は変えられません');
+        }
+        return $r;
+    }
+
+    /** @param array<string, mixed> $user */
+    private function ownDraftPin(int $reviewId, int $pinId, array $user): void
+    {
+        $this->ownDraft($reviewId, $user);
+        $pin = $this->widget->findPin($pinId);
+        if ($pin === null || (int)$pin['review_id'] !== $reviewId) {
             throw HttpException::notFound();
         }
     }

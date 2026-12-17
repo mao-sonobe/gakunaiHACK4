@@ -74,6 +74,26 @@ final class WidgetController
         return Response::data($this->widget->startReviewSession($request->param('slug'), $this->auth->requireCurrentUser()), 201);
     }
 
+    /** 枠の中に出した作品に、上から貼る付箋。プラットフォームの画面から呼ぶ（Cookieでログイン、CSRFあり） */
+    public function createOverlayPin(Request $request): Response
+    {
+        $user = $this->auth->requireCurrentUser();
+        return Response::data($this->widget->createOverlayPin((int)$request->param('id'), $user, $request->json()), 201);
+    }
+
+    public function deleteOwnPin(Request $request): Response
+    {
+        $this->widget->deleteOwnPin((int)$request->param('id'), (int)$request->param('pinId'), $this->auth->requireCurrentUser());
+        return Response::noContent();
+    }
+
+    public function saveOwnScreenshot(Request $request): Response
+    {
+        $user = $this->auth->requireCurrentUser();
+        $this->widget->saveOwnScreenshot((int)$request->param('id'), (int)$request->param('pinId'), $user, $request->files['image'] ?? null);
+        return Response::noContent();
+    }
+
     /** @param callable(string): Response $fn */
     private function run(Request $request, callable $fn): Response
     {
