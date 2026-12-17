@@ -16,6 +16,7 @@ use Fbp\Controller\ExternalLoginController;
 use Fbp\Controller\McpController;
 use Fbp\Controller\McpOAuthController;
 use Fbp\Controller\WidgetSettingsController;
+use Fbp\Controller\InsightsController;
 use Fbp\Controller\WidgetController;
 use Fbp\Controller\FileController;
 use Fbp\GitHub\HttpGitHubClient;
@@ -62,6 +63,7 @@ use Fbp\Service\McpOAuthService;
 use Fbp\Service\McpServer;
 use Fbp\Service\McpTokenService;
 use Fbp\Service\WidgetSettingsService;
+use Fbp\Service\InsightsService;
 use Fbp\Service\WidgetService;
 use Fbp\Service\BehaviorService;
 use Fbp\Service\ReviewService;
@@ -225,6 +227,7 @@ try {
         $settingsRepository,
         $config,
     );
+    $insightsController = new InsightsController(new InsightsService($projectRepository, new BehaviorRepository($pdo), $config, $clock), $auth);
     $widgetSettingsController = new WidgetSettingsController(new WidgetSettingsService($projectRepository, new WidgetRepository($pdo), $config), $auth);
     $router = new Router();
     $router->add('GET', '/health', [$system, 'health']);
@@ -288,6 +291,7 @@ try {
     $router->add('PUT', '/reviews/{id}/pins/order', [$widgetController, 'reorderPins']);
     $router->add('DELETE', '/reviews/{id}/pins/{pinId}', [$widgetController, 'deleteOwnPin']);
     $router->add('POST', '/reviews/{id}/pins/{pinId}/screenshot', [$widgetController, 'saveOwnScreenshot']);
+    $router->add('GET', '/projects/{slug}/insights', [$insightsController, 'show']);
     $router->add('GET', '/projects/{slug}/widget', [$widgetSettingsController, 'show']);
     $router->add('PATCH', '/projects/{slug}/widget', [$widgetSettingsController, 'update']);
     $router->add('PUT', '/projects/{slug}/origins', [$widgetSettingsController, 'origins']);

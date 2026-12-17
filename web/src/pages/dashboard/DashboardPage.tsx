@@ -1,6 +1,7 @@
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { ApiError } from "../../api/client";
 import { ImproveTab } from "../../features/improve/ImproveTab";
+import { DataTab } from "../../features/insights/DataTab";
 import { useProject } from "../../features/projects/useProjects";
 import { LockedReviewCard, ReviewCard } from "../../features/reviews/ReviewCard";
 import { useProjectReviews, useReviewFeedback } from "../../features/reviews/useReviews";
@@ -8,15 +9,17 @@ import { NotFoundPage } from "../not-found/NotFoundPage";
 
 const tabs = [
   { id: "reviews", label: "レビュー" },
+  { id: "data", label: "データ" },
   { id: "improve", label: "改善" },
 ] as const;
 type TabId = (typeof tabs)[number]["id"];
 
-/** S-08 作品ダッシュボード（作者用）。データタブと設定タブはまだない */
+/** S-08 作品ダッシュボード（作者用）。設定タブはまだない */
 export function DashboardPage() {
   const { slug = "" } = useParams();
   const [params, setParams] = useSearchParams();
-  const tab: TabId = params.get("tab") === "improve" ? "improve" : "reviews";
+  const asked = params.get("tab");
+  const tab: TabId = asked === "improve" || asked === "data" ? asked : "reviews";
   const project = useProject(slug);
   const isMember = Boolean(project.data?.my_role);
 
@@ -61,6 +64,8 @@ export function DashboardPage() {
       <div role="tabpanel" id={`panel-${tab}`} aria-labelledby={`tab-${tab}`}>
         {tab === "reviews" ? (
           <ReviewsTab slug={slug} />
+        ) : tab === "data" ? (
+          <DataTab slug={slug} />
         ) : (
           <ImproveTab slug={slug} repoUrl={project.data.repo_url} />
         )}

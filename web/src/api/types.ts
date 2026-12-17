@@ -294,3 +294,41 @@ export interface ReviewSession {
   open_url: string;
   expires_at: string;
 }
+
+// 作者が見る行動ログの集計（docs/04_api.md の GET /projects/{slug}/insights）
+
+export type InsightsPeriod = "7" | "30" | "all";
+export type HeatmapDevice = "pc" | "mobile";
+
+export interface InsightsPage {
+  path: string;
+  sessions: number;
+  pageviews: number;
+  avg_duration_sec: number | null;
+  avg_scroll_depth: number | null;
+  exit_rate: number;
+  clicks: number;
+  errors: number;
+}
+
+export interface Insights {
+  period: { days: InsightsPeriod; from: string | null; to: string };
+  tracking_enabled: boolean;
+  truncated: boolean;
+  sessions: number;
+  reviewer_sessions: number;
+  avg_session_sec: number | null;
+  devices: { pc: number; mobile: number; tablet: number; unknown: number };
+  daily: { date: string; sessions: number }[];
+  pages: InsightsPage[];
+  funnel: { path: string; sessions: number }[];
+  dead_clicks: { path: string; selector: string; sessions: number }[];
+  heatmap: {
+    path: string;
+    device: HeatmapDevice;
+    grid: number;
+    clicks: number;
+    /** [x, y, 回数] */
+    cells: [number, number, number][];
+  } | null;
+}

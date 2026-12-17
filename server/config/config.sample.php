@@ -100,6 +100,20 @@ return [
         'repo_sync_window_sec' => 300,
     ],
     // メール：開発は 'file'（storage/mail/ に書き出す）、本番は 'smtp'。書かないと、本番（secure_cookieがtrue）では「メールを送れません」になる
+    // 作者が見る行動ログの集計（docs/10_analytics.mdの2.1、GET /projects/{slug}/insights）
+    'insights' => [
+        // 滞在時間はこれより長いものを外す（席を離れたままのタブ）
+        'max_duration_sec' => 1800,
+        // 空振りクリック：同じ要素を1セッションでこの回数以上押し、そのあとこの秒数のうちに画面が変わらない
+        'dead_click_min' => 3,
+        'dead_click_window_sec' => 10,
+        // ヒートマップのマスの数（縦横）
+        'heatmap_grid' => 20,
+        // ファネルに並べる画面の数
+        'funnel_steps' => 5,
+        // 1回の集計で読むイベントの上限。超えたら新しいものから読み、truncatedを返す
+        'max_events' => 200000,
+    ],
     'mail' => [
         'driver' => 'file',
         'smtp' => [
