@@ -42,10 +42,10 @@ final class ProjectRepository
         $this->pdo->beginTransaction();
         try {
             $this->pdo->prepare(
-                'INSERT INTO projects (slug, title, summary, description, deploy_url, repo_url, repo_owner, repo_name,
-                 origin_type, origin_label, visibility, widget_key, created_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+                'INSERT INTO projects (slug, title, summary, description, deploy_url, preview_device, repo_url, repo_owner, repo_name,
+                 origin_type, origin_label, visibility, widget_key, created_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
             )->execute([
-                $p['slug'], $p['title'], $p['summary'], $p['description'], $p['deploy_url'], $p['repo_url'], $p['repo_owner'], $p['repo_name'],
+                $p['slug'], $p['title'], $p['summary'], $p['description'], $p['deploy_url'], $p['preview_device'] ?? 'pc', $p['repo_url'], $p['repo_owner'], $p['repo_name'],
                 $p['origin_type'], $p['origin_label'], $p['visibility'], $p['widget_key'], $ownerId,
             ]);
             $id = (int)$this->pdo->lastInsertId();
@@ -75,7 +75,7 @@ final class ProjectRepository
         $this->pdo->beginTransaction();
         try {
             if ($fields !== []) {
-                $allowed = ['title', 'summary', 'description', 'deploy_url', 'repo_url', 'repo_owner', 'repo_name', 'origin_type', 'origin_label', 'visibility'];
+                $allowed = ['title', 'summary', 'description', 'deploy_url', 'preview_device', 'repo_url', 'repo_owner', 'repo_name', 'origin_type', 'origin_label', 'visibility'];
                 $cols = array_values(array_intersect(array_keys($fields), $allowed));
                 $set = implode(', ', array_map(static fn (string $c) => $c . ' = ?', $cols));
                 $values = array_map(static fn (string $c) => $fields[$c], $cols);

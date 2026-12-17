@@ -13,7 +13,7 @@ final class WebShapeTest extends ReviewTestCase
     {
         $this->project('a', [$this->user('Author')]);
         $d = $this->service()->startDraft('a', $this->user('R'));
-        self::assertSame(['slug' => 'a', 'title' => 'A', 'deploy_url' => 'https://x.example', 'thumbnail_url' => null], $d['project']);
+        self::assertSame(['slug' => 'a', 'title' => 'A', 'deploy_url' => 'https://x.example', 'preview_device' => 'pc', 'thumbnail_url' => null], $d['project']);
         self::assertSame(['', '', '', ''], [$d['one_fix'], $d['stuck_point'], $d['good_point'], $d['free_text']]);
     }
 

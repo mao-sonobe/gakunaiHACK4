@@ -14,6 +14,7 @@ final class ProjectService
 {
     private const ORIGIN_TYPES = ['hackathon', 'personal', 'class', 'other'];
     private const VISIBILITIES = ['public', 'private'];
+    private const PREVIEW_DEVICES = ['pc', 'mobile'];
     private const SORTS = ['new', 'needs_review', 'recently_updated'];
     /** 画面のパスと重なるので、slugにしない語（docs/05_screens.mdの /projects/new） */
     private const RESERVED_SLUGS = ['new'];
@@ -156,6 +157,7 @@ final class ProjectService
                 'title' => $p['title'],
                 'summary' => $p['summary'],
                 'deploy_url' => $p['deploy_url'],
+                'preview_device' => $p['preview_device'] ?? 'pc',
                 'thumbnail_url' => null, // スクリーンショットは次の段で入れる
                 'tags' => $tags[$id] ?? [],
                 'origin' => ['type' => $p['origin_type'], 'label' => $p['origin_label']],
@@ -228,6 +230,10 @@ final class ProjectService
         if ($has('visibility')) {
             $v = (string)($b['visibility'] ?? 'public');
             in_array($v, self::VISIBILITIES, true) ? $fields['visibility'] = $v : $errors['visibility'] = '選択肢から選んでください';
+        }
+        if ($has('preview_device')) {
+            $v = $b['preview_device'] ?? 'pc';
+            in_array($v, self::PREVIEW_DEVICES, true) ? $fields['preview_device'] = $v : $errors['preview_device'] = '選択肢から選んでください';
         }
         if ($has('tag_ids')) {
             $raw = $b['tag_ids'] ?? [];

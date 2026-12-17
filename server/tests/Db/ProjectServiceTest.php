@@ -56,6 +56,21 @@ final class ProjectServiceTest extends DbTestCase
         self::assertSame('まお', $p['members'][0]['display_name']);
     }
 
+    public function testプレビューの大きさは選ばなければパソコンで、あとから変えられる(): void
+    {
+        $me = $this->user();
+        $p = $this->service()->create($me, $this->body());
+        self::assertSame('pc', $p['preview_device']);
+        $p = $this->service()->update($p['slug'], $me, ['preview_device' => 'mobile']);
+        self::assertSame('mobile', $p['preview_device']);
+        try {
+            $this->service()->update($p['slug'], $me, ['preview_device' => 'tablet']);
+            self::fail('422になるはず');
+        } catch (HttpException $e) {
+            self::assertArrayHasKey('preview_device', $e->fields);
+        }
+    }
+
     public function test同じ名前でもslugは重ならず日本語名はランダムになる(): void
     {
         $u = $this->user();

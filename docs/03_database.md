@@ -141,6 +141,7 @@ erDiagram
 | summary | VARCHAR(140) | NO | | 一覧に出す概要 |
 | description | TEXT | YES | NULL | 説明（Markdown） |
 | deploy_url | VARCHAR(500) | NO | | デプロイ先 |
+| preview_device | ENUM('pc','mobile') | NO | 'pc' | S-19のプレビューで最初に見せる画面の大きさ。0009で追加 |
 | repo_url | VARCHAR(500) | YES | NULL | GitHubリポジトリ |
 | repo_owner | VARCHAR(100) | YES | NULL | `repo_url`から取り出す |
 | repo_name | VARCHAR(100) | YES | NULL | |
