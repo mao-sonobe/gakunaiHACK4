@@ -38,3 +38,7 @@ analysis/.venv/
 .idea/
 .vscode/
 *.swp
+
+# 自分のAIだけに伝えること（画面の担当など）
+CLAUDE.local.md
+.claude/settings.local.json
