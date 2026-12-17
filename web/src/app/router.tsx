@@ -1,9 +1,12 @@
 import { createBrowserRouter, type RouteObject } from "react-router-dom";
 import { HomePage } from "../pages/home/HomePage";
 import { LoginPage } from "../pages/login/LoginPage";
+import { DashboardPage } from "../pages/dashboard/DashboardPage";
 import { NotFoundPage } from "../pages/not-found/NotFoundPage";
 import { ProjectDetailPage } from "../pages/project-detail/ProjectDetailPage";
 import { ProjectFormPage } from "../pages/project-form/ProjectFormPage";
+import { ReviewFormPage } from "../pages/review-form/ReviewFormPage";
+import { ReviewStartPage } from "../pages/review-form/ReviewStartPage";
 import { RegisterPage } from "../pages/register/RegisterPage";
 import { Layout } from "./Layout";
 import { RequireAuth } from "./RequireAuth";
@@ -30,6 +33,30 @@ export const routes: RouteObject[] = [
         element: (
           <RequireAuth>
             <ProjectFormPage />
+          </RequireAuth>
+        ),
+      },
+      {
+        path: "/projects/:slug/dashboard",
+        element: (
+          <RequireAuth>
+            <DashboardPage />
+          </RequireAuth>
+        ),
+      },
+      {
+        path: "/projects/:slug/review",
+        element: (
+          <RequireAuth>
+            <ReviewStartPage />
+          </RequireAuth>
+        ),
+      },
+      {
+        path: "/reviews/:id/edit",
+        element: (
+          <RequireAuth>
+            <ReviewFormPage />
           </RequireAuth>
         ),
       },
