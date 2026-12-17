@@ -21,6 +21,20 @@ describe("GoogleとGitHubのログイン", () => {
     expect(screen.queryByRole("link", { name: "GitHubで続ける" })).not.toBeInTheDocument();
   });
 
+  it("登録の画面でも、GoogleやGitHubで登録できる", async () => {
+    mockFetch({
+      "GET /auth/me": guestMe,
+      "GET /auth/providers": () => ({
+        status: 200,
+        body: { data: { google: true, github: true } },
+      }),
+    });
+    renderAt("/register");
+    const google = await screen.findByRole("link", { name: "Googleで登録" });
+    expect(google).toHaveAttribute("href", "/api/auth/google/start?return_to=%2F");
+    expect(screen.getByRole("link", { name: "GitHubで登録" })).toBeInTheDocument();
+  });
+
   it("失敗して戻ったら理由を出し、別のサイトへの戻り先は使わない", async () => {
     mockFetch({ "GET /auth/me": guestMe, "GET /auth/providers": providers(true, true) });
     renderAt("/login?error=email_taken&return_to=//evil.example");

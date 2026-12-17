@@ -33,7 +33,7 @@ export function RegisterPage() {
       <p>
         大学のメールアドレスで登録すると、すぐに使えます。卒業生の方は、ほかのアドレスで登録すると運営が確認します。
       </p>
-      <ExternalLoginButtons returnTo={from} />
+      <ExternalLoginButtons returnTo={from} action="登録" />
       <form onSubmit={onSubmit} className="flex flex-col gap-4" noValidate>
         <FormAlert message={formMessage(register.error)} />
         <TextField

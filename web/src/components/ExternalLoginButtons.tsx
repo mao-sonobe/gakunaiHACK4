@@ -7,8 +7,14 @@ import {
 
 const ORDER: ExternalProvider[] = ["google", "github"];
 
-/** 「Googleで続ける」「GitHubで続ける」。使えるものがなければ何も出さない */
-export function ExternalLoginButtons({ returnTo }: { returnTo: string }) {
+/** 「Googleで続ける」「GitHubで続ける」。登録の画面では「〜で登録」にする。使えるものがなければ何も出さない */
+export function ExternalLoginButtons({
+  returnTo,
+  action = "続ける",
+}: {
+  returnTo: string;
+  action?: "続ける" | "登録";
+}) {
   const { data } = useExternalProviders();
   const usable = ORDER.filter((p) => data?.[p]);
   if (usable.length === 0) return null;
@@ -17,7 +23,7 @@ export function ExternalLoginButtons({ returnTo }: { returnTo: string }) {
       {usable.map((p) => (
         <a key={p} href={externalLoginUrl(p, returnTo)} className="btn btn-outline">
           <ProviderIcon provider={p} />
-          {providerLabels[p]}で続ける
+          {providerLabels[p]}で{action}
         </a>
       ))}
       <p className="flex items-center gap-3 text-sm text-gray-600 before:h-px before:flex-1 before:bg-gray-200 after:h-px after:flex-1 after:bg-gray-200">
