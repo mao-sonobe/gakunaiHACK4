@@ -1,0 +1,12 @@
+# /api/* はindex.php、それ以外はSPAのindex.html（docs/02_architecture.mdの4.1）
+Options -Indexes
+<IfModule mod_headers.c>
+  Header always set X-Content-Type-Options "nosniff"
+  Header always set Referrer-Policy "strict-origin-when-cross-origin"
+</IfModule>
+RewriteEngine On
+RewriteRule ^api(/.*)?$ index.php [L,QSA]
+RewriteCond %{REQUEST_FILENAME} -f
+RewriteRule ^ - [L]
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteRule ^ index.html [L]

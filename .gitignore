@@ -16,6 +16,7 @@ widget/dist/
 # 依存
 node_modules/
 server/vendor/
+server/.phpunit.cache/
 
 # 実行時のデータ
 server/storage/uploads/*

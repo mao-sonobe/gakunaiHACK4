@@ -50,8 +50,8 @@ erDiagram
 | --- | --- | --- |
 | ユーザー | `users` | アカウント |
 | | `user_tags` | ユーザーの得意な技術 |
-| | `email_verifications` | メール確認のトークン |
-| | `password_resets` | パスワード再設定のトークン |
+| | `email_verifications` | メール確認のトークン（メールの確認を作るときのマイグレーションで足す） |
+| | `password_resets` | パスワード再設定のトークン（パスワードの再設定を作るときのマイグレーションで足す） |
 | 作品 | `projects` | 作品 |
 | | `project_members` | 作品のチームメンバー（作者） |
 | | `project_invites` | チームへの招待 |
@@ -430,12 +430,21 @@ IPアドレスとユーザーエージェントの生の値は保存しません
 - 適用済みの番号は`schema_migrations(version, applied_at)`に記録します
 - `php bin/migrate.php`で未適用のものを順に流します。SSHがない場合は、同じSQLをphpMyAdminから流します
 - 一度サーバーに流したファイルは書き換えません。変えるときは新しい番号のファイルを足します
+- 1つのファイルには、なるべく1つのテーブルの変更だけを書きます（途中で失敗したときに残るものを少なくするため）
+
+### マイグレーションが途中で失敗したとき
+
+MySQLのDDL（`CREATE TABLE`など）は1文ごとに自動でコミットされるので、途中で失敗すると、それより前の文で作ったものが残ります。`schema_migrations`には記録されないので、そのまま流し直すと1文目の`CREATE TABLE`が「Table already exists」で失敗します。
+
+1. エラーに出た「◯◯.sqlの◯文目」を見て、そのファイルの1文目から失敗した文の前までで作られたテーブルや列を確かめます
+2. それらを`DROP TABLE`や`ALTER TABLE ... DROP COLUMN`で消します（本番では、先にバックアップを取ります）
+3. 誤りを直したファイルで、もう一度`php bin/migrate.php`を流します
 
 ## 5. 初期データ
 
 - `tags`：React、Next.js、Vue、TypeScript、JavaScript、Python、FastAPI、Flask、Django、PHP、Laravel、Go、Firebase、Supabase、PostgreSQL、MySQL、Vercel、Render、OpenAI API、Claude API、Gemini API、Power Platform、Unity、その他
 - `settings`：上の表の初期値
-- 運営アカウント1件（メールアドレスとパスワードは`config.php`から読む）
+- 運営アカウント1件（メールアドレスとパスワードは`config.php`から読む）。同じメールのユーザーがすでにいるときは、何も変えません。本番では、見本のままのパスワードと短いパスワードは使えません
 
 ## 6. 容量の見積もり
 

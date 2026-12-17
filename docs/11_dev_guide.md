@@ -60,7 +60,7 @@ gakunaiHACK4/
 
 ```bash
 cp server/config/config.sample.php server/config/config.php   # 値を埋める
-docker compose up -d          # php:8.2-apache（:8080）と mariadb:10.6（:3306）
+docker compose up -d          # php:8.2-apache（:8080）とmariadb:10.6（ホストには出さない。コンテナからdb:3306）
 make migrate                  # マイグレーション
 make seed                     # タグ、運営アカウント、サンプル作品
 cd web && npm install && npm run dev       # :5173、/api は :8080 に転送
