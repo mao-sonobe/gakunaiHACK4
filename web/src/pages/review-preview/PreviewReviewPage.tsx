@@ -58,7 +58,8 @@ function Preview({
   project: NonNullable<MyReview["project"]>;
 }) {
   const [mode, setMode] = useState<Mode>("use");
-  const [size, setSize] = useState<Size>("pc");
+  // 作者が選んだ、作品がおもに使う画面の大きさで開く
+  const [size, setSize] = useState<Size>(project.preview_device ?? "pc");
   const [pending, setPending] = useState<Pending | null>(null);
   const [comment, setComment] = useState("");
   // 同じ画面に続けて貼ることが多いので、前に書いた画面を残しておく

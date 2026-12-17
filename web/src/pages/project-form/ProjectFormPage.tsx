@@ -14,6 +14,7 @@ const empty: ProjectInput = {
   summary: "",
   description: "",
   deploy_url: "",
+  preview_device: "pc",
   repo_url: "",
   tag_ids: [],
   origin_type: "hackathon",
@@ -55,6 +56,7 @@ export function ProjectFormPage() {
       summary: current.summary,
       description: current.description ?? "",
       deploy_url: current.deploy_url,
+      preview_device: current.preview_device ?? "pc",
       repo_url: current.repo_url ?? "",
       tag_ids: tags.filter((t) => current.tags.some((c) => c.slug === t.slug)).map((t) => t.id),
       origin_type: current.origin.type,
@@ -119,6 +121,26 @@ export function ProjectFormPage() {
           onChange={(e) => set("deploy_url", e.target.value)}
           error={errors.deploy_url}
         />
+
+        <fieldset className="flex flex-col gap-1" aria-describedby="preview-device-hint">
+          <legend className="font-bold">おもに使う画面</legend>
+          <p id="preview-device-hint" className="text-sm text-gray-600">
+            レビューする人がプラットフォームの中で作品を開いたとき、最初にこの大きさの画面で表示します。あとから切り替えることもできます
+          </p>
+          {(["pc", "mobile"] as const).map((d) => (
+            <label key={d} className="flex min-h-11 items-center gap-3">
+              <input
+                type="radio"
+                className="h-5 w-5 accent-ink"
+                name="preview_device"
+                checked={v.preview_device === d}
+                onChange={() => set("preview_device", d)}
+              />
+              {d === "pc" ? "パソコン" : "スマホ"}
+            </label>
+          ))}
+          {errors.preview_device && <p className="text-sm text-danger">{errors.preview_device}</p>}
+        </fieldset>
         <TextField
           label="GitHubリポジトリ"
           type="url"

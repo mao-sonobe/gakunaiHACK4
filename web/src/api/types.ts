@@ -40,6 +40,8 @@ export interface ProjectSummary {
   title: string;
   summary: string;
   deploy_url: string;
+  /** S-19 のプレビューで、最初にどちらの大きさの画面で見せるか */
+  preview_device?: PreviewDevice;
   thumbnail_url: string | null;
   tags: { slug: string; name: string }[];
   origin: { type: OriginType; label: string | null };
@@ -62,11 +64,14 @@ export interface ProjectDetail extends ProjectSummary {
 export type ProjectSort = "new" | "needs_review" | "recently_updated";
 
 /** POST /projects、PATCH /projects/{slug} の本文 */
+export type PreviewDevice = "pc" | "mobile";
+
 export interface ProjectInput {
   title: string;
   summary: string;
   description: string;
   deploy_url: string;
+  preview_device: PreviewDevice;
   repo_url: string;
   tag_ids: string[];
   origin_type: OriginType;
@@ -143,7 +148,13 @@ export interface MyReview {
   id: string;
   project_id: string;
   /** サーバーが返すようになったら作品名とリンクを出す */
-  project?: { slug: string; title: string; deploy_url: string; thumbnail_url: string | null };
+  project?: {
+    slug: string;
+    title: string;
+    deploy_url: string;
+    preview_device?: PreviewDevice;
+    thumbnail_url: string | null;
+  };
   status: "draft" | "submitted" | "hidden";
   one_fix: string;
   stuck_point: string;

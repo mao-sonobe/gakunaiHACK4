@@ -135,6 +135,7 @@ describe("S-06 作品の登録", () => {
       summary: "",
       description: "",
       deploy_url: "http://x.example",
+      preview_device: "pc",
       repo_url: "https://gitlab.com/a/b",
       tag_ids: [],
       origin_type: "hackathon",
@@ -194,6 +195,9 @@ describe("S-06 作品の登録", () => {
     await user.type(screen.getByLabelText(/概要/), "家庭の味をレシピとして残すアプリ");
     await user.type(screen.getByLabelText(/デプロイ先URL/), "https://ofukuro.example.app");
     await user.click(await screen.findByRole("checkbox", { name: "React" }));
+    // 最初はパソコンが選ばれている
+    expect(screen.getByRole("radio", { name: "パソコン" })).toBeChecked();
+    await user.click(screen.getByRole("radio", { name: "スマホ" }));
     await user.click(screen.getByRole("button", { name: "登録する" }));
 
     const title = screen.getByLabelText(/作品名/);
@@ -204,5 +208,6 @@ describe("S-06 作品の登録", () => {
     const sent = JSON.parse(String(calls.find((c) => c.key === "POST /projects")?.init?.body));
     expect(sent.tag_ids).toEqual(["1"]);
     expect(sent.origin_type).toBe("hackathon");
+    expect(sent.preview_device).toBe("mobile");
   });
 });

@@ -129,6 +129,19 @@ describe("S-19 プレビューの上で付箋を貼る", () => {
     });
   });
 
+  it("作者がスマホを選んだ作品は、最初からスマホの大きさで開く", async () => {
+    mockFetch({
+      "GET /auth/me": loggedIn,
+      "GET /reviews/120": () => ({
+        status: 200,
+        body: { data: { ...draft, project: { ...draft.project!, preview_device: "mobile" } } },
+      }),
+    });
+    renderAt("/reviews/120/preview");
+    expect(await screen.findByText("スマホの画面（390×844）で表示しています")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "スマホ" })).toHaveAttribute("aria-pressed", "true");
+  });
+
   it("サーバーのエラーは入力欄の下に出し、入力は残す", async () => {
     mockFetch({
       "GET /auth/me": loggedIn,
