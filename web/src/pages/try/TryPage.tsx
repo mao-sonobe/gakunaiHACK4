@@ -88,16 +88,7 @@ function Overlay({ review, slug }: { review: MyReview; slug: string }) {
           <Icon name="chevronLeft" />
         </Link>
         <h1 className="min-w-0 flex-1 truncate font-bold">{review.project?.title ?? "作品"}</h1>
-        <a
-          href={review.project?.deploy_url}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="link flex min-h-11 items-center gap-1 text-sm"
-        >
-          うまく動かないときは新しいタブで開く
-          <Icon name="external" size={14} />
-        </a>
-        <Link to={`/reviews/${review.id}/edit`} className="btn btn-outline text-sm">
+        <Link to={`/reviews/${review.id}/edit`} className="btn btn-outline px-4 text-sm">
           レビューを仕上げる{pins.length > 0 && `（付箋${pins.length}枚）`}
         </Link>
       </header>
@@ -205,6 +196,15 @@ function Overlay({ review, slug }: { review: MyReview; slug: string }) {
           </button>
         )}
         <FormAlert message={shot.error ?? formMessage(remove.error)} />
+        <a
+          href={review.project?.deploy_url}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="link flex sm:ml-auto min-h-11 items-center gap-1 text-sm"
+        >
+          うまく動かないときは新しいタブで開く
+          <Icon name="external" size={14} />
+        </a>
       </footer>
     </main>
   );
