@@ -1,3 +1,4 @@
+import { PinPlace } from "../../features/reviews/PinPlace";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Link, useParams } from "react-router-dom";
 import { ApiError } from "../../api/client";
@@ -244,14 +245,7 @@ function Aside({ review }: { review: MyReview }) {
                 <span className="min-w-0">
                   <code className="block truncate text-xs text-gray-700">{pin.page_path}</code>
                   {pin.comment}
-                  {pin.screenshot_url && (
-                    <img
-                      src={pin.screenshot_url}
-                      alt={`付箋${i + 1}を貼った画面`}
-                      loading="lazy"
-                      className="mt-2 w-full rounded border border-gray-300"
-                    />
-                  )}
+                  <PinPlace pin={pin} n={i + 1} />
                 </span>
               </li>
             ))}

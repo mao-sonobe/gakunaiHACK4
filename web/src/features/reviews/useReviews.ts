@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useEffect, useRef, useState } from "react";
 import { api } from "../../api/client";
 import type {
   AuthorStatus,
@@ -11,7 +12,7 @@ import type {
 } from "../../api/types";
 
 const listKey = (slug: string | undefined) => ["reviews", "project", slug];
-const reviewKey = (id: string | undefined) => ["reviews", "one", id];
+export const reviewKey = (id: string | undefined) => ["reviews", "one", id];
 
 /** 作品に届いたレビュー。作者以外が呼ぶと、件数と抜粋だけが返る */
 export function useProjectReviews(slug: string | undefined, enabled = true) {
@@ -40,10 +41,31 @@ export function useVisitorReviews(slug: string | undefined, enabled: boolean) {
 }
 
 /** 下書きを作る。同じ作品の下書きがあれば、サーバーはそれを返す */
-export function useStartReview(slug: string) {
+function useStartReview(slug: string) {
   return useMutation({
     mutationFn: async () => (await api.post<MyReview>(`/projects/${slug}/reviews`)).data,
   });
+}
+
+/**
+ * 画面を開いたときに一度だけ下書きを作り、結果を返す。
+ * 結果を useMutation の状態ではなく useState に残すのは、開発中の StrictMode が
+ * 画面を付け直すと、useMutation が最初の mutate の結果を受け取れなくなるため。
+ */
+export function useStartedReview(slug: string) {
+  const { mutateAsync } = useStartReview(slug);
+  const started = useRef(false);
+  const [draft, setDraft] = useState<MyReview | null>(null);
+  const [error, setError] = useState<unknown>(null);
+
+  useEffect(() => {
+    // StrictMode で2回呼ばれても、下書きを2つ作らない
+    if (started.current) return;
+    started.current = true;
+    mutateAsync().then(setDraft, setError);
+  }, [mutateAsync]);
+
+  return { draft, error };
 }
 
 export function useReview(id: string | undefined) {
