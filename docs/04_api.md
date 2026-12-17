@@ -309,6 +309,21 @@
 - 作品の`last_update_log_at`を更新する（作品一覧の「最近更新された」と、継続の指標に使う）
 - 成功：201と`{ "id": "15", "notified_reviewers": 2 }`。通知は、同じ人のレビューが複数選ばれても1人1件
 
+### GET・PATCH /admin/users、/admin/projects、/admin/settings
+
+運営の管理（S-18）。運営だけが呼べます（ほかは403）。変えたことは`audit_logs`に残します（`admin.user_update`、`admin.project_visibility`、`admin.settings_update`。前と後の値を`meta`に入れる）。
+
+- `GET /admin/users?q=&affiliation=pending&page=1`：表示名かメールアドレスの部分一致。50件ずつ、新しい順。`meta`に`total`、`page`、`per_page`
+  - 1件：`id`、`email`、`display_name`、`role`、`affiliation`、`email_verified`、`project_count`、`review_count`（提出済み）、`last_login_at`、`created_at`
+- `PATCH /admin/users/{id}`：`{ "role": "admin" }`、`{ "affiliation": "campus" }`（承認待ちの人を学内やOB・OGにする）
+  - 自分の運営の権限は外せない（409）。運営が0人になる変更も409
+- `GET /admin/projects?q=&visibility=public&page=1`：作品名かslugの部分一致。1件：`id`、`slug`、`title`、`visibility`、`review_count`、`widget_connected`、`members`（表示名を「、」でつないだもの）、`last_activity_at`、`created_at`
+- `PATCH /admin/projects/{id}`：`{ "visibility": "private" }`で非公開、`"public"`で戻す
+- `GET /admin/settings`：画面から変えられる設定と、いまの値。1件：`key`、`value`、`type`（`int`、`bool`、`enum`）、`label`、`min`、`max`、`options`
+- `PATCH /admin/settings`：`{ "unlock.mode": "one_for_one", "review.edit_hours": 48 }`のようにまとめて送る。1つでも誤りがあれば何も変えずに422（`fields`にキーごとの理由）
+  - 変えられるのは`unlock.mode`、`unlock.alumni_counts`、`review.min_one_fix_chars`、`review.edit_hours`、`ai.daily_limit_per_project`、`tracking.retention_days`、`reminder.days_since_update`、`mcp.per_minute`。範囲は`AdminManageService::SETTINGS`
+  - `unlock.exempt_roles`と`ai.model`は、間違えたときの影響が大きいので画面からは変えない
+
 ### PUT・DELETE /reviews/{id}/helpful、PATCH /reviews/{id}/author-status
 
 - 作者（作品のメンバー）が、読める（解放済みの）レビューにだけ付けられる。読めないものは404

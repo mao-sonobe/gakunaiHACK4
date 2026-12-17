@@ -10,6 +10,7 @@ use Fbp\Controller\ReviewController;
 use Fbp\Controller\MyController;
 use Fbp\Controller\NotificationController;
 use Fbp\Controller\AdminController;
+use Fbp\Controller\AdminManageController;
 use Fbp\Controller\ReportController;
 use Fbp\Controller\FeedbackController;
 use Fbp\Controller\ExternalLoginController;
@@ -42,11 +43,13 @@ use Fbp\Repository\IdentityRepository;
 use Fbp\Repository\McpGrantRepository;
 use Fbp\Repository\McpTokenRepository;
 use Fbp\Repository\WidgetRepository;
+use Fbp\Repository\AdminRepository;
 use Fbp\Repository\BehaviorRepository;
 use Fbp\Repository\SettingsRepository;
 use Fbp\Repository\ReviewRepository;
 use Fbp\Repository\SystemRepository;
 use Fbp\Repository\UserRepository;
+use Fbp\Service\AdminManageService;
 use Fbp\Service\AuthService;
 use Fbp\Service\MemberService;
 use Fbp\Service\RepoSyncService;
@@ -191,6 +194,7 @@ try {
     );
     $reportController = new ReportController($reportService, $auth);
     $adminController = new AdminController($reportService, $auth);
+    $adminManage = new AdminManageController(new AdminManageService(new AdminRepository($pdo)), $auth);
     $feedbackController = new FeedbackController(new FeedbackService(
         new FeedbackRepository($pdo),
         $reviewRepository,
@@ -280,6 +284,12 @@ try {
     $router->add('GET', '/admin/reports', [$adminController, 'reports']);
     $router->add('PATCH', '/admin/reports/{id}', [$adminController, 'resolveReport']);
     $router->add('PATCH', '/admin/reviews/{id}', [$adminController, 'reviewStatus']);
+    $router->add('GET', '/admin/users', [$adminManage, 'users']);
+    $router->add('PATCH', '/admin/users/{id}', [$adminManage, 'updateUser']);
+    $router->add('GET', '/admin/projects', [$adminManage, 'projects']);
+    $router->add('PATCH', '/admin/projects/{id}', [$adminManage, 'updateProject']);
+    $router->add('GET', '/admin/settings', [$adminManage, 'settings']);
+    $router->add('PATCH', '/admin/settings', [$adminManage, 'updateSettings']);
     $router->add('GET', '/notifications', [$notificationController, 'index']);
     $router->add('POST', '/notifications/read', [$notificationController, 'read']);
     $router->add('PATCH', '/me', [$notificationController, 'updateMe']);
