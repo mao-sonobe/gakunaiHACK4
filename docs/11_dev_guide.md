@@ -119,6 +119,8 @@ IDと秘密を`server/config/config.php`の`oauth`に入れると、ログイン
 
 ## 4. Gitの運用
 
+Issueの書き方と、作業を始める前にすることは[CONTRIBUTING.md](../CONTRIBUTING.md)にあります。
+
 - `main`には直接コミットしない。作業は必ずブランチを切る
 - ブランチ名：`feat/<内容>`、`fix/<内容>`、`docs/<内容>`、`chore/<内容>`（例：`feat/review-unlock`）
 - コミットメッセージ：日本語でよい。1行目に何をしたか（例：`レビューの解放判定を追加`）

@@ -130,4 +130,24 @@ return [
     ],
     // 大学のメールのドメイン（docs/04_api.mdのPOST /auth/register）
     'campus_email_domains' => ['stu.example.ac.jp'],
+    'ai' => [
+        // AnthropicのコンソールでつくったAPIキー。本物のキーはconfig.phpにだけ書く（docs/09_security_privacy.mdの7章）
+        'api_key' => '',
+        // 1回の返事の長さの上限（トークン）。提案1回で約4千トークンの見込み（docs/07_ai.mdの7章）
+        'max_output_tokens' => 16000,
+        // 返事を待つ秒数。入力が長いと時間がかかる
+        'timeout_seconds' => 180,
+        // AIが安全のために依頼を断ったとき、サーバー側で別のモデルに任せ直すか
+        'server_fallback' => true,
+        // 改善提案のプロンプトに入れる量の上限（docs/07_ai.mdの3章）
+        'prompt' => [
+            'max_total_chars' => 120000,
+            'max_reviews' => 30,
+            'max_description_chars' => 2000,
+            'max_tree_lines' => 300,
+            'max_files' => 10,
+            'max_file_lines' => 400,
+            'max_file_total_chars' => 60000,
+        ],
+    ],
 ];

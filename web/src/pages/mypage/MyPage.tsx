@@ -1,0 +1,142 @@
+import { Link } from "react-router-dom";
+import { Icon } from "../../components/Icon";
+import { Thumbnail } from "../../components/Thumbnail";
+import { useMyReviews, useMyUnlockStatus } from "../../features/me/useMe";
+import { authorStatusLabels } from "../../features/reviews/ReviewCard";
+import { relativeTime } from "../../lib/time";
+import { LoginMethods } from "./LoginMethods";
+import { McpSection } from "./McpSection";
+
+/** S-12 マイページ。プロフィールの編集は、サーバーの PATCH /me が受け付けるようになったら足す */
+export function MyPage() {
+  return (
+    <div className="flex flex-col gap-12">
+      <h1 className="text-2xl font-extrabold">マイページ</h1>
+      <MyProjects />
+      <MyReviews />
+      <McpSection />
+      <LoginMethods />
+    </div>
+  );
+}
+
+function MyProjects() {
+  const { data, isPending, error } = useMyUnlockStatus();
+  return (
+    <section className="flex flex-col gap-4" aria-labelledby="my-projects">
+      <h2 id="my-projects" className="text-xl font-bold">
+        自分の作品
+      </h2>
+      {isPending ? (
+        <p>読み込んでいます</p>
+      ) : error ? (
+        <p className="text-danger">作品を読み込めませんでした。</p>
+      ) : data.length === 0 ? (
+        <p>
+          まだ作品がありません。
+          <Link to="/projects/new" className="link">
+            作品を登録する
+          </Link>
+        </p>
+      ) : (
+        <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {data.map((p) => (
+            <li
+              key={p.project_slug}
+              className="card relative flex flex-col overflow-hidden focus-within:border-ink hover:border-ink"
+            >
+              <Thumbnail slug={p.project_slug} url={null} className="aspect-[4/1] w-full" />
+              <div className="flex flex-col gap-2 p-5">
+                <Link
+                  to={`/projects/${p.project_slug}/dashboard`}
+                  className="text-lg font-bold after:absolute after:inset-0"
+                >
+                  {p.project_title}
+                </Link>
+                {p.locked_count > 0 ? (
+                  <span className="note flex gap-2 text-sm">
+                    <span className="pt-1">
+                      <Icon name="lock" size={16} />
+                    </span>
+                    <span>
+                      まだ読めないレビュー{p.locked_count}件。{p.next_action}
+                    </span>
+                  </span>
+                ) : (
+                  <span className="text-sm text-gray-600">届いたレビューはすべて読めます</span>
+                )}
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+function MyReviews() {
+  const { data, isPending, error } = useMyReviews();
+  const stats = data?.stats;
+  return (
+    <section className="flex flex-col gap-4" aria-labelledby="my-reviews">
+      <h2 id="my-reviews" className="text-xl font-bold">
+        自分が書いたレビュー
+      </h2>
+      {stats && stats.written > 0 && (
+        <dl className="grid gap-3 sm:grid-cols-3">
+          {[
+            ["書いたレビュー", stats.written],
+            ["役に立った", stats.helpful],
+            ["あなたのレビューで直った作品", stats.improved_projects],
+          ].map(([label, n]) => (
+            <div
+              key={label}
+              className="card flex flex-row-reverse items-baseline justify-end gap-3 p-4"
+            >
+              <dt className="text-sm text-gray-600">{label}</dt>
+              <dd>
+                <span className="text-2xl font-extrabold">{n}</span>件
+              </dd>
+            </div>
+          ))}
+        </dl>
+      )}
+      {isPending ? (
+        <p>読み込んでいます</p>
+      ) : error ? (
+        <p className="text-danger">レビューを読み込めませんでした。</p>
+      ) : data.reviews.length === 0 ? (
+        <p>
+          まだレビューを書いていません。
+          <Link to="/?sort=needs_review" className="link">
+            レビューを待っている作品を見る
+          </Link>
+        </p>
+      ) : (
+        <ul className="flex flex-col gap-2">
+          {data.reviews.map((r) => (
+            <li key={r.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 card p-4">
+              <Link to={`/reviews/${r.id}/edit`} className="font-bold link">
+                {r.project.title}
+              </Link>
+              <span className="text-sm text-gray-600">
+                {r.status === "draft"
+                  ? "下書き"
+                  : r.submitted_at
+                    ? relativeTime(r.submitted_at)
+                    : ""}
+              </span>
+              {r.status === "submitted" && (
+                <span className="text-sm">作者の対応：{authorStatusLabels[r.author_status]}</span>
+              )}
+              {r.helpful_count > 0 && <span className="pill">役に立った</span>}
+              {r.led_to_update && (
+                <span className="pill bg-note-light text-ink">更新につながった</span>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
