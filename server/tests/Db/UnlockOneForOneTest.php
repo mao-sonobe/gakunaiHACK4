@@ -44,7 +44,7 @@ final class UnlockOneForOneTest extends ReviewTestCase
         self::assertSame(0, $this->service()->listForProject($a, $a1)['meta']['unlock']['available_credits']);
     }
 
-    public function test未解放のレビューは本文を返さずぼかし用の冒頭だけ(): void
+    public function test未解放のレビューは本文を1字も返さず長さの目安だけ(): void
     {
         $this->mode('one_for_one');
         $author = $this->user('Author');
@@ -52,9 +52,37 @@ final class UnlockOneForOneTest extends ReviewTestCase
         $this->review($a, $this->user('R'), '登録ボタンを押したあと何も出ず、登録できたか分からない');
         $item = $this->service()->listForProject($a, $author)['data'][0];
         self::assertTrue($item['locked']);
-        self::assertSame('登録ボタンを押したあと何も出ず、登録でき…', $item['teaser']);
+        self::assertSame('short', $item['size']);
+        self::assertArrayNotHasKey('teaser', $item);
+        // 本文のどの部分も、返す値のどこにも入っていない
+        self::assertStringNotContainsString('登録', json_encode($item, JSON_UNESCAPED_UNICODE));
         self::assertArrayNotHasKey('one_fix', $item);
         self::assertArrayNotHasKey('reviewer', $item);
         self::assertSame('まだレビューしていない作品に1件書くと、古い順にもう1件読めます。', $this->service()->listForProject($a, $author)['meta']['unlock']['next_action']);
+    }
+
+    public function test改善提案のプロンプトには読めるレビューだけが新しい順に入る(): void
+    {
+        $this->mode('one_for_one');
+        $author = $this->user('Author');
+        $a = $this->project('a', [$author]);
+        $old = $this->review($a, $this->user('R1'), '古いほうのレビューで、登録ボタンの場所が分かりにくい');
+        $this->review($a, $this->user('R2'), 'まだ読めないレビューの本文で、ここはプロンプトに入らない');
+        // 作者がほかの作品に1件書くと、古い順に1件（$old）だけ読める
+        $this->review($this->project('b', [$this->user('B')]), $author);
+
+        $reviews = new \Fbp\Repository\ReviewRepository($this->pdo);
+        $settings = new \Fbp\Repository\SettingsRepository($this->pdo);
+        $unlock = new \Fbp\Service\UnlockService(new \Fbp\Repository\UnlockRepository($this->pdo), $settings);
+        $presenter = new \Fbp\Service\ReviewPresenter($reviews, $unlock, new \Fbp\Repository\BehaviorRepository($this->pdo));
+        $project = (new \Fbp\Repository\ProjectRepository($this->pdo))->findBySlug($a);
+        $out = $presenter->forPrompt($project);
+
+        self::assertSame([$old], array_column($out['reviews'], 'id'));
+        self::assertSame(1, $out['locked_count']);
+        $json = json_encode($out, JSON_UNESCAPED_UNICODE);
+        self::assertStringNotContainsString('プロンプトに入らない', $json);
+        // レビュアーの名前は入れない
+        self::assertStringNotContainsString('R1', $json);
     }
 }
