@@ -7,7 +7,7 @@ gakunaiHACK4/
 ├── CLAUDE.md                 # Claudeで作業するときの決まり
 ├── README.md
 ├── docs/                     # 設計書（このフォルダ）
-├── server/                   # PHP（先生のサーバーに置くもの）
+├── server/                   # PHP（web、worker、schedulerのコンテナで動く）
 │   ├── public/               # 公開ディレクトリになる
 │   │   ├── index.php         # /api/* の入口
 │   │   ├── .htaccess
@@ -78,10 +78,10 @@ IDと秘密を`server/config/config.php`の`oauth`に入れると、ログイン
 
 `app.url`は、ブラウザで開くときのURLと同じにします。
 
-### 2.3 先生のサーバーに合わせる
+### 2.3 本番に合わせる
 
-- DockerのPHPのバージョンは、先生のサーバーのバージョンに合わせて`docker/php/Dockerfile`で変えます
-- 先生のサーバーで有効なPHPの拡張（`pdo_mysql`、`mbstring`、`gd`、`curl`、`json`、`fileinfo`）だけを入れます。使えない拡張に頼るコードを書かないためです
+- 手元は`docker/php/Dockerfile`（ソースをマウントする）、本番（EC2）は`docker/php/Dockerfile.prod`（ソースをイメージに入れる）を使います。PHPのバージョンと拡張はそろえます
+- PHPの拡張は一般的なもの（`pdo_mysql`、`mbstring`、`gd`、`curl`、`json`、`fileinfo`）だけにします。共用サーバーに移すことになっても動くようにするためです
 
 ## 3. コーディング規約
 
@@ -141,19 +141,12 @@ IDと秘密を`server/config/config.php`の`oauth`に入れると、ログイン
 ## 6. ビルドとデプロイ
 
 ```bash
-make build    # web と widget をビルドし、server/ と合わせて dist/ にまとめる
-make package  # dist/ を zip にする（SFTPで上げる用）
+make build    # webとwidgetをビルドし、server/public/に入れる（手元で確かめるとき）
 ```
 
-`dist/`の中身：
+本番では、`docker/php/Dockerfile.prod`の中で同じビルドをします。サーバーに`dist/`を送る必要はありません。共用サーバーに移すときは、`server/`をSFTPで上げ、`public/`だけを公開ディレクトリに、ほか（`src`、`migrations`、`bin`、`vendor`、`config`、`storage`）はその外に置きます。
 
-```
-dist/
-├── public/   # → サーバーの公開ディレクトリへ
-└── app/      # → 公開ディレクトリの外へ（src, migrations, bin, vendor, config.sample.php）
-```
-
-デプロイの手順は、先生のサーバーの条件（SSH、cron、Composer）が分かってから`README.md`に書きます。
+デプロイの手順は[02_architecture.md](02_architecture.md)の5.2です。EC2の条件（6章）が分かったら`README.md`に詳しく書きます。
 
 ## 7. ログ
 

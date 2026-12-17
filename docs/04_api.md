@@ -2,7 +2,7 @@
 
 ## 1. 共通ルール
 
-- ベースURL：`https://<先生のサーバー>/<設置パス>/api`
+- ベースURL：`https://<platform>/<設置パス>/api`
 - リクエストとレスポンスはJSON（`Content-Type: application/json; charset=utf-8`）。画像のアップロードだけ`multipart/form-data`
 - 日時はISO 8601のUTC（`2026-12-15T03:00:00.000Z`）
 - IDは数値ですが、JSONでは文字列で返します（JavaScriptの数値の精度対策）
@@ -123,7 +123,7 @@
 | GET | `/admin/settings` | 運営 | |
 | PATCH | `/admin/settings` | 運営 | |
 | GET | `/admin/export/{table}` | 運営 | CSVの書き出し |
-| GET | `/cron/run?key=...` | 鍵 | 定期処理（cronから呼ぶ） |
+| POST | `/cron/run` | 鍵 | 定期処理（共用サーバーに移したときに、外から呼ぶ）。鍵は`Authorization: Bearer`で送る（URLに入れるとアクセスログに残るため） |
 
 ## 3. 主なエンドポイントの詳細
 
