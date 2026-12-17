@@ -439,6 +439,9 @@ IPアドレスとユーザーエージェントの生の値は保存しません
 | `recommend.weight_few_reviews` | `0.3` | レビューの少なさの重み |
 | `recommend.weight_recency` | `0.2` | 新しさの重み |
 | `recommend.half_life_days` | `14` | 新しさが半分になる日数 |
+| `metrics.update_window_days` | `30` | 最初のレビューからこの日数のうちに活動があれば、レビューを受けて更新されたとみなす（[10_analytics.md](10_analytics.md)の2.3の3） |
+| `metrics.month_days` | `30` | 開始からこの日数を過ぎたあとに活動があれば、1か月後も更新があるとみなす（2.3の5） |
+| `metrics.unlock_min_days` | `14` | 解放のあとに書かれたレビューの割合を、解放からこの日数以上たったチームに絞っても出す（2.3の2の内訳） |
 
 `jobs`：`name`（主キー）、`last_started_at`、`last_finished_at`、`last_status`、`last_error`。`last_finished_at`が`last_started_at`より前（またはNULL）なら実行中とみなし、次を始めません。行を`FOR UPDATE`で押さえてから確かめます。処理の途中で落ちたときに永久に止まらないよう、`last_started_at`から決まった時間（`config.php`の`jobs.stale_sec`、既定30分。GitHub同期は長め）が過ぎたら、止まったものとみなして次を始めます。
 
