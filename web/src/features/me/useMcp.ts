@@ -39,6 +39,8 @@ export function useMcpConnections() {
   return useQuery({
     queryKey: connectionsKey,
     queryFn: async () => (await api.get<McpConnection[]>("/me/mcp-connections")).data,
+    // 許可は別のタブで行うので、戻ってきたら取り直す
+    refetchOnWindowFocus: "always",
   });
 }
 

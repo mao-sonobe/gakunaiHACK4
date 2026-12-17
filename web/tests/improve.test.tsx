@@ -8,6 +8,8 @@ import { mockFetch, renderAt, sampleUser } from "./helpers";
 const loggedIn = () => ({ status: 200, body: { data: { user: sampleUser, csrf_token: "t" } } });
 const body = (init: RequestInit | undefined) => JSON.parse(String(init?.body ?? "{}"));
 
+const noConnections = () => ({ status: 200, body: { data: [] } });
+
 const project: ProjectDetail = {
   id: "12",
   slug: "ofukuro",
@@ -87,6 +89,7 @@ describe("S-08 改善タブ", () => {
         body: { data: created ? [done] : [], meta: { remaining_today: created ? 2 : 3 } },
       }),
       "GET /projects/ofukuro/update-logs": () => ({ status: 200, body: { data: [] } }),
+      "GET /me/mcp-connections": noConnections,
       "POST /projects/ofukuro/suggestions": () => {
         created = true;
         return { status: 202, body: { data: { id: "45", status: "queued" } } };
@@ -111,6 +114,7 @@ describe("S-08 改善タブ", () => {
         body: { data: [done], meta: { remaining_today: 0, limit_reason: "monthly" } },
       }),
       "GET /projects/ofukuro/update-logs": () => ({ status: 200, body: { data: [] } }),
+      "GET /me/mcp-connections": noConnections,
     });
     renderAt("/projects/ofukuro/dashboard?tab=improve");
     expect(await screen.findByText("今月はAIの利用上限に達しました")).toBeInTheDocument();
@@ -127,10 +131,52 @@ describe("S-08 改善タブ", () => {
         body: { error: { code: "not_found", message: "見つかりません", fields: {} } },
       }),
       "GET /projects/ofukuro/update-logs": () => ({ status: 200, body: { data: [] } }),
+      "GET /me/mcp-connections": noConnections,
     });
     renderAt("/projects/ofukuro/dashboard?tab=improve");
     expect(await screen.findByText(/AI改善提案は準備中です/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "改善提案を作る" })).toBeDisabled();
+  });
+
+  it("自分のClaudeとつなぐ手順を出し、許可して戻ったら、貼る文だけにする", async () => {
+    let connected = false;
+    mockFetch({
+      "GET /auth/me": loggedIn,
+      "GET /projects/ofukuro": () => ({ status: 200, body: { data: project } }),
+      "GET /projects/ofukuro/suggestions": () => ({
+        status: 200,
+        body: { data: [], meta: { remaining_today: 0, limit_reason: "daily" } },
+      }),
+      "GET /projects/ofukuro/update-logs": () => ({ status: 200, body: { data: [] } }),
+      "GET /me/mcp-connections": () => ({
+        status: 200,
+        body: {
+          data: connected
+            ? [
+                {
+                  id: "1",
+                  name: "Claude Code",
+                  host: "localhost",
+                  last_used_at: null,
+                  created_at: "",
+                },
+              ]
+            : [],
+        },
+      }),
+    });
+    const user = userEvent.setup();
+    renderAt("/projects/ofukuro/dashboard?tab=improve");
+    expect(await screen.findByText(/^claude mcp add --transport http/)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "文をコピー" }));
+    expect(await screen.findByText("コピーしました")).toBeInTheDocument();
+    expect(await navigator.clipboard.readText()).toContain("作品「ofukuro」");
+
+    connected = true;
+    window.dispatchEvent(new Event("visibilitychange"));
+    expect(await screen.findByText(/つながっています（Claude Code）/)).toBeInTheDocument();
+    expect(screen.queryByText(/^claude mcp add/)).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "文をコピー" })).toBeInTheDocument();
   });
 });
 
