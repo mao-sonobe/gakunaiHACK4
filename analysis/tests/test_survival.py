@@ -4,6 +4,7 @@ import pandas as pd
 import pytest
 
 from fbp_analysis.survival import (
+    Gap,
     Outcome,
     build_survival_table,
     kaplan_meier,
@@ -12,6 +13,9 @@ from fbp_analysis.survival import (
     outcome,
     parse_dates,
     review_group,
+    silence_gaps,
+    stall_risk,
+    suggest_reminder_day,
     survival_at,
 )
 
@@ -135,3 +139,76 @@ def test_列が足りないCSVはエラー(tmp_path):
     p.write_text("project_id,started_on\np1,2026-12-01\n", encoding="utf-8")
     with pytest.raises(ValueError, match="列が足りません"):
         load_projects_activity(p)
+
+
+class TestSilenceGaps:
+    def test_活動のあいだと最後の続いている期間を並べる(self):
+        assert silence_gaps(START, [d(5), d(40)], as_of=d(50)) == [Gap(5, True), Gap(35, True), Gap(10, False)]
+
+    def test_分析する日に活動があれば続いている期間はない(self):
+        assert silence_gaps(START, [d(5)], as_of=d(5)) == [Gap(5, True)]
+
+    def test_開始より前と分析する日より後の活動は見ない(self):
+        assert silence_gaps(START, [d(-3), d(4), d(30)], as_of=d(10)) == [Gap(4, True), Gap(6, False)]
+
+    def test_分析する日が開始より前ならエラー(self):
+        with pytest.raises(ValueError):
+            silence_gaps(START, [], as_of=d(-1))
+
+
+def _df(rows):
+    return pd.DataFrame(
+        [{"started_on": START, "activity_dates": a} for a in rows],
+    )
+
+
+class TestStallRisk:
+    def test_打ち切りがなければ割合そのもの(self):
+        # 期間：5日と10日（活動で終わった）、35日と30日（止まった）。分析する日に両方とも活動があり、続いている期間はない
+        df = _df([[d(5), d(40)], [d(10), d(40)]])
+        risk = stall_risk(df, as_of=d(40)).set_index("silent_days")
+        # 1日目：4つとも続いていて、そのうち2つが止まる
+        assert risk.loc[1, "gaps"] == 4
+        assert risk.loc[1, "stall_risk"] == pytest.approx(0.5)
+        # 6日目：5日で終わった1つを除く3つのうち2つ
+        assert risk.loc[6, "gaps"] == 3
+        assert risk.loc[6, "stall_risk"] == pytest.approx(2 / 3)
+        # 11日目：残りは止まった2つだけ
+        assert risk.loc[11, "gaps"] == 2
+        assert risk.loc[11, "stall_risk"] == pytest.approx(1.0)
+
+    def test_まだ続いている期間は打ち切りとして数える(self):
+        # 1つ目：5日（終わった）、35日（止まった）、10日（続いている）
+        # 2つ目：30日（止まった）、20日（続いている）
+        df = _df([[d(5), d(40)], [d(30)]])
+        risk = stall_risk(df, as_of=d(50)).set_index("silent_days")
+        assert risk.loc[1, "gaps"] == 5
+        # 続いている期間を外して数えると 2/3 だが、打ち切りとして数えると 4/5
+        assert risk.loc[1, "stall_risk"] == pytest.approx(0.8)
+        assert risk.loc[6, "gaps"] == 4
+        assert risk.loc[6, "stall_risk"] == pytest.approx(1.0)
+
+    def test_30日まで見えている期間がなければ割合を出さない(self):
+        # 1つ目：5日（終わった）、15日（続いている）。2つ目：20日（続いている）
+        df = _df([[d(5)], []])
+        risk = stall_risk(df, as_of=d(20)).set_index("silent_days")
+        assert risk.loc[1, "gaps"] == 3
+        assert risk.loc[6, "gaps"] == 2
+        assert risk.loc[16, "gaps"] == 1
+        assert risk["stall_risk"].isna().all()
+
+    def test_日数の行がそろっている(self):
+        risk = stall_risk(_df([[d(5)]]), as_of=d(60))
+        assert list(risk["silent_days"]) == list(range(1, 30))
+
+
+class TestSuggestReminderDay:
+    def test_割合が目安を超える一番短い日数(self):
+        risk = pd.DataFrame(
+            {"silent_days": [1, 2, 3, 4], "gaps": [30, 20, 12, 8], "stall_risk": [0.2, 0.4, 0.6, 0.9]}
+        )
+        assert suggest_reminder_day(risk) == 3
+
+    def test_数が少ない日は使わない(self):
+        risk = pd.DataFrame({"silent_days": [1, 2], "gaps": [30, 9], "stall_risk": [0.2, 0.9]})
+        assert suggest_reminder_day(risk) is None

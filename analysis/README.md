@@ -27,7 +27,7 @@ uv run python -m fbp_analysis.sample_data
 uv run jupyter lab survival.ipynb
 ```
 
-ノートブックの最初のセルで、読むCSVと分析する日を書き換えます。止まったの定義や群の分け方は`fbp_analysis/survival.py`にまとめてあり、ノートブックはそれを呼ぶだけです。
+ノートブックの最初のセルで、読むCSVと分析する日を書き換えます。止まったの定義や群の分け方は`fbp_analysis/survival.py`にまとめてあり、ノートブックはそれを呼ぶだけです。止まりそうな作品への通知の日数を決め直す分析（10_analytics.mdの3.5）も、同じノートブックの4章にあります。
 
 ノートブックは、出力を消してからコミットします（グラフに本物のデータが入るため）。
 
