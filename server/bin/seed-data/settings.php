@@ -21,4 +21,11 @@ return [
     'recommend.weight_few_reviews' => 0.3,
     'recommend.weight_recency' => 0.2,
     'recommend.half_life_days' => 14,
+    'metrics.update_window_days' => 30,
+    'metrics.month_days' => 30,
+    'metrics.unlock_min_days' => 14,
+    'metrics.period_days' => 30,
+    'metrics.zero_review_days' => 14,
+    'survival.inactive_days' => 30,
+    'metrics.small_sample_projects' => 20,
 ];

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 // すべての /api/* の入口（docs/02_architecture.mdの5.1）
 use Fbp\Controller\AuthController;
+use Fbp\Controller\DashboardController;
+use Fbp\Controller\ExportController;
 use Fbp\Controller\MemberController;
 use Fbp\Controller\RepoController;
 use Fbp\Controller\ReviewController;
@@ -33,6 +35,8 @@ use Fbp\Http\Router;
 use Fbp\Mail\MailerFactory;
 use Fbp\OAuth\ProviderFactory;
 use Fbp\OAuth\StreamHttpClient;
+use Fbp\Repository\DashboardRepository;
+use Fbp\Repository\ExportRepository;
 use Fbp\Repository\InviteRepository;
 use Fbp\Repository\ProjectRepository;
 use Fbp\Repository\RecommendationRepository;
@@ -53,6 +57,8 @@ use Fbp\Repository\ReviewRepository;
 use Fbp\Repository\SystemRepository;
 use Fbp\Repository\UserRepository;
 use Fbp\Service\AdminManageService;
+use Fbp\Service\Analytics\DashboardService;
+use Fbp\Service\Analytics\ExportService;
 use Fbp\Service\AuthService;
 use Fbp\Service\MemberService;
 use Fbp\Service\RepoSyncService;
@@ -240,6 +246,11 @@ try {
         new RecommendationService(new RecommendationRepository($pdo), $projectService, $settingsRepository, $config, $clock),
         $auth,
     );
+    $dashboardController = new DashboardController(
+        new DashboardService(new DashboardRepository($pdo), $settingsRepository, $config, $clock),
+        $auth,
+    );
+    $exportController = new ExportController(new ExportService(new ExportRepository($pdo), $config, $clock), $auth);
     $router = new Router();
     $router->add('GET', '/health', [$system, 'health']);
     $router->add('GET', '/auth/me', [$authController, 'me']);
@@ -323,6 +334,8 @@ try {
     $router->add('POST', '/widget/pins/{id}/screenshot', [$widgetController, 'screenshot']);
     $router->add('GET', '/recommendations/review-targets', [$recommendationController, 'reviewTargets']);
     $router->add('POST', '/recommendations/{id}/click', [$recommendationController, 'click']);
+    $router->add('GET', '/admin/dashboard', [$dashboardController, 'show']);
+    $router->add('GET', '/admin/export/{table}', [$exportController, 'show']);
     $router->add('DELETE', '/projects/{slug}/members/{userId}', [$memberController, 'remove']);
 
     (new App($router, $csrf, $logger, $maxBody))->handle($request)->send();
