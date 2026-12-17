@@ -48,7 +48,11 @@ return [
         'list_page_max' => 50,
         // 最後の操作から14日でログアウト（docs/09_security_privacy.mdの2章）
         'session_lifetime_sec' => 14 * 24 * 3600,
+        'invite_valid_days' => 7,
+        'invites_per_day' => 20,
     ],
+    // メール：'file'はstorage/mail/に書き出す（開発用）。SMTPは#31で足す。書かないと、本番では「メールを送れません」になる
+    'mail' => ['driver' => 'file'],
     // 大学のメールのドメイン（docs/04_api.mdのPOST /auth/register）
     'campus_email_domains' => ['stu.example.ac.jp'],
 ];

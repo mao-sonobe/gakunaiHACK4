@@ -63,7 +63,7 @@
 | POST | `/projects/{slug}/images` | 作者 | スクリーンショットの追加 |
 | DELETE | `/projects/{slug}/images/{id}` | 作者 | |
 | POST | `/projects/{slug}/invites` | owner | メンバー招待 |
-| POST | `/invites/{token}/accept` | 要 | 招待を受ける |
+| POST | `/invites/{token}/accept` | 要 | 招待を受ける。招待したメールアドレスと同じアカウントだけが受けられる（違うときは404） |
 | DELETE | `/projects/{slug}/members/{userId}` | owner | メンバーを外す |
 | GET | `/projects/{slug}/widget` | 作者 | 埋め込みコードと接続状況 |
 | PUT | `/projects/{slug}/origins` | 作者 | 許可するオリジンの設定 |
