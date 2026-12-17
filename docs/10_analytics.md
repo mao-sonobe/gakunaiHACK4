@@ -165,6 +165,7 @@ flowchart LR
 
 - `analysis/survival.ipynb`（Python、`lifelines`、`pandas`）。運営が`GET /admin/export/projects_activity`で書き出したCSVを読む。定義の計算は`analysis/fbp_analysis/survival.py`にまとめ、テストを付ける（動かし方は`analysis/README.md`）
 - 運営ダッシュボード（S-17）には、PHPで計算した簡易版の生存曲線（カプラン・マイヤーだけ）を出す。計算は1日1回の定期処理で行い、結果を`settings`に保存する
+- PHPの簡易版（`server/src/Service/Analytics/Survival.php`）は、止まったかどうかの定義をPythonの分析と同じにする。Pythonの分析（lifelines）で作った例（`server/tests/fixtures/survival_parity.json`）で、同じ結果になることをテストで確かめる。定義を変えるときは、両方とその例を作り直す
 
 ## 4. レビューと行動の整合チェック
 
