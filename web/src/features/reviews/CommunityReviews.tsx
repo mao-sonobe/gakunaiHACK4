@@ -13,9 +13,15 @@ const devices: Record<string, string> = {
  * 作品ページの「みんなのレビュー」。コメント欄のように、新しいものから並べる（docs/05_screens.md の S-02）。
  * 1件は、書いた人と、その人が貼った付箋。付箋は番号、コメント、写真（あれば）
  */
-export function CommunityReviews({ reviews }: { reviews: CommunityReview[] }) {
+export function CommunityReviews({
+  reviews,
+  label = "みんなのレビュー",
+}: {
+  reviews: CommunityReview[];
+  label?: string;
+}) {
   return (
-    <ol className="flex flex-col divide-y divide-gray-200" aria-label="みんなのレビュー">
+    <ol className="flex flex-col divide-y divide-gray-200" aria-label={label}>
       {reviews.map((r) => {
         const legacy = [r.one_fix, r.stuck_point, r.good_point, r.free_text].filter(
           (t): t is string => !!t && t.trim() !== "",

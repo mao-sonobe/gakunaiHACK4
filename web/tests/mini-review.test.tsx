@@ -179,6 +179,41 @@ describe("S-19 小窓の形（小窓が使えるパソコンのブラウザ）",
     expect(mini.queryByRole("button", { name: /作品の画面/ })).not.toBeInTheDocument();
   });
 
+  it("小窓の後ろのタブに、この作品に前に送った自分のレビューも出す", async () => {
+    fakeMiniWindow();
+    const mine = {
+      id: "99",
+      reviewer: { id: "5", display_name: "わたし" },
+      mine: true,
+      submitted_at: "2026-12-17T10:00:00+09:00",
+      device_type: "pc",
+      one_fix: null,
+      stuck_point: null,
+      good_point: null,
+      free_text: null,
+      pins: [{ ...pin, id: "50", comment: "前に送った付箋" }],
+    };
+    const other = {
+      ...mine,
+      id: "98",
+      mine: false,
+      reviewer: { id: "8", display_name: "ほかの人" },
+    };
+    mockFetch({
+      "GET /auth/me": loggedIn,
+      "POST /projects/ofukuro/reviews": () => ({ status: 201, body: { data: draft([]) } }),
+      "GET /reviews/120": () => ({ status: 200, body: { data: draft([]) } }),
+      "GET /projects/ofukuro/reviews": () => ({ status: 200, body: { data: [mine, other] } }),
+    });
+    renderAt("/projects/ofukuro/try");
+    const list = await screen.findByRole("list", { name: "これまでに送ったレビュー" });
+    expect(list).toHaveTextContent("前に送った付箋");
+    expect(list).not.toHaveTextContent("ほかの人");
+    expect(
+      screen.getByRole("heading", { name: "これまでに送ったレビュー（1件）" }),
+    ).toBeInTheDocument();
+  });
+
   it("タブを共有しなくても、場所なしの付箋を書ける", async () => {
     const pip = fakeMiniWindow();
     const calls = mockFetch({

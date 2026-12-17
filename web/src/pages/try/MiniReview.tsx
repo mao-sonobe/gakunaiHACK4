@@ -5,6 +5,8 @@ import type { MyReview } from "../../api/types";
 import { FormAlert } from "../../components/FormAlert";
 import { Icon } from "../../components/Icon";
 import { PlaceMark, StickyPaper } from "../../components/StickyPaper";
+import { CommunityReviews } from "../../features/reviews/CommunityReviews";
+import { useCommunityReviews } from "../../features/reviews/useReviews";
 import { ServiceName } from "../../app/Header";
 import { openMiniWindow } from "../../features/overlay/miniWindow";
 import { useOverlayPins } from "../../features/overlay/useOverlayPins";
@@ -52,6 +54,9 @@ export function MiniReview({ review, slug, pip: opened, workOpened }: Props) {
   };
 
   const pins = review.pins ?? [];
+  // この作品に、前に送ったレビュー。みんなのレビューのうち、自分のもの
+  const community = useCommunityReviews(slug, true);
+  const sent = (community.data ?? []).filter((r) => r.mine && r.id !== review.id);
   const p = review.project;
   // 小窓の後ろのタブも、S-09と同じ見た目（上に「学内フィードバック｜作品名」、薄い灰色の地）にそろえる
   return (
@@ -85,6 +90,7 @@ export function MiniReview({ review, slug, pip: opened, workOpened }: Props) {
           <h1 className="text-2xl font-black">{title}</h1>
           <span className="text-sm text-gray-600">付箋{pins.length}枚</span>
         </div>
+        <h2 className="-mb-2 font-bold">いま書いているレビュー</h2>
         {!pip && (
           <button type="button" onClick={() => void open()} className="btn btn-brand self-start">
             <Icon name="pin" />
@@ -98,6 +104,16 @@ export function MiniReview({ review, slug, pip: opened, workOpened }: Props) {
             <p className="font-bold">まだ付箋がありません</p>
             <p className="paper-sub mt-1 text-sm">小窓で書いた付箋が、ここに並びます</p>
           </StickyPaper>
+        )}
+        {sent.length > 0 && (
+          <section aria-labelledby="sent-reviews" className="flex flex-col gap-4">
+            <h2 id="sent-reviews" className="font-bold">
+              これまでに送ったレビュー（{sent.length}件）
+            </h2>
+            <div className="rounded-2xl bg-white p-5">
+              <CommunityReviews reviews={sent} label="これまでに送ったレビュー" />
+            </div>
+          </section>
         )}
         <Link to={`/projects/${slug}`} className="link flex items-center gap-1 self-start text-sm">
           <Icon name="chevronLeft" size={16} />
