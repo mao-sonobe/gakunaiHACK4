@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 // すべての /api/* の入口（docs/02_architecture.mdの5.1）
 use Fbp\Controller\AuthController;
+use Fbp\Controller\PasswordResetController;
 use Fbp\Controller\DashboardController;
 use Fbp\Controller\ExportController;
 use Fbp\Controller\MemberController;
@@ -38,6 +39,7 @@ use Fbp\OAuth\StreamHttpClient;
 use Fbp\Repository\DashboardRepository;
 use Fbp\Repository\ExportRepository;
 use Fbp\Repository\InviteRepository;
+use Fbp\Repository\PasswordResetRepository;
 use Fbp\Repository\ProjectRepository;
 use Fbp\Repository\RecommendationRepository;
 use Fbp\Repository\RepoSnapshotRepository;
@@ -60,6 +62,7 @@ use Fbp\Service\AdminManageService;
 use Fbp\Service\Analytics\DashboardService;
 use Fbp\Service\Analytics\ExportService;
 use Fbp\Service\AuthService;
+use Fbp\Service\PasswordResetService;
 use Fbp\Service\MemberService;
 use Fbp\Service\RepoSyncService;
 use Fbp\Service\PasswordPolicy;
@@ -142,13 +145,14 @@ try {
             throw new RuntimeException('セッションIDを作り直せません');
         }
     });
+    $passwordPolicy = PasswordPolicy::fromFile($config->int('limits.password_min'), $root . '/resources/common-passwords.txt');
     $auth = new AuthService(
         new UserRepository($pdo),
         new RateLimiter(new RateLimitRepository($pdo), $clock),
         $session,
         $config,
         $clock,
-        PasswordPolicy::fromFile($config->int('limits.password_min'), $root . '/resources/common-passwords.txt'),
+        $passwordPolicy,
     );
     $system = new SystemController(new SystemRepository($pdo));
     $authController = new AuthController($auth, $csrf);
@@ -162,6 +166,15 @@ try {
     $projectRepository = new ProjectRepository($pdo);
     // 開発ではstorage/mail/ に書き出し、本番はSMTP（config.phpのmail.driver）
     $mailer = MailerFactory::make($config, $root, $clock);
+    $passwordResetController = new PasswordResetController(new PasswordResetService(
+        new UserRepository($pdo),
+        new PasswordResetRepository($pdo),
+        $passwordPolicy,
+        new RateLimiter(new RateLimitRepository($pdo), $clock),
+        $mailer,
+        $config,
+        $clock,
+    ));
     $notificationService = new NotificationService(new NotificationRepository($pdo), $mailer, $config, $clock);
     $github = new HttpGitHubClient((string)$config->get('github.token', ''));
     $projectService = new ProjectService($projectRepository, $config, $github);
@@ -257,6 +270,8 @@ try {
     $router->add('POST', '/auth/register', [$authController, 'register']);
     $router->add('POST', '/auth/login', [$authController, 'login']);
     $router->add('POST', '/auth/logout', [$authController, 'logout']);
+    $router->add('POST', '/auth/password/forgot', [$passwordResetController, 'forgot']);
+    $router->add('POST', '/auth/password/reset', [$passwordResetController, 'reset']);
     $router->add('GET', '/auth/providers', [$externalLogin, 'providers']);
     $router->add('GET', '/auth/external/pending', [$externalLogin, 'pending']);
     $router->add('POST', '/auth/external/complete', [$externalLogin, 'complete']);

@@ -55,7 +55,7 @@ erDiagram
 | | `user_tags` | ユーザーの得意な技術 |
 | | `user_identities` | GoogleとGitHubのアカウントとのつながり（[09_security_privacy.md](09_security_privacy.md)の2.1） |
 | | `email_verifications` | メール確認のトークン（メールの確認を作るときのマイグレーションで足す） |
-| | `password_resets` | パスワード再設定のトークン（パスワードの再設定を作るときのマイグレーションで足す） |
+| | `password_resets` | パスワード再設定のトークン（3.21。マイグレーション0009で足した） |
 | 作品 | `projects` | 作品 |
 | | `project_members` | 作品のチームメンバー（作者） |
 | | `project_invites` | チームへの招待 |
@@ -472,6 +472,23 @@ IPアドレスとユーザーエージェントの生の値は保存しません
 `INDEX(user_id, project_id, placement, shown_at)`、`INDEX(shown_at)`
 
 同じ人に同じ場所で同じ作品を1時間以内にもう一度出したときは、新しい行を作らず前の行を使います（`config.php`の`limits.recommend_log_dedupe_sec`）。トップを開き直すたびに行が増えて、押した割合が低く見えるのを防ぐためです。1行は100バイトほどで、1日に数百行の見込みなので、消さずに残します。
+
+### 3.21 password_resets
+
+パスワードの再設定（S-05、[04_api.md](04_api.md)の`POST /auth/password/forgot`、`POST /auth/password/reset`）のトークンです。トークンそのものは保存せず、SHA-256だけを入れます（[09_security_privacy.md](09_security_privacy.md)の2章）。
+
+| カラム | 型 | 説明 |
+| --- | --- | --- |
+| id | BIGINT U | |
+| user_id | BIGINT U | 再設定する人 |
+| token_hash | CHAR(64) | トークンのSHA-256 |
+| expires_at | DT(3) | 使える期限。送ってから`config.php`の`limits.password_reset_valid_min`（60分）後 |
+| used_at | DT(3) NULL | 使った日時。再設定したら、その人の使っていない行をすべて埋める（前に送ったリンクも使えなくする） |
+| created_at | DT(3) | |
+
+`UNIQUE(token_hash)`、`INDEX(user_id)`
+
+再設定すると、`users.auth_version`を増やしてほかのログイン中のセッションを切り、MCPのトークンも止めます（3.1）。メールのリンクを開けたので、`email_verified_at`が空なら埋めます。
 
 ## 4. マイグレーション
 

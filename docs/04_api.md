@@ -148,9 +148,9 @@
 
 S-05の画面が使う形です。
 
-- `POST /auth/password/forgot`：`{ "email": "..." }`。登録がなくても、GoogleやGitHubだけで登録した人でも、同じ200を返す（登録があるかを外に知らせない）。登録があれば、`/password/reset?token=<トークン>`へのリンクをメールで送る。トークンは1時間使える（[09_security_privacy.md](09_security_privacy.md)）。回数の上限は`settings`から読む
+- `POST /auth/password/forgot`：`{ "email": "..." }`。登録がなくても、GoogleやGitHubだけで登録した人でも、同じ200を返す（登録があるかを外に知らせない）。登録があれば、`/password/reset?token=<トークン>`へのリンクをメールで送る。トークンは1時間使える（[09_security_privacy.md](09_security_privacy.md)）。同じアドレスへは1時間に3回まで（登録の有無に関係なく数える。超えたら429）。回数と期限は`config.php`の`limits.password_reset_*`から読む。メールの形でないときだけ422、`fields.email`
 - `POST /auth/password/reset`：`{ "token": "...", "password": "..." }`
-  - 成功：200。トークンを使用済みにし、その人のほかのログイン中のセッションを切る
+  - 成功：200。トークンを使用済みにし（その人に前に送ったリンクも使えなくする）、その人のほかのログイン中のセッションとMCPのトークンを切る。ログインはさせない（画面がログインへ案内する）
   - パスワードが規則に合わない：422、`fields.password`
   - トークンが見つからない、期限切れ、使用済み：422、`fields.token`（画面は「メールを送り直す」を出す）
 

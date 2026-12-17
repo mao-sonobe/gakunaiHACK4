@@ -29,9 +29,10 @@ final class MigrateAndSeedTest extends DbTestCase
             '0006_external_login.sql',
             '0007_mcp_oauth.sql',
             '0008_recommendations.sql',
+            '0009_password_resets.sql',
         ], $migrations->migrate($root . '/migrations'));
         self::assertSame([], $migrations->migrate($root . '/migrations'));
-        self::assertSame('0008_recommendations', (new SystemRepository($this->pdo))->schemaVersion());
+        self::assertSame('0009_password_resets', (new SystemRepository($this->pdo))->schemaVersion());
 
         $seed = new SeedRepository($this->pdo);
         for ($i = 0; $i < 2; $i++) {
