@@ -4,7 +4,8 @@ import { Link, useNavigate } from "react-router-dom";
 import type { MyReview } from "../../api/types";
 import { FormAlert } from "../../components/FormAlert";
 import { Icon } from "../../components/Icon";
-import { PlaceMark } from "../../components/StickyPaper";
+import { PlaceMark, StickyPaper } from "../../components/StickyPaper";
+import { ServiceName } from "../../app/Header";
 import { openMiniWindow } from "../../features/overlay/miniWindow";
 import { useOverlayPins } from "../../features/overlay/useOverlayPins";
 import { useWorkTab, type Frame } from "../../features/overlay/useWorkTab";
@@ -50,42 +51,78 @@ export function MiniReview({ review, slug, pip: opened, workOpened }: Props) {
     }
   };
 
+  const pins = review.pins ?? [];
+  const p = review.project;
+  // 小窓の後ろのタブも、S-09と同じ見た目（上に「学内フィードバック｜作品名」、薄い灰色の地）にそろえる
   return (
-    <main className="mx-auto flex min-h-screen max-w-2xl flex-col items-start gap-5 px-5 py-10 font-sans leading-body text-ink">
-      <Link to={`/projects/${slug}`} className="link flex items-center gap-1 text-sm">
-        <Icon name="chevronLeft" size={16} />
-        {title}
-      </Link>
-      {!pip && (
-        <button type="button" onClick={() => void open()} className="btn btn-brand">
-          <Icon name="pin" />
-          小窓を開く
-        </button>
-      )}
-      {pip && (review.pins?.length ?? 0) > 0 && (
-        <div className="w-full">
-          <PinList reviewId={review.id} pins={review.pins ?? []} editable />
+    <div className="min-h-screen bg-gray-50 font-sans leading-body text-gray-900">
+      <header className="border-b border-gray-200">
+        <div className="mx-auto flex h-[67px] max-w-page items-center gap-3 px-4">
+          <ServiceName />
+          <span aria-hidden="true" className="text-gray-300">
+            ｜
+          </span>
+          {p ? (
+            <a
+              href={p.deploy_url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex min-h-11 min-w-0 items-center gap-1 font-bold hover:underline"
+            >
+              <span className="truncate">{title}</span>
+              <Icon name="external" size={13} />
+            </a>
+          ) : (
+            <span className="truncate font-bold">{title}</span>
+          )}
         </div>
-      )}
-      <FormAlert message={error} />
-      {pip &&
-        createPortal(
-          <MiniWindow
-            win={pip}
-            review={review}
-            autoOpened={workOpened}
-            // 「レビューする」から来て、作品のタブを開けなかったとき
-            blocked={opened !== null && !workOpened}
-            onBack={() => window.focus()}
-            onFinish={() => {
-              navigate(`/reviews/${review.id}/edit`);
-              pip.close();
-              window.focus();
-            }}
-          />,
-          pip.document.body,
+      </header>
+      <main
+        id="main"
+        className="mx-auto flex w-full max-w-[760px] flex-col gap-6 px-4 pb-24 pt-[33px]"
+      >
+        <div className="flex items-baseline gap-3">
+          <h1 className="text-2xl font-black">{title}</h1>
+          <span className="text-sm text-gray-600">付箋{pins.length}枚</span>
+        </div>
+        {!pip && (
+          <button type="button" onClick={() => void open()} className="btn btn-brand self-start">
+            <Icon name="pin" />
+            小窓を開く
+          </button>
         )}
-    </main>
+        {pins.length > 0 ? (
+          <PinList reviewId={review.id} pins={pins} editable />
+        ) : (
+          <StickyPaper className="max-w-sm" sheetClassName="p-5">
+            <p className="font-bold">まだ付箋がありません</p>
+            <p className="paper-sub mt-1 text-sm">小窓で書いた付箋が、ここに並びます</p>
+          </StickyPaper>
+        )}
+        <Link to={`/projects/${slug}`} className="link flex items-center gap-1 self-start text-sm">
+          <Icon name="chevronLeft" size={16} />
+          作品のページに戻る
+        </Link>
+        <FormAlert message={error} />
+        {pip &&
+          createPortal(
+            <MiniWindow
+              win={pip}
+              review={review}
+              autoOpened={workOpened}
+              // 「レビューする」から来て、作品のタブを開けなかったとき
+              blocked={opened !== null && !workOpened}
+              onBack={() => window.focus()}
+              onFinish={() => {
+                navigate(`/reviews/${review.id}/edit`);
+                pip.close();
+                window.focus();
+              }}
+            />,
+            pip.document.body,
+          )}
+      </main>
+    </div>
   );
 }
 
