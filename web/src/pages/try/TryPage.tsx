@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type MouseEvent } from "react";
 import { Link, useParams } from "react-router-dom";
 import type { MyReview } from "../../api/types";
 import { FormAlert } from "../../components/FormAlert";
@@ -11,6 +11,7 @@ import { useOverlayPins } from "../../features/overlay/useOverlayPins";
 import { useTabShot } from "../../features/overlay/useTabShot";
 import { pinRatio } from "../../features/reviews/PinPlace";
 import { StickyComposer } from "../../features/reviews/StickyComposer";
+import { PinList } from "../../features/reviews/PinList";
 import { useReview, useStartedReview } from "../../features/reviews/useReviews";
 import { formMessage } from "../../lib/errors";
 import { MiniReview } from "./MiniReview";
@@ -50,42 +51,6 @@ export function TryPage() {
         作品のページに戻る
       </Link>
     </main>
-  );
-}
-
-/** 上の帯。「学内フィードバック｜作品名」。作品名を押すと作品のサイトが開く */
-export function WorkBar({ review, right }: { review: MyReview; right?: ReactNode }) {
-  const p = review.project;
-  return (
-    <header className="flex items-center gap-2 border-b border-gray-200 bg-white px-2 py-1.5">
-      <Link
-        to={p ? `/projects/${p.slug}` : "/"}
-        aria-label="作品のページに戻る"
-        className="flex h-11 w-11 shrink-0 items-center justify-center rounded hover:bg-gray-100"
-      >
-        <Icon name="chevronLeft" />
-      </Link>
-      <p className="flex min-w-0 flex-1 items-center gap-2 font-bold">
-        <span className="hidden shrink-0 sm:inline">学内フィードバック</span>
-        <span aria-hidden="true" className="hidden text-gray-300 sm:inline">
-          ｜
-        </span>
-        {p ? (
-          <a
-            href={p.deploy_url}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="flex min-h-11 min-w-0 items-center gap-1 hover:underline"
-          >
-            <span className="truncate">{p.title}</span>
-            <Icon name="external" size={13} />
-          </a>
-        ) : (
-          <span className="truncate">作品</span>
-        )}
-      </p>
-      {right}
-    </header>
   );
 }
 
@@ -153,10 +118,14 @@ interface OverlayProps {
   shareError: string | null;
 }
 
-/** 枠の形（同じタブ）。スマホ、共有できないパソコン、小窓が使えないブラウザもこの形 */
+/**
+ * 枠の形（同じタブ）。作品をタブいっぱいに出し、右に小窓と同じ見た目のレビュー欄を浮かべる。
+ * スマホ、共有できないパソコン、小窓が使えないブラウザもこの形
+ */
 function Overlay({ review, frameable, stream, shareError }: OverlayProps) {
   const pins = review.pins ?? [];
-  const url = frameUrl(review.project?.deploy_url ?? "");
+  const p = review.project;
+  const url = frameUrl(p?.deploy_url ?? "");
   const src = frameable ? url : null;
   const { add } = useOverlayPins(review.id);
   const shot = useTabShot(stream, shareError);
@@ -209,28 +178,29 @@ function Overlay({ review, frameable, stream, shareError }: OverlayProps) {
   };
 
   return (
-    <main className="flex h-dvh flex-col bg-gray-50 font-sans leading-body text-ink">
-      <WorkBar review={review} right={<ReviewLink review={review} />} />
-
+    <main className="relative h-dvh overflow-hidden bg-gray-100 font-sans leading-body text-ink">
+      {/* 作品。右のレビュー欄に隠れないよう、その分だけ空ける */}
       <div
-        className={`relative flex min-h-0 flex-1 ${mobile ? "items-start justify-center overflow-auto bg-gray-100 p-3" : ""}`}
+        className={`absolute inset-x-0 top-0 bottom-[46dvh] md:bottom-0 md:right-[424px] ${
+          mobile ? "flex items-start justify-center overflow-auto p-3" : ""
+        }`}
       >
         <div
           ref={area}
-          className={`relative bg-white ${mobile ? "shrink-0 rounded border border-gray-300" : "min-h-0 flex-1"}`}
+          className={`relative bg-white ${mobile ? "shrink-0 rounded border border-gray-300" : "h-full w-full"}`}
           style={mobile ? { width: MOBILE.w, height: MOBILE.h, maxWidth: "100%" } : undefined}
         >
           {src ? (
             // sandbox：作品が、この画面ごと別のページへ移ることだけを止める
             <iframe
               src={src}
-              title={`${review.project?.title ?? "作品"}の画面`}
+              title={`${p?.title ?? "作品"}の画面`}
               sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-modals allow-downloads"
               className="h-full w-full border-0"
             />
           ) : (
             <div className="flex h-full flex-col items-center justify-center gap-3 p-6 text-center text-gray-600">
-              <p>この作品はここに出せません。上の作品名から開いて使ってください。</p>
+              <p>この作品はここに出せません。右の作品名から開いて使ってください。</p>
             </div>
           )}
           {placing && (
@@ -271,50 +241,97 @@ function Overlay({ review, frameable, stream, shareError }: OverlayProps) {
             </div>
           )}
         </div>
-        {free && !placing && (
-          <div className="absolute bottom-20 left-1/2 -translate-x-1/2">
+      </div>
+
+      {/* レビュー欄（小窓と同じ見た目）。スマホでは下に出す */}
+      <aside
+        aria-label="レビュー"
+        className="fixed inset-x-2 bottom-2 flex max-h-[45dvh] flex-col overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-xl md:inset-x-auto md:bottom-3 md:right-3 md:top-3 md:max-h-none md:w-[400px]"
+      >
+        <header className="flex items-center gap-1 border-b border-gray-200 px-1.5 py-1">
+          <Link
+            to={p ? `/projects/${p.slug}` : "/"}
+            aria-label="作品のページに戻る"
+            className="flex h-11 items-center gap-1 rounded px-2 text-sm font-bold hover:bg-gray-100"
+          >
+            <Icon name="chevronLeft" size={16} />
+            学内フィードバック
+          </Link>
+          <span aria-hidden="true" className="text-gray-300">
+            ｜
+          </span>
+          {p && (
+            <a
+              href={p.deploy_url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex min-h-11 min-w-0 flex-1 items-center gap-1 text-sm font-bold hover:underline"
+            >
+              <span className="truncate">{p.title}</span>
+              <Icon name="external" size={12} />
+            </a>
+          )}
+        </header>
+
+        <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-3">
+          {pins.length > 0 && <PinList reviewId={review.id} pins={pins} editable compact />}
+          {free ? (
             <StickyComposer
               key={pins.length}
+              className="self-center"
               {...composer}
               onCancel={() => setFree(false)}
               onSave={async (comment) => {
                 await save(comment, null);
               }}
             />
-          </div>
-        )}
+          ) : (
+            // 付箋の下の＋。枠に出せる作品は、押してから作品の上の場所を押す
+            <button
+              type="button"
+              aria-label={src ? "付箋を貼る" : "付箋を書く"}
+              title={src ? "作品の上を押して、付箋を貼る" : "付箋を書く"}
+              aria-pressed={src ? placing : undefined}
+              onClick={() => {
+                if (src) {
+                  setPlacing(!placing);
+                  setSpot(null);
+                } else setFree(true);
+              }}
+              className={`flex h-11 shrink-0 items-center justify-center rounded-md border-2 border-dashed border-note text-ink transition-colors ${
+                placing ? "bg-note" : "hover:bg-note-light"
+              }`}
+            >
+              <Icon name="plus" size={20} />
+            </button>
+          )}
+          {src && (
+            <button
+              type="button"
+              onClick={() => {
+                setFree(!free);
+                setPlacing(false);
+                setSpot(null);
+              }}
+              className="self-center text-hint text-gray-600 underline-offset-2 hover:underline"
+            >
+              {free ? "作品の上に貼る" : "場所を決めずに書く"}
+            </button>
+          )}
+          {(shot.error || add.data === false) && (
+            <p role="status" className="text-hint text-gray-600">
+              {add.data === false ? "付箋は貼れましたが、写真は送れませんでした" : shot.error}
+            </p>
+          )}
+        </div>
 
         <div
           role="toolbar"
           aria-label="付箋の道具"
-          className="absolute bottom-4 left-1/2 flex -translate-x-1/2 items-center gap-1 rounded-full border border-gray-200 bg-white p-1 shadow-lg"
+          className="flex items-center justify-end gap-1 border-t border-gray-200 p-2"
         >
           {src && (
-            <ToolButton
-              icon="cursor"
-              label="作品を操作する"
-              pressed={!placing}
-              onClick={() => {
-                setPlacing(false);
-                setSpot(null);
-              }}
-            />
-          )}
-          <ToolButton
-            icon="plus"
-            label={src ? "付箋を貼る" : "付箋を書く"}
-            pressed={src ? placing : free}
-            onClick={() => {
-              if (src) {
-                setPlacing(!placing);
-                setSpot(null);
-                setFree(false);
-              } else setFree(!free);
-            }}
-          />
-          {src && (
-            <>
-              <span aria-hidden="true" className="mx-1 h-6 w-px bg-gray-200" />
+            <div className="mr-auto hidden items-center gap-1 md:flex">
               <ToolButton
                 icon="monitor"
                 label="パソコンの大きさで見る"
@@ -333,24 +350,18 @@ function Overlay({ review, frameable, stream, shareError }: OverlayProps) {
                   setSpot(null);
                 }}
               />
-              {shot.supported && !shot.on && (
-                <ToolButton
-                  icon="camera"
-                  label="画面の写真も付ける"
-                  onClick={() => void shot.start()}
-                />
-              )}
-            </>
+            </div>
           )}
+          {src && shot.supported && !shot.on && (
+            <ToolButton
+              icon="camera"
+              label="画面の写真も付ける"
+              onClick={() => void shot.start()}
+            />
+          )}
+          <ReviewLink review={review} />
         </div>
-      </div>
-      {(shot.error || add.data === false) && (
-        <div className="pointer-events-none fixed inset-x-0 top-16 flex justify-center">
-          <p role="status" className="rounded-full bg-ink px-4 py-2 text-sm text-white shadow">
-            {add.data === false ? "付箋は貼れましたが、写真は送れませんでした" : shot.error}
-          </p>
-        </div>
-      )}
+      </aside>
     </main>
   );
 }

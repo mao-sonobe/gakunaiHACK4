@@ -27,9 +27,9 @@ final class FrameCheckService
             throw HttpException::notFound();
         }
         $url = (string)$project['deploy_url'];
-        // httpの作品は、httpsの画面の枠に出せない
+        // httpの作品は、httpsの画面の枠に出せない（この画面もhttpで動かす手元の確かめでは、出せるか分からないとして画面に任せる）
         if (!str_starts_with($url, 'https://')) {
-            return ['frameable' => false];
+            return ['frameable' => str_starts_with($this->appOrigin, 'http://') && str_starts_with($url, 'http://') ? null : false];
         }
         $headers = $this->fetcher->headers($url);
         return ['frameable' => $headers === null ? null : self::allows($headers, $this->appOrigin)];

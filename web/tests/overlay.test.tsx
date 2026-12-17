@@ -197,6 +197,8 @@ describe("S-19 上から付箋を貼る", () => {
 
   it("枠に出せるURLにする", () => {
     expect(frameUrl("http://a.example/")).toBeNull();
+    // この画面も作品も手元のhttpで動かす確かめでは、枠に出す
+    expect(frameUrl("http://localhost:8090/")).toBe("http://localhost:8090/");
     expect(frameUrl("よくない")).toBeNull();
     expect(frameUrl("https://a.example/x?y=1")).toBe("https://a.example/x?y=1");
     expect(frameUrl("https://a.streamlit.app/")).toBe("https://a.streamlit.app/?embed=true");
