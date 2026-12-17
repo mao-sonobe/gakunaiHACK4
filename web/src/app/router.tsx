@@ -2,6 +2,8 @@ import { createBrowserRouter, type RouteObject } from "react-router-dom";
 import { HomePage } from "../pages/home/HomePage";
 import { LoginPage } from "../pages/login/LoginPage";
 import { DashboardPage } from "../pages/dashboard/DashboardPage";
+import { WidgetSettingsPage } from "../pages/widget-settings/WidgetSettingsPage";
+import { WidgetGuidePage } from "../pages/guide/WidgetGuidePage";
 import { MyPage } from "../pages/mypage/MyPage";
 import { NotFoundPage } from "../pages/not-found/NotFoundPage";
 import { NotificationsPage } from "../pages/notifications/NotificationsPage";
@@ -45,6 +47,14 @@ export const routes: RouteObject[] = [
         element: (
           <RequireAuth>
             <DashboardPage />
+          </RequireAuth>
+        ),
+      },
+      {
+        path: "/projects/:slug/widget",
+        element: (
+          <RequireAuth>
+            <WidgetSettingsPage />
           </RequireAuth>
         ),
       },
@@ -96,6 +106,7 @@ export const routes: RouteObject[] = [
           </RequireAuth>
         ),
       },
+      { path: "/guide/widget", element: <WidgetGuidePage /> },
       { path: "*", element: <NotFoundPage /> },
     ],
   },
