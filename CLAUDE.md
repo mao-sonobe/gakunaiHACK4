@@ -8,7 +8,7 @@
 
 ## 構成
 
-- `server/`：PHP 8.1以上、フレームワークなし。先生の共用サーバーで動かすため、常駐プロセス、Docker、PHPの珍しい拡張に頼らない
+- `server/`：PHP 8.1以上、フレームワークなし。本番はEC2の上のDocker Compose（proxy、web、worker、scheduler、db）。HTTPの処理は常駐なしでも動く作りを保ち、共用サーバーにも移せるようにする
 - `web/`：React＋TypeScript＋Vite。ビルド結果は`server/public/`に入る
 - `widget/`：作品に埋め込む`widget.js`。依存ライブラリなし、圧縮後30KB以下
 - `analysis/`：Pythonの分析

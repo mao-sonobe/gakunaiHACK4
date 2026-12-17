@@ -30,4 +30,4 @@ curl localhost:8080/api/health   # {"data":{"ok":true,...}} が返れば動い�
 
 ## デプロイ
 
-先生のサーバーの条件を確認してから書きます。
+EC2でDocker Composeを動かします。手順は[docs/02_architecture.md](docs/02_architecture.md)の5.2です。
