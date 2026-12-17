@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 // すべての /api/* の入口（docs/02_architecture.mdの5.1）
 use Fbp\Controller\AuthController;
+use Fbp\Controller\ProjectController;
 use Fbp\Controller\SystemController;
 use Fbp\Http\App;
 use Fbp\Http\Csrf;
@@ -11,11 +12,13 @@ use Fbp\Http\HttpException;
 use Fbp\Http\Request;
 use Fbp\Http\Response;
 use Fbp\Http\Router;
+use Fbp\Repository\ProjectRepository;
 use Fbp\Repository\RateLimitRepository;
 use Fbp\Repository\SystemRepository;
 use Fbp\Repository\UserRepository;
 use Fbp\Service\AuthService;
 use Fbp\Service\PasswordPolicy;
+use Fbp\Service\ProjectService;
 use Fbp\Service\RateLimiter;
 use Fbp\Support\Clock;
 use Fbp\Support\Config;
@@ -88,6 +91,7 @@ try {
     );
     $system = new SystemController(new SystemRepository($pdo));
     $authController = new AuthController($auth, $csrf);
+    $projectController = new ProjectController(new ProjectService(new ProjectRepository($pdo), $config), $auth);
 
     $router = new Router();
     $router->add('GET', '/health', [$system, 'health']);
@@ -95,6 +99,11 @@ try {
     $router->add('POST', '/auth/register', [$authController, 'register']);
     $router->add('POST', '/auth/login', [$authController, 'login']);
     $router->add('POST', '/auth/logout', [$authController, 'logout']);
+    $router->add('GET', '/tags', [$projectController, 'tags']);
+    $router->add('GET', '/projects', [$projectController, 'index']);
+    $router->add('POST', '/projects', [$projectController, 'create']);
+    $router->add('GET', '/projects/{slug}', [$projectController, 'show']);
+    $router->add('PATCH', '/projects/{slug}', [$projectController, 'update']);
 
     (new App($router, $csrf, $logger))->handle($request)->send();
 } catch (Throwable $e) {

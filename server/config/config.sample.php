@@ -35,6 +35,17 @@ return [
         'password_min' => 10,
         // DBの列（VARCHAR(50)）に合わせる。これより大きくしても50字までになる
         'display_name_max' => 50,
+        // 作品の文字数は、DBの列の長さ（docs/03_database.mdの3.3）と同じ。大きくするときは、マイグレーションで列も広げる
+        'project_title_max' => 80,
+        'project_summary_max' => 140,
+        'project_origin_label_max' => 100,
+        'project_url_max' => 500,
+        'project_description_max' => 10000,
+        // 作品につけるタグと、一覧で一度に絞り込めるタグの数
+        'project_tags_max' => 10,
+        // 一覧の1ページの件数（docs/04_api.mdの1章）
+        'list_page_size' => 20,
+        'list_page_max' => 50,
         // 最後の操作から14日でログアウト（docs/09_security_privacy.mdの2章）
         'session_lifetime_sec' => 14 * 24 * 3600,
     ],

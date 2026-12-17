@@ -37,6 +37,12 @@ final class SafetyTest extends TestCase
         self::assertSame('abc', $request->header('X-CSRF-Token'));
     }
 
+    public function test同じ名前のクエリはカンマでつなぐ(): void
+    {
+        self::assertSame(['tag' => 'react,php', 'q' => 'a b', 'x' => ''], Request::parseQuery('tag=react&tag=php&q=a+b&x'));
+        self::assertSame([], Request::parseQuery(''));
+    }
+
     public function test動作確認とウィジェットではセッションを使わない(): void
     {
         self::assertFalse((new Request('GET', '/health'))->usesSession());
