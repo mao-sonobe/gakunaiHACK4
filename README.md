@@ -28,4 +28,4 @@ make migrate && make seed
 
 ## デプロイ
 
-先生のサーバーの条件を確認してから書きます。
+EC2でDocker Composeを動かします。手順は[docs/02_architecture.md](docs/02_architecture.md)の5.2です。
