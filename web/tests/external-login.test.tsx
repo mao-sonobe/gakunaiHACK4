@@ -90,6 +90,9 @@ describe("MCPの許可", () => {
       await screen.findByRole("heading", { name: "Claude Codeとつなぎますか" }),
     ).toBeInTheDocument();
     expect(screen.getByText("このパソコンの中のアプリ")).toBeInTheDocument();
+    expect(
+      screen.getByText(/許可しなくても、作品を出す、使う、レビューを書く、読むことは/),
+    ).toHaveTextContent("使えなくなるのは、Claude Codeからレビューや集計を読むことだけです");
     await userEvent.setup().click(screen.getByRole("button", { name: "許可する" }));
     await waitFor(() => expect(assign).toHaveBeenCalledWith("http://localhost:1/callback?code=c"));
     const sent = calls.find((c) => c.key === "POST /oauth/authorize");

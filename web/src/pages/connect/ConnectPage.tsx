@@ -42,6 +42,10 @@ export function ConnectPage() {
         <li>レビューを待っている作品を探す</li>
       </ul>
       <p>レビューを書いたり、作品を変えたりはできません。あとからマイページで切れます。</p>
+      <p>
+        許可しなくても、作品を出す、使う、レビューを書く、読むことはこれまでどおりできます。使えなくなるのは、
+        {info.data.client_name}からレビューや集計を読むことだけです。
+      </p>
       <p className="note text-sm">
         許可すると、
         <strong>{info.data.local ? "このパソコンの中のアプリ" : info.data.redirect_host}</strong>
