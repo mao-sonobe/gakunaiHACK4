@@ -236,6 +236,37 @@ final class WidgetServiceTest extends ReviewTestCase
         $this->assertStatus(409, fn () => $this->widget()->createOverlayPin($reviewId, $reviewer, $body));
     }
 
+    public function test上から貼る付箋はレビュアーが書いた画面を作品のホストにつないで残す(): void
+    {
+        $slug = $this->project('c', [$this->user('Author')]);
+        $this->pdo->exec("UPDATE projects SET deploy_url = 'https://c.example:8443/app?token=secret' WHERE slug = 'c'");
+        $reviewer = $this->user('R');
+        $reviewId = (int)$this->service()->startDraft($slug, $reviewer)['id'];
+        $body = ['comment' => 'ボタンが小さい', 'page_xy' => [10, 20], 'viewport' => [390, 844]];
+
+        $this->widget()->createOverlayPin($reviewId, $reviewer, $body + ['page_path' => ' /recipes/3?q=secret#top ']);
+        // 空のときは、登録してある作品のURL（クエリは落とす）
+        $this->widget()->createOverlayPin($reviewId, $reviewer, $body + ['page_path' => '']);
+        $pins = $this->service()->show($reviewId, $reviewer)['pins'];
+        self::assertSame(['/recipes/3', '/app'], array_column($pins, 'page_path'));
+        self::assertSame(
+            ['https://c.example:8443/recipes/3', 'https://c.example:8443/app'],
+            $this->pdo->query("SELECT page_url FROM review_pins WHERE review_id = {$reviewId} ORDER BY sort_order")->fetchAll(\PDO::FETCH_COLUMN)
+        );
+
+        // ほかのサイトや、/で始まらないパスは受け付けない
+        foreach (['recipes', '//evil.example/x', 'https://evil.example/', "/a\nb", '/a b', '/' . str_repeat('a', 500), ['/x']] as $bad) {
+            try {
+                $this->widget()->createOverlayPin($reviewId, $reviewer, $body + ['page_path' => $bad]);
+                self::fail('通るはずのない画面が通りました：' . json_encode($bad));
+            } catch (HttpException $e) {
+                self::assertSame(422, $e->status);
+                self::assertArrayHasKey('page_path', $e->fields);
+            }
+        }
+        self::assertCount(2, $this->service()->show($reviewId, $reviewer)['pins']);
+    }
+
     private function assertStatus(int $status, callable $fn): void
     {
         try {

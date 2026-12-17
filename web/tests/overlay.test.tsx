@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import type { MyReview, WriterPin } from "../src/api/types";
@@ -75,6 +75,7 @@ describe("S-19 上から付箋を貼る", () => {
     const sent = calls.find((c) => c.key === "POST /reviews/120/pins");
     expect(JSON.parse(String(sent?.init?.body))).toEqual({
       comment: "文字が小さい",
+      page_path: "/",
       page_xy: [300, 50],
       viewport: [400, 600],
     });
@@ -83,6 +84,58 @@ describe("S-19 上から付箋を貼る", () => {
     await waitFor(() =>
       expect(screen.getByRole("link", { name: "レビューを仕上げる" })).toBeInTheDocument(),
     );
+    vi.restoreAllMocks();
+  });
+
+  it("書いた画面を送り、次の付箋にも残す。スマホの大きさでも見られる", async () => {
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue(
+      new DOMRect(0, 0, 390, 844),
+    );
+    let pins: WriterPin[] = [];
+    const calls = mockFetch({
+      "GET /auth/me": loggedIn,
+      "POST /projects/ofukuro/reviews": () => ({ status: 201, body: { data: draft([]) } }),
+      "GET /reviews/120": () => ({ status: 200, body: { data: draft(pins) } }),
+      "POST /reviews/120/pins": () => {
+        pins = [...pins, { ...pin, id: String(pins.length + 7) }];
+        return { status: 201, body: { data: { id: String(pins.length + 6) } } };
+      },
+    });
+    renderAt("/projects/ofukuro/try");
+    await screen.findByTitle("おふくろの味の画面");
+
+    const sizes = screen.getByRole("group", { name: "表示の大きさ" });
+    const phone = within(sizes).getByRole("button", { name: "スマホ" });
+    await userEvent.click(phone);
+    expect(phone).toHaveAttribute("aria-pressed", "true");
+    expect(within(sizes).getByRole("button", { name: "パソコン" })).toHaveAttribute(
+      "aria-pressed",
+      "false",
+    );
+
+    await userEvent.click(screen.getByRole("button", { name: "付箋を貼る" }));
+    const place = () =>
+      fireEvent.click(screen.getByRole("button", { name: "付箋を貼る場所を選ぶ" }), {
+        clientX: 100,
+        clientY: 200,
+        detail: 1,
+      });
+    place();
+    const path = await screen.findByLabelText(/^画面/);
+    expect(path).toHaveValue("/");
+    await userEvent.clear(path);
+    await userEvent.type(path, "/recipes");
+    await userEvent.type(screen.getByLabelText("気になったこと"), "ボタンが小さい");
+    await userEvent.click(screen.getByRole("button", { name: "貼る" }));
+    await screen.findByRole("link", { name: "レビューを仕上げる（付箋1枚）" });
+
+    place();
+    expect(await screen.findByLabelText(/^画面/)).toHaveValue("/recipes");
+    const sent = calls.filter((c) => c.key === "POST /reviews/120/pins");
+    expect(JSON.parse(String(sent[0]?.init?.body))).toMatchObject({
+      page_path: "/recipes",
+      viewport: [390, 844],
+    });
     vi.restoreAllMocks();
   });
 

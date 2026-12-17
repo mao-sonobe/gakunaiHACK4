@@ -80,14 +80,15 @@ final class WidgetService
 
     /**
      * POST /reviews/{id}/pins：作品を枠の中に出して、上から貼った付箋（docs/06_widget.mdの1.1）。
-     * 中の画面は読めないので、場所は枠の中の位置だけ、URLは登録してある作品のURLにする
+     * 中の画面は読めないので、場所は枠の中の位置だけ。画面はレビュアーが書いたパス（page_path）を、
+     * 登録してある作品のホストにつなぐ。書かれていなければ、登録してある作品のURLにする
      * @param array<string, mixed> $user @param array<string, mixed> $b @return array{id: string}
      */
     public function createOverlayPin(int $reviewId, array $user, array $b): array
     {
         $project = $this->projects->findById((int)$this->ownDraft($reviewId, $user)['project_id']) ?? throw HttpException::notFound();
         $out = $this->storePin($reviewId, [
-            'page_url' => (string)$project['deploy_url'],
+            'page_url' => self::overlayPageUrl((string)$project['deploy_url'], $b['page_path'] ?? null),
             'page_xy' => $b['page_xy'] ?? null,
             'viewport' => $b['viewport'] ?? null,
             'comment' => $b['comment'] ?? '',
@@ -321,6 +322,27 @@ final class WidgetService
     }
 
     /** トークンや検索語が入らないよう、クエリとハッシュを落とす（docs/06_widget.mdの5.2） */
+    /**
+     * 枠の中の付箋の画面。パスは「/」で始まるものだけ受け付け、クエリとハッシュは捨てる（docs/06_widget.mdの5.2）。
+     * ホストは必ず登録してある作品のものにするので、ほかのサイトのURLは残らない
+     */
+    private static function overlayPageUrl(string $deployUrl, mixed $path): string
+    {
+        if ($path === null || (is_string($path) && trim($path) === '')) {
+            return $deployUrl;
+        }
+        $path = is_string($path) ? trim(preg_split('/[?#]/', $path)[0]) : '';
+        if ($path === '' || $path[0] !== '/' || str_starts_with($path, '//') || mb_strlen($path) > 500
+            || preg_match('/[\s\x00-\x1f\x7f\\\\]/u', $path)) {
+            throw HttpException::validation(['page_path' => '画面は「/」で始まるパスで書いてください（例：/recipes）']);
+        }
+        $base = parse_url(self::stripQuery($deployUrl));
+        if (!$base || empty($base['host'])) {
+            return $deployUrl;
+        }
+        return $base['scheme'] . '://' . $base['host'] . (isset($base['port']) ? ':' . $base['port'] : '') . $path;
+    }
+
     public static function stripQuery(string $url): string
     {
         $u = parse_url($url);

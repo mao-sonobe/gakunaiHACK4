@@ -5,6 +5,8 @@ import { reviewKey } from "../reviews/useReviews";
 
 export interface NewPin {
   comment: string;
+  /** レビュアーが書いた画面のパス。枠の中の画面は読めないため */
+  page_path: string;
   page_xy: [number, number];
   viewport: [number, number];
   shot: Blob | null;
