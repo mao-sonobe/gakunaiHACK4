@@ -36,7 +36,8 @@ const groups: { title: string; lead: string; services: Service[] }[] = [
           "Add NewのProjectから、リポジトリを選ぶ",
           "Deployを押す。あとはGitHubへ送るたびに、自動で更新される",
         ],
-        stops: "使われなくても止まりません。無料の上限を超えると、しばらく使えなくなります。",
+        stops:
+          "使われなくても止まりません。無料の上限を超えると、30日ほど使えなくなることがあります。",
       },
       {
         name: "Netlify",
