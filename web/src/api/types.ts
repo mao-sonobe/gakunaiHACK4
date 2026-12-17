@@ -215,3 +215,50 @@ export interface UpdateLogInput {
   change_url: string;
   review_ids: string[];
 }
+
+// マイページ（S-12）と通知（S-13）
+
+/** GET /me/unlock-status の1件：自分の作品ごとの解放状況 */
+export interface MyUnlockStatus extends UnlockMeta {
+  project_slug: string;
+  project_title: string;
+}
+
+/** GET /me/reviews の1件 */
+export interface MyReviewSummary {
+  id: string;
+  project: { slug: string; title: string };
+  status: "draft" | "submitted" | "hidden";
+  submitted_at: string | null;
+  author_status: AuthorStatus;
+  helpful_count: number;
+  /** このレビューをもとに更新ログが書かれたか */
+  led_to_update: boolean;
+}
+
+/** GET /me/reviews の meta */
+export interface MyReviewStats {
+  written: number;
+  helpful: number;
+  led_to_update: number;
+  improved_projects: number;
+}
+
+export type NotificationType =
+  | "review.received"
+  | "review.unlocked"
+  | "update_log.published"
+  | "review.helpful"
+  | "project.invited"
+  | "project.reminder"
+  | "admin.report";
+
+/** 文と開く先はサーバーが作る（設定で変わる日数などもサーバーが入れる） */
+export interface AppNotification {
+  id: string;
+  type: NotificationType | string;
+  text: string;
+  link: string;
+  read: boolean;
+  created_at: string;
+}
