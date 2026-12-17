@@ -16,8 +16,8 @@ export interface Launch {
   stream: MediaStream | null;
   shareError: string | null;
   pip: Window | null;
-  /** 作品のタブを、もう開けたか（ポップアップを許可している人だけ、押さずに開ける） */
-  workOpened: boolean;
+  /** 開けた作品のタブ（ポップアップを許可している人だけ、押さずに開ける）。戻るときに閉じる */
+  work: Window | null;
 }
 
 let pending: Launch | null = null;
@@ -92,7 +92,7 @@ export function useReviewLauncher(project: Target) {
         stream: null,
         shareError: null,
         pip,
-        workOpened: work !== null,
+        work,
       };
       navigate(`/projects/${project.slug}/try`);
       return;
@@ -118,7 +118,7 @@ export function useReviewLauncher(project: Target) {
       stream: shared.stream,
       shareError: shared.error,
       pip: null,
-      workOpened: false,
+      work: null,
     };
     navigate(`/projects/${project.slug}/try`);
   };

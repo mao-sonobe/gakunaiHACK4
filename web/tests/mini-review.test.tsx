@@ -130,13 +130,10 @@ describe("S-19 小窓の形（小窓が使えるパソコンのブラウザ）",
     expect(screen.queryByRole("button", { name: "小窓を開く" })).toBeNull();
 
     const mini = within(pip.document.body);
-    expect(mini.getByRole("link", { name: /おふくろの味/ })).toHaveAttribute(
-      "href",
-      "http://ofukuro.example.app",
-    );
+    expect(mini.getByText("おふくろの味")).toBeInTheDocument();
     // 1回押すだけで、作品を開いて共有を選ぶ画面まで出す
     fireEvent.click(mini.getByRole("button", { name: "作品を開く" }));
-    expect(pip.open).toHaveBeenCalledWith("http://ofukuro.example.app", "_blank", "noopener");
+    expect(pip.open).toHaveBeenCalledWith("http://ofukuro.example.app", "_blank");
     const screenButton = await mini.findByRole("button", { name: /作品の画面/ });
     expect(getDisplayMedia).toHaveBeenCalledWith(
       expect.objectContaining({ selfBrowserSurface: "exclude", audio: false }),
@@ -242,7 +239,7 @@ describe("S-19 小窓の形（小窓が使えるパソコンのブラウザ）",
   it("レビューするを押すと小窓を開き、ポップアップを許可していれば作品のタブも開いて、すぐ共有を聞く", async () => {
     const pip = fakeMiniWindow();
     const { getDisplayMedia } = fakeShare("browser");
-    const work = { opener: window };
+    const work = { opener: window, close: vi.fn() };
     vi.mocked(window.open).mockReturnValue(work as unknown as Window);
     mockFetch({
       "GET /auth/me": loggedIn,
@@ -259,6 +256,13 @@ describe("S-19 小窓の形（小窓が使えるパソコンのブラウザ）",
     const mini = within(pip.document.body);
     expect(await mini.findByRole("button", { name: /作品の画面/ })).toBeInTheDocument();
     expect(getDisplayMedia).toHaveBeenCalledTimes(1);
+    // 作品を開くのは「作品を開く」だけ。上の作品名はリンクにしない
+    expect(mini.queryByRole("link", { name: /おふくろの味/ })).not.toBeInTheDocument();
+
+    // 学内フィードバックに戻ると、開いた作品のタブを閉じ、また作品を開けるようにする
+    await userEvent.click(mini.getByRole("button", { name: "学内フィードバックに戻る" }));
+    expect(work.close).toHaveBeenCalledTimes(1);
+    expect(await mini.findByRole("button", { name: "作品を開く" })).toBeInTheDocument();
   });
 
   it("ポップアップが止められたら、小窓の作品を開くで開いてもらい、許可のしかたを出す", async () => {

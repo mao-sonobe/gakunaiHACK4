@@ -41,7 +41,7 @@ export function TryPage() {
         review={review}
         slug={slug}
         pip={launch?.pip ?? null}
-        workOpened={launch?.workOpened ?? false}
+        work={launch?.work ?? null}
       />
     ) : (
       <Overlay

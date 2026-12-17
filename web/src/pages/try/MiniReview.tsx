@@ -21,15 +21,15 @@ interface Props {
   slug: string;
   /** 「レビューする」を押した画面で開いておいた小窓 */
   pip: Window | null;
-  /** 「レビューする」を押したときに、作品のタブも開けたか */
-  workOpened: boolean;
+  /** 「レビューする」を押したときに開けた作品のタブ */
+  work: Window | null;
 }
 
 /**
  * S-19 小窓の形（枠に出せない作品。Document Picture-in-Pictureが使えるパソコンのブラウザ）。
  * 作品はふつうのタブで開き、レビューの小窓を上に浮かべて付箋を書く（docs/06_widget.md の1.1）
  */
-export function MiniReview({ review, slug, pip: opened, workOpened }: Props) {
+export function MiniReview({ review, slug, pip: opened, work }: Props) {
   const [pip, setPip] = useState<Window | null>(opened);
   const [error, setError] = useState<string | null>(null);
   const navigate = useNavigate();
@@ -125,10 +125,9 @@ export function MiniReview({ review, slug, pip: opened, workOpened }: Props) {
             <MiniWindow
               win={pip}
               review={review}
-              autoOpened={workOpened}
+              work={work}
               // 「レビューする」から来て、作品のタブを開けなかったとき
-              blocked={opened !== null && !workOpened}
-              onBack={() => window.focus()}
+              blocked={opened !== null && work === null}
               onFinish={() => {
                 navigate(`/reviews/${review.id}/edit`);
                 pip.close();
@@ -157,21 +156,23 @@ interface MiniWindowProps {
   /** 小窓。作品を開くのも共有を聞くのも、押された小窓から行う */
   win: Window;
   review: MyReview;
-  /** 作品のタブはもう開いている。共有を選ぶ画面をすぐ出す */
-  autoOpened: boolean;
+  /** もう開いている作品のタブ。あれば、共有を選ぶ画面をすぐ出す */
+  work: Window | null;
   /** ポップアップが止められて、作品のタブを開けなかった */
   blocked: boolean;
-  onBack: () => void;
   onFinish: () => void;
 }
 
 /** 小窓の中身 */
-function MiniWindow({ win, review, autoOpened, blocked, onBack, onFinish }: MiniWindowProps) {
+function MiniWindow({ win, review, work, blocked, onFinish }: MiniWindowProps) {
   const pins = review.pins ?? [];
   const p = review.project;
   const tab = useWorkTab();
   const { add } = useOverlayPins(review.id);
   const video = useRef<HTMLVideoElement>(null);
+  // 開いた作品のタブ。こちらのプログラムで開いたタブなので、戻るときに閉じられる
+  const workTab = useRef<Window | null>(work);
+  const autoOpened = work !== null;
   const [opened, setOpened] = useState(autoOpened);
   // 作品のタブが開いたら、続けて共有を選ぶ画面を出す（1回だけ）
   const asked = useRef(false);
@@ -197,9 +198,22 @@ function MiniWindow({ win, review, autoOpened, blocked, onBack, onFinish }: Mini
   // 選ぶ画面は小窓から出す（プラットフォームのタブから出すと、作品のタブの裏に隠れる）。
   // どのタブを共有するかはブラウザが決めているので、レビュアーに選んでもらう（ページからは選べない）
   const begin = () => {
-    if (p) win.open(p.deploy_url, "_blank", "noopener");
+    const w = p ? win.open(p.deploy_url, "_blank") : null;
+    if (w) {
+      w.opener = null;
+      workTab.current = w;
+    }
     setOpened(true);
     void tab.start(win);
+  };
+
+  // 学内フィードバックに戻る。開いた作品のタブを閉じ、共有も止める。小窓はそのまま残し、また作品を開ける
+  const back = () => {
+    workTab.current?.close();
+    workTab.current = null;
+    tab.stop();
+    setOpened(false);
+    window.focus();
   };
 
   const onPick = async (e: MouseEvent<HTMLButtonElement>) => {
@@ -225,8 +239,9 @@ function MiniWindow({ win, review, autoOpened, blocked, onBack, onFinish }: Mini
       <div className="flex items-center gap-1 border-b border-gray-200 bg-white px-1.5 py-1">
         <button
           type="button"
-          onClick={onBack}
+          onClick={back}
           aria-label="学内フィードバックに戻る"
+          title="作品のタブを閉じて、学内フィードバックに戻ります"
           className="flex h-11 items-center gap-1 rounded px-2 text-sm font-bold hover:bg-gray-100"
         >
           <Icon name="chevronLeft" size={16} />
@@ -235,17 +250,8 @@ function MiniWindow({ win, review, autoOpened, blocked, onBack, onFinish }: Mini
         <span aria-hidden="true" className="text-gray-300">
           ｜
         </span>
-        {p && (
-          <a
-            href={p.deploy_url}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="flex min-h-11 min-w-0 flex-1 items-center gap-1 text-sm font-bold hover:underline"
-          >
-            <span className="truncate">{p.title}</span>
-            <Icon name="external" size={12} />
-          </a>
-        )}
+        {/* 作品を開くのは下の「作品を開く」だけにする */}
+        {p && <span className="min-w-0 flex-1 truncate text-sm font-bold">{p.title}</span>}
       </div>
 
       <div className="flex flex-1 flex-col gap-3 p-3">
