@@ -7,6 +7,8 @@ import { ProjectDetailPage } from "../pages/project-detail/ProjectDetailPage";
 import { ProjectFormPage } from "../pages/project-form/ProjectFormPage";
 import { ReviewFormPage } from "../pages/review-form/ReviewFormPage";
 import { ReviewStartPage } from "../pages/review-form/ReviewStartPage";
+import { SuggestionPage } from "../pages/suggestion/SuggestionPage";
+import { UpdateLogFormPage } from "../pages/update-log-form/UpdateLogFormPage";
 import { RegisterPage } from "../pages/register/RegisterPage";
 import { Layout } from "./Layout";
 import { RequireAuth } from "./RequireAuth";
@@ -57,6 +59,22 @@ export const routes: RouteObject[] = [
         element: (
           <RequireAuth>
             <ReviewFormPage />
+          </RequireAuth>
+        ),
+      },
+      {
+        path: "/projects/:slug/suggestions/:id",
+        element: (
+          <RequireAuth>
+            <SuggestionPage />
+          </RequireAuth>
+        ),
+      },
+      {
+        path: "/projects/:slug/update-logs/new",
+        element: (
+          <RequireAuth>
+            <UpdateLogFormPage />
           </RequireAuth>
         ),
       },
