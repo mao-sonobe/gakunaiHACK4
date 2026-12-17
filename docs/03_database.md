@@ -430,7 +430,9 @@ IPアドレスとユーザーエージェントの生の値は保存しません
 | `ai.daily_limit_per_project` | `3` | |
 | `ai.model` | `"claude-sonnet-5-5"` | 導入時にAnthropicのドキュメントで最新のモデル名を確認する |
 | `tracking.retention_days` | `180` | |
-| `reminder.days_since_update` | `30` | |
+| `reminder.days_since_update` | `14` | 最後の活動からこの日数なにもなければ、止まりそうな作品として通知する（[08_business_rules.md](08_business_rules.md)の4.1） |
+| `reminder.interval_days` | `30` | 同じ作品への通知の間隔 |
+| `project.dormant_days` | `90` | 最後の活動からこの日数なにもなければ休止中 |
 | `mcp.per_minute` | `30` | MCP（`/api/mcp`）を1人が1分に呼べる回数 |
 | `recommend.weight_tech` | `0.5` | レビュアーの推薦で、技術の近さの重み（[10_analytics.md](10_analytics.md)の5章） |
 | `recommend.weight_few_reviews` | `0.3` | レビューの少なさの重み |
