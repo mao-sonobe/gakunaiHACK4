@@ -87,6 +87,12 @@ final class WidgetController
         return Response::noContent();
     }
 
+    public function reorderPins(Request $request): Response
+    {
+        $this->widget->reorderPins((int)$request->param('id'), $this->auth->requireCurrentUser(), $request->json());
+        return Response::noContent();
+    }
+
     public function saveOwnScreenshot(Request $request): Response
     {
         $user = $this->auth->requireCurrentUser();

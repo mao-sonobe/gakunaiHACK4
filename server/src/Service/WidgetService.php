@@ -103,6 +103,24 @@ final class WidgetService
         $this->removePin($pinId);
     }
 
+    /** PUT /reviews/{id}/pins/order：付箋を並べ替える。いまある付箋と過不足があれば受け付けない @param array<string, mixed> $user @param array<string, mixed> $b */
+    public function reorderPins(int $reviewId, array $user, array $b): void
+    {
+        $this->ownDraft($reviewId, $user);
+        $ids = array_map('intval', is_array($b['ids'] ?? null) ? array_values(array_filter($b['ids'], 'is_scalar')) : []);
+        $this->reviews->transaction(function () use ($reviewId, $ids): void {
+            $this->reviews->lockById($reviewId);
+            $current = array_map(static fn ($p) => (int)$p['id'], $this->reviews->pinsFor([$reviewId])[$reviewId] ?? []);
+            $sorted = $ids;
+            sort($sorted);
+            sort($current);
+            if ($sorted !== $current) {
+                throw new HttpException(409, 'conflict', '付箋が変わっています。画面を開き直してください');
+            }
+            $this->widget->reorderPins($reviewId, $ids);
+        });
+    }
+
     /** POST /reviews/{id}/pins/{pinId}/screenshot @param array<string, mixed> $user @param array<string, mixed>|null $file $_FILES['image'] */
     public function saveOwnScreenshot(int $reviewId, int $pinId, array $user, ?array $file): void
     {

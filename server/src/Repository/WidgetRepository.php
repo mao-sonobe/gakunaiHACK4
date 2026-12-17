@@ -135,6 +135,15 @@ final class WidgetRepository
         $this->pdo->prepare('DELETE FROM review_pins WHERE id = ?')->execute([$id]);
     }
 
+    /** @param list<int> $ids 並べたい順 */
+    public function reorderPins(int $reviewId, array $ids): void
+    {
+        $st = $this->pdo->prepare('UPDATE review_pins SET sort_order = ? WHERE id = ? AND review_id = ?');
+        foreach ($ids as $i => $id) {
+            $st->execute([$i + 1, $id, $reviewId]);
+        }
+    }
+
     public function setScreenshot(int $id, string $path): void
     {
         $this->pdo->prepare('UPDATE review_pins SET screenshot_path = ? WHERE id = ?')->execute([$path, $id]);

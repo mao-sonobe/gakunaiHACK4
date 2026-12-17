@@ -42,7 +42,10 @@ final class ReviewService
     /** @param array<string, mixed> $user @return array<string, mixed> */
     public function show(int $id, array $user): array
     {
-        return $this->presenter->forWriter($this->ownReview($id, $user));
+        return $this->presenter->forWriter($this->ownReview($id, $user)) + ['rules' => [
+            'one_fix_min' => (int)$this->settings->get('review.min_one_fix_chars', 20),
+            'edit_hours' => (int)$this->settings->get('review.edit_hours', 24),
+        ]];
     }
 
     /** 下書きの自動保存と、提出後24時間以内の編集 @param array<string, mixed> $user @param array<string, mixed> $b @return array<string, mixed> */

@@ -219,6 +219,17 @@ final class WidgetServiceTest extends ReviewTestCase
         $otherReview = (int)$this->service()->startDraft($slug, $other)['id'];
         $this->assertStatus(404, fn () => $this->widget()->deleteOwnPin($otherReview, $pinId, $other));
 
+        // 並べ替え。足りない、余分、他人のときは変えない
+        self::assertSame(['one_fix_min' => 20, 'edit_hours' => 24], $review['rules']);
+        $second = (int)$this->widget()->createOverlayPin($reviewId, $reviewer, $body)['id'];
+        $this->widget()->reorderPins($reviewId, $reviewer, ['ids' => [(string)$second, (string)$pinId]]);
+        self::assertSame([(string)$second, (string)$pinId], array_column($this->service()->show($reviewId, $reviewer)['pins'], 'id'));
+        foreach ([[$second], [$second, $second], [$second, $pinId, 999999], []] as $ids) {
+            $this->assertStatus(409, fn () => $this->widget()->reorderPins($reviewId, $reviewer, ['ids' => $ids]));
+        }
+        $this->assertStatus(404, fn () => $this->widget()->reorderPins($reviewId, $other, ['ids' => [$second, $pinId]]));
+        $this->widget()->deleteOwnPin($reviewId, $second, $reviewer);
+
         $this->widget()->deleteOwnPin($reviewId, $pinId, $reviewer);
         self::assertSame([], $this->service()->show($reviewId, $reviewer)['pins']);
         $this->pdo->exec("UPDATE reviews SET status = 'submitted' WHERE id = {$reviewId}");
