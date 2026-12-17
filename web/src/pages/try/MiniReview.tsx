@@ -57,8 +57,7 @@ export function MiniReview({ review, slug, pip: opened, work }: Props) {
   // この作品に、前に送ったレビュー。みんなのレビューのうち、自分のもの
   const community = useCommunityReviews(slug, true);
   const sent = (community.data ?? []).filter((r) => r.mine && r.id !== review.id);
-  const p = review.project;
-  // 小窓の後ろのタブも、S-09と同じ見た目（上に「学内フィードバック｜作品名」、薄い灰色の地）にそろえる
+  // 小窓の後ろのタブも、S-09と同じ見た目（上に「学内フィードバック｜作品名」、薄い灰色の地）にそろえる。作品名はリンクにしない
   return (
     <div className="min-h-screen bg-gray-50 font-sans leading-body text-gray-900">
       <header className="border-b border-gray-200">
@@ -67,19 +66,8 @@ export function MiniReview({ review, slug, pip: opened, work }: Props) {
           <span aria-hidden="true" className="text-gray-300">
             ｜
           </span>
-          {p ? (
-            <a
-              href={p.deploy_url}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="flex min-h-11 min-w-0 items-center gap-1 font-bold hover:underline"
-            >
-              <span className="truncate">{title}</span>
-              <Icon name="external" size={13} />
-            </a>
-          ) : (
-            <span className="truncate font-bold">{title}</span>
-          )}
+          {/* 作品を開くのは小窓の「作品を開く」だけにする */}
+          <span className="truncate font-bold">{title}</span>
         </div>
       </header>
       <main
