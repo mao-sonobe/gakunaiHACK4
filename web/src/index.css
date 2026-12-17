@@ -1,0 +1,70 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+html {
+  font-size: 16px;
+}
+
+h1,
+h2,
+h3 {
+  font-feature-settings: "palt";
+  letter-spacing: 0.02em;
+  text-wrap: balance;
+  word-break: auto-phrase;
+}
+
+:focus-visible {
+  outline: 3px solid theme("colors.brand.DEFAULT");
+  outline-offset: 2px;
+}
+
+@layer components {
+  /* 白いカード。作品、レビュー、一覧の1件に使う */
+  .card {
+    @apply rounded-lg border border-gray-200 bg-white;
+  }
+  /* 付箋。届いた声に使う */
+  .note {
+    @apply rounded bg-note-pale px-4 py-3;
+  }
+  .btn {
+    @apply inline-flex min-h-11 items-center justify-center gap-2 rounded px-5 py-2 text-center font-bold transition-colors disabled:cursor-not-allowed disabled:opacity-50;
+  }
+  .btn-ink {
+    @apply bg-ink text-white hover:bg-ink-soft;
+  }
+  .btn-brand {
+    @apply bg-brand text-white hover:bg-brand-dark;
+  }
+  .btn-outline {
+    @apply border border-gray-300 bg-white text-ink hover:border-ink;
+  }
+  .link {
+    @apply text-brand underline underline-offset-4 hover:text-brand-dark;
+  }
+  .field {
+    @apply min-h-11 w-full rounded border border-gray-400 bg-white px-3.5 py-2.5;
+  }
+  .field[aria-invalid="true"] {
+    @apply border-danger;
+  }
+  .pill {
+    @apply inline-flex items-center rounded-full bg-gray-100 px-2.5 py-0.5 text-xs text-gray-700;
+  }
+  /* 下線のタブ */
+  .tab {
+    @apply -mb-px min-h-11 whitespace-nowrap border-b-[3px] border-transparent px-1.5 text-gray-600 hover:text-ink;
+  }
+  .tab[aria-pressed="true"],
+  .tab[aria-selected="true"] {
+    @apply border-ink font-bold text-ink;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+  }
+}

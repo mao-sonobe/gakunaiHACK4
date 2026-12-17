@@ -2,7 +2,7 @@
 
 ## 1. 共通ルール
 
-- ベースURL：`https://<先生のサーバー>/<設置パス>/api`
+- ベースURL：`https://<platform>/<設置パス>/api`
 - リクエストとレスポンスはJSON（`Content-Type: application/json; charset=utf-8`）。画像のアップロードだけ`multipart/form-data`
 - 日時はISO 8601のUTC（`2026-12-15T03:00:00.000Z`）
 - IDは数値ですが、JSONでは文字列で返します（JavaScriptの数値の精度対策）
@@ -11,7 +11,7 @@
 ### 認証
 
 - プラットフォームの画面からの呼び出しは、セッションCookie（`fbp_sid`、`HttpOnly`、`Secure`、`SameSite=Lax`）で認証します
-- 状態を変えるリクエスト（POST、PATCH、PUT、DELETE）には`X-CSRF-Token`ヘッダーが必要です。トークンは`GET /api/auth/me`で受け取ります
+- 状態を変えるリクエスト（POST、PATCH、PUT、DELETE）には`X-CSRF-Token`ヘッダーが必要です。トークンは`GET /api/auth/me`で受け取ります。Cookieを使わない`/api/widget/*`と`/api/mcp`は対象外です
 - ウィジェットからの呼び出しは、Cookieを使わず、`widget_key`とレビュー用トークンで識別します（[06_widget.md](06_widget.md)）
 
 ### レスポンスの形
@@ -63,7 +63,7 @@
 | POST | `/projects/{slug}/images` | 作者 | スクリーンショットの追加 |
 | DELETE | `/projects/{slug}/images/{id}` | 作者 | |
 | POST | `/projects/{slug}/invites` | owner | メンバー招待 |
-| POST | `/invites/{token}/accept` | 要 | 招待を受ける |
+| POST | `/invites/{token}/accept` | 要 | 招待を受ける。招待したメールアドレスと同じアカウントだけが受けられる（違うときは404） |
 | DELETE | `/projects/{slug}/members/{userId}` | owner | メンバーを外す |
 | GET | `/projects/{slug}/widget` | 作者 | 埋め込みコードと接続状況 |
 | PUT | `/projects/{slug}/origins` | 作者 | 許可するオリジンの設定 |
@@ -82,6 +82,10 @@
 | GET | `/me/reviews` | 要 | 自分が書いたレビュー |
 | GET | `/me/projects` | 要 | 自分の作品 |
 | GET | `/me/unlock-status` | 要 | 作品ごとの解放状況 |
+| GET | `/me/mcp-tokens` | 要 | 自分のClaudeからつなぐトークンの一覧 |
+| POST | `/me/mcp-tokens` | 要 | トークンの発行（生の値はこのときだけ返す） |
+| DELETE | `/me/mcp-tokens/{id}` | 要 | トークンの取り消し |
+| POST | `/mcp` | 個人用トークン | MCP（[07_ai.md](07_ai.md)の9章）。Cookieは見ない |
 | GET | `/recommendations/review-targets` | 要 | レビューを待っている作品 |
 | GET | `/projects/{slug}/update-logs` | 任意 | 更新ログ一覧 |
 | POST | `/projects/{slug}/update-logs` | 作者 | 更新ログの投稿 |
@@ -107,7 +111,7 @@
 | GET | `/admin/settings` | 運営 | |
 | PATCH | `/admin/settings` | 運営 | |
 | GET | `/admin/export/{table}` | 運営 | CSVの書き出し |
-| GET | `/cron/run?key=...` | 鍵 | 定期処理（cronから呼ぶ） |
+| POST | `/cron/run` | 鍵 | 定期処理（共用サーバーに移したときに、外から呼ぶ）。鍵は`Authorization: Bearer`で送る（URLに入れるとアクセスログに残るため） |
 
 ## 3. 主なエンドポイントの詳細
 
@@ -130,7 +134,7 @@
 | 名前 | 値 | 説明 |
 | --- | --- | --- |
 | `sort` | `new`（既定）、`needs_review`、`recently_updated` | |
-| `tag` | タグのslug（複数可：`tag=react&tag=fastapi`） | |
+| `tag` | タグのslug（複数可：`tag=react&tag=fastapi`、`tag=react,fastapi`） | 並べたタグをすべて含む作品だけを返す。10個まで |
 | `origin` | `hackathon`など | |
 | `q` | 文字列 | 作品名と概要の部分一致 |
 
@@ -171,8 +175,9 @@
 }
 ```
 
-- `deploy_url`：`https://`で始まること。登録時に、そのオリジンを`project_origins`に自動で入れる
-- `repo_url`：`https://github.com/{owner}/{repo}`の形のみ。GitHub APIで公開かを確認し、非公開なら422（`fields.repo_url = "公開リポジトリのみ登録できます"`）
+- `deploy_url`：`https://`で始まること。登録時に、そのオリジンを`project_origins`に自動で入れる。`PATCH`で変えたときは、前の`deploy_url`のオリジンを新しいものに入れ替える（手放したドメインから送られないように）
+- 作品名からslugを作る。画面のパスと重なる`new`は使わず、後ろに文字を足す
+- `repo_url`：`https://github.com/{owner}/{repo}`の形のみ。GitHub APIで公開かを確認し、非公開か見つからないなら422（`fields.repo_url = "公開リポジトリのみ登録できます"`）。GitHubにつながらないときは登録を止めない
 - 成功：201。`slug`と`widget_key`を含めて返す
 
 ### GET /projects/{slug}/reviews
@@ -254,9 +259,70 @@
 
 ### POST /projects/{slug}/suggestions
 
-- 1作品1日3回まで（429）
+- 1作品1日3回まで（429）。回数の数え方と月の費用の上限は[07_ai.md](07_ai.md)の7章
+- 上限に達したときは429で、`Retry-After`に翌日の0時（日本時間）か翌月の1日までの秒数を入れる。`error.message`は、1日の上限なら「この作品の今日の改善提案の回数を使い切りました」、月の上限なら「今月はAIの利用上限に達しました」
 - 解放済みのレビューが0件なら422（`"解放済みのレビューがありません"`）
 - レスポンス：202と`{ "id": "45", "status": "queued" }`。画面は`GET /suggestions/45`を3秒おきに呼んで、`done`か`failed`になるまで待つ
+
+### GET /projects/{slug}/suggestions
+
+新しい順に最大20件。1件の形は`GET /suggestions/{id}`と同じです。
+
+```json
+{
+  "data": [ { "id": "45", "status": "done", "...": "..." } ],
+  "meta": { "remaining_today": 2, "limit_reason": null }
+}
+```
+
+- `remaining_today`：今日あと何回頼めるか（0以上）
+- `limit_reason`：頼めない理由。`null`（頼める）、`"daily"`（今日の回数を使い切った）、`"monthly"`（月の費用の上限に達した）。`"monthly"`のときは`remaining_today`も0にする。画面はこれを見て、ボタンを押せなくし、[07_ai.md](07_ai.md)の8章の文言を出す
+
+### GET /suggestions/{id}
+
+```json
+{
+  "data": {
+    "id": "45",
+    "status": "done",
+    "created_at": "2026-12-16T03:00:00.000Z",
+    "review_count": 5,
+    "file_count": 12,
+    "repo_read": true,
+    "failure_reason": null,
+    "overall": "登録まわりで迷う人が多いので、まず登録後の表示を直すのがよさそうです",
+    "items": [
+      {
+        "id": "301",
+        "rank": 1,
+        "title": "登録後に完了メッセージを出す",
+        "rationale": "...",
+        "evidence_review_ids": ["88"],
+        "evidence_behavior": "...",
+        "consistency": "consistent",
+        "consistency_note": null,
+        "related_files": ["src/pages/Register.tsx"],
+        "steps": ["..."],
+        "prompt": "...",
+        "effort": "S",
+        "decision": null
+      }
+    ]
+  }
+}
+```
+
+- `review_count`、`file_count`：プロンプトに入れたレビューとファイルの数（`ai_suggestions.input_summary`から）。入力を集め終わるまで（`queued`のあいだ）は`null`
+- `repo_read`：GitHubのリポジトリを読めたか。`false`なら、画面は「リポジトリを読めなかったので、ファイルの指定はありません」と出す（[07_ai.md](07_ai.md)の8章）。入力を集め終わるまでは`null`
+- `failure_reason`：`failed`のときの理由。`"ai_unavailable"`（AIのサービスにつながらなかった）か`"invalid_output"`（直してもらっても出力が壊れていた）。どちらも回数は消費しない。それ以外のときは`null`。`ai_suggestions.error`の中身（調査用）は返さない
+- `items`：`done`のときだけ入る。中身は[07_ai.md](07_ai.md)の4.3の形に、`id`、`rank`（1が最優先）、`decision`を足したもの。並びは`rank`の順
+- `decision`：`null`（まだ決めていない）、`"adopted"`（採用）、`"skipped"`（見送り）。DBの`ai_suggestion_items.decision`の`none`は`null`で返す
+
+### PATCH /suggestion-items/{id}
+
+- 本文：`{ "decision": "adopted" }`。`"adopted"`、`"skipped"`、`null`（決めたのを取り消す）のどれか
+- 決めた日時を`decided_at`に入れる（`null`にしたら消す）
+- レスポンス：更新した1件（`GET /suggestions/{id}`の`items`の1件と同じ形）
 
 ### GET /projects/{slug}/insights
 
@@ -291,7 +357,7 @@
 ### POST /widget/session
 
 ```json
-{ "widget_key": "c0a8...", "session_uid": "7f1c...", "page_path": "/", "viewport": [390, 844], "device_type": "mobile", "consent": "granted" }
+{ "widget_key": "c0a8...", "review_token": "Zx...", "session_uid": "7f1c...", "page_path": "/", "viewport": [390, 844], "device_type": "mobile", "consent": "granted" }
 ```
 
 レスポンス：
@@ -307,7 +373,10 @@
 ```json
 {
   "widget_key": "c0a8...",
+  "review_token": "Zx...",
   "session_uid": "7f1c...",
+  "viewport": [390, 844],
+  "device_type": "mobile",
   "events": [
     { "t": "pageview", "path": "/register", "at": 1797303600123 },
     { "t": "click", "path": "/register", "sel": "form > button.primary", "x": 0.512, "y": 0.874, "at": 1797303605456 },
@@ -320,6 +389,10 @@
 - 1リクエスト最大50件。それを超える分は捨てる
 - `at`が現在時刻から24時間以上ずれていたら捨てる
 - 応答は204。DBへの書き込みは1回のまとめたINSERTにする
+- ページを離れるときは`navigator.sendBeacon`で`text/plain`として送る（プリフライトを避けるため）。サーバーは`Content-Type`によらず本文をJSONとして読む
+- `review_token`が有効なら、そのセッションをレビューと結びつける（作者がレビューを読むときの`behavior`になる）
+- パスにクエリやハッシュが付いていたら落とす。種類が違うもの、`scroll`の深さが25・50・75・100以外のものは捨てる
+- 作品の`tracking_enabled`が0なら、何も保存せず204を返す
 
 ### POST /widget/pins
 
@@ -332,8 +405,14 @@
   "el_ratio": [0.4, 0.6],
   "page_xy": [120, 640],
   "viewport": [390, 844],
+  "scroll_xy": [0, 300],
   "comment": "ここを押しても反応がない"
 }
 ```
 
-レスポンス：201と`{ "id": "301" }`。スクリーンショットは`POST /widget/pins/301/screenshot`に`multipart/form-data`（`image/jpeg`、1MB以下）で別に送ります。
+レスポンス：201と`{ "id": "301" }`。スクリーンショットは`POST /widget/pins/301/screenshot`に`multipart/form-data`（`image/jpeg`、1MB以下）で別に送ります。フォームには`widget_key`と`review_token`も入れます。
+
+- `review_token`は、`POST /projects/{slug}/review-sessions`で出したトークン。ウィジェットからの呼び出しは、すべてこれと`widget_key`とOriginで確かめます
+- `scroll_xy`は貼ったときのスクロール位置。スクリーンショット（見えている範囲）の上に付箋の丸を重ねるのに使います
+- `/widget/*`は、作品に登録されたオリジンにだけCORSのヘッダーを返します。エラーのときも付けるので、ウィジェットは理由を読めます
+- 付箋の画像は`GET /api/files/pins/{id}.jpg`で返します。見られるのは、書いた本人と、そのレビューが解放されている作品の作者だけです

@@ -1,0 +1,14 @@
+body { margin: 0; font: 16px/1.7 system-ui, sans-serif; background: #fff8f0; color: #3b2f2f; }
+.app { max-width: 960px; margin: 0 auto; padding: 16px; }
+.top { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; }
+.top h1 { margin: 0; color: #b5541c; }
+.tab, .like, .primary { border: 0; border-radius: 8px; padding: 8px 14px; font-size: 15px; cursor: pointer; background: #f3d9c4; }
+.primary { background: #b5541c; color: #fff; }
+.cards { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 16px; }
+.card { background: #fff; border-radius: 12px; padding: 12px; box-shadow: 0 2px 8px rgba(0,0,0,.08); }
+.card img { width: 100%; border-radius: 8px; display: block; }
+.card h2 { margin: 8px 0 0; font-size: 20px; }
+.meta { color: #8a6f5c; margin: 0; }
+.form { display: grid; gap: 12px; max-width: 480px; background: #fff; padding: 16px; border-radius: 12px; }
+.form label { display: grid; gap: 4px; }
+.form input, .form textarea { font: inherit; padding: 8px; border: 1px solid #d8c3b2; border-radius: 6px; }

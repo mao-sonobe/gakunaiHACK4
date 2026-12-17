@@ -7,7 +7,7 @@ gakunaiHACK4/
 ├── CLAUDE.md                 # Claudeで作業するときの決まり
 ├── README.md
 ├── docs/                     # 設計書（このフォルダ）
-├── server/                   # PHP（先生のサーバーに置くもの）
+├── server/                   # PHP（web、worker、schedulerのコンテナで動く）
 │   ├── public/               # 公開ディレクトリになる
 │   │   ├── index.php         # /api/* の入口
 │   │   ├── .htaccess
@@ -60,7 +60,7 @@ gakunaiHACK4/
 
 ```bash
 cp server/config/config.sample.php server/config/config.php   # 値を埋める
-docker compose up -d          # php:8.2-apache（:8080）と mariadb:10.6（:3306）
+docker compose up -d          # php:8.2-apache（:8080）とmariadb:10.6（ホストには出さない。コンテナからdb:3306）
 make migrate                  # マイグレーション
 make seed                     # タグ、運営アカウント、サンプル作品
 cd web && npm install && npm run dev       # :5173、/api は :8080 に転送
@@ -69,10 +69,10 @@ cd widget && npm install && npm run dev    # :5174、examples/ のサンプル�
 
 `web`のVite開発サーバーは`/api`を`http://localhost:8080`に転送します（`vite.config.ts`の`server.proxy`）。
 
-### 2.3 先生のサーバーに合わせる
+### 2.3 本番に合わせる
 
-- DockerのPHPのバージョンは、先生のサーバーのバージョンに合わせて`docker/php/Dockerfile`で変えます
-- 先生のサーバーで有効なPHPの拡張（`pdo_mysql`、`mbstring`、`gd`、`curl`、`json`、`fileinfo`）だけを入れます。使えない拡張に頼るコードを書かないためです
+- 手元は`docker/php/Dockerfile`（ソースをマウントする）、本番（EC2）は`docker/php/Dockerfile.prod`（ソースをイメージに入れる）を使います。PHPのバージョンと拡張はそろえます
+- PHPの拡張は一般的なもの（`pdo_mysql`、`mbstring`、`gd`、`curl`、`json`、`fileinfo`）だけにします。共用サーバーに移すことになっても動くようにするためです
 
 ## 3. コーディング規約
 
@@ -110,6 +110,8 @@ cd widget && npm install && npm run dev    # :5174、examples/ のサンプル�
 
 ## 4. Gitの運用
 
+Issueの書き方と、作業を始める前にすることは[CONTRIBUTING.md](../CONTRIBUTING.md)にあります。
+
 - `main`には直接コミットしない。作業は必ずブランチを切る
 - ブランチ名：`feat/<内容>`、`fix/<内容>`、`docs/<内容>`、`chore/<内容>`（例：`feat/review-unlock`）
 - コミットメッセージ：日本語でよい。1行目に何をしたか（例：`レビューの解放判定を追加`）
@@ -132,19 +134,12 @@ cd widget && npm install && npm run dev    # :5174、examples/ のサンプル�
 ## 6. ビルドとデプロイ
 
 ```bash
-make build    # web と widget をビルドし、server/ と合わせて dist/ にまとめる
-make package  # dist/ を zip にする（SFTPで上げる用）
+make build    # webとwidgetをビルドし、server/public/に入れる（手元で確かめるとき）
 ```
 
-`dist/`の中身：
+本番では、`docker/php/Dockerfile.prod`の中で同じビルドをします。サーバーに`dist/`を送る必要はありません。共用サーバーに移すときは、`server/`をSFTPで上げ、`public/`だけを公開ディレクトリに、ほか（`src`、`migrations`、`bin`、`vendor`、`config`、`storage`）はその外に置きます。
 
-```
-dist/
-├── public/   # → サーバーの公開ディレクトリへ
-└── app/      # → 公開ディレクトリの外へ（src, migrations, bin, vendor, config.sample.php）
-```
-
-デプロイの手順は、先生のサーバーの条件（SSH、cron、Composer）が分かってから`README.md`に書きます。
+デプロイの手順は[02_architecture.md](02_architecture.md)の5.2です。EC2の条件（6章）が分かったら`README.md`に詳しく書きます。
 
 ## 7. ログ
 

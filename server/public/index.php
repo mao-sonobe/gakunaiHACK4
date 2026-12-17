@@ -1,0 +1,192 @@
+<?php
+
+declare(strict_types=1);
+
+// すべての /api/* の入口（docs/02_architecture.mdの5.1）
+use Fbp\Controller\AuthController;
+use Fbp\Controller\MemberController;
+use Fbp\Controller\RepoController;
+use Fbp\Controller\ReviewController;
+use Fbp\Controller\WidgetController;
+use Fbp\Controller\FileController;
+use Fbp\GitHub\HttpGitHubClient;
+use Fbp\Controller\ProjectController;
+use Fbp\Controller\SystemController;
+use Fbp\Http\App;
+use Fbp\Http\Csrf;
+use Fbp\Http\HttpException;
+use Fbp\Http\Request;
+use Fbp\Http\Response;
+use Fbp\Http\Router;
+use Fbp\Mail\MailerFactory;
+use Fbp\Repository\InviteRepository;
+use Fbp\Repository\ProjectRepository;
+use Fbp\Repository\RepoSnapshotRepository;
+use Fbp\Repository\RateLimitRepository;
+use Fbp\Repository\UnlockRepository;
+use Fbp\Repository\WidgetRepository;
+use Fbp\Repository\BehaviorRepository;
+use Fbp\Repository\SettingsRepository;
+use Fbp\Repository\ReviewRepository;
+use Fbp\Repository\SystemRepository;
+use Fbp\Repository\UserRepository;
+use Fbp\Service\AuthService;
+use Fbp\Service\MemberService;
+use Fbp\Service\RepoSyncService;
+use Fbp\Service\PasswordPolicy;
+use Fbp\Service\ProjectService;
+use Fbp\Service\RateLimiter;
+use Fbp\Service\UnlockService;
+use Fbp\Service\WidgetService;
+use Fbp\Service\BehaviorService;
+use Fbp\Service\ReviewService;
+use Fbp\Service\ReviewPresenter;
+use Fbp\Support\Clock;
+use Fbp\Support\Config;
+use Fbp\Support\Db;
+use Fbp\Support\Logger;
+use Fbp\Support\Session;
+
+// 本番でもスタックトレース（DSNやパスワード）を画面に出さない
+ini_set('display_errors', '0');
+
+$root = dirname(__DIR__);
+is_file($root . '/vendor/autoload.php') ? require $root . '/vendor/autoload.php' : require $root . '/src/autoload.php';
+
+$clock = new Clock();
+$logger = new Logger($root . '/storage/logs', bin2hex(random_bytes(8)), $clock);
+
+try {
+    $config = Config::load($root . '/config/config.php');
+
+    $basePath = rtrim((string)$config->get('app.base_path', ''), '/');
+    $request = Request::fromGlobals($basePath . '/api');
+
+    // 最後の操作から14日（docs/09_security_privacy.mdの2章）
+    $sessionLifetime = $config->int('limits.session_lifetime_sec');
+    ini_set('session.gc_maxlifetime', (string)$sessionLifetime);
+    ini_set('session.use_strict_mode', '1');
+    // 共用の /tmpだと、ほかのアプリやcronの掃除で14日より前に消される
+    $sessionDir = $root . '/storage/sessions';
+    if (!is_dir($sessionDir) && !mkdir($sessionDir, 0700, true) && !is_dir($sessionDir)) {
+        throw new RuntimeException('セッションの保存先を作れません');
+    }
+    ini_set('session.save_path', $sessionDir);
+    // Debian系のPHPは既定で掃除をしない（gc_probability=0）。保存先を分けたので、古いファイルは自分で消す
+    ini_set('session.gc_probability', '1');
+    ini_set('session.gc_divisor', '100');
+    $cookieParams = [
+        // 空のままだとCookieにPathが付かず、URLごとに別のセッションになる
+        'path' => $basePath . '/',
+        'secure' => (bool)$config->get('app.secure_cookie', true),
+        'httponly' => true,
+        'samesite' => 'Lax',
+    ];
+    session_name('fbp_sid');
+    session_set_cookie_params(['lifetime' => $sessionLifetime] + $cookieParams);
+    if (!$request->usesSession()) {
+        $_SESSION = [];
+    } elseif (!session_start()) {
+        throw new RuntimeException('セッションを始められません');
+    }
+    // PHPは新しいセッションのときしかCookieを送らないので、ログイン中は毎回期限を延ばす（最後の操作から14日）
+    if (isset($_SESSION['user_id'])) {
+        setcookie(session_name(), session_id(), ['expires' => time() + $sessionLifetime] + $cookieParams);
+    }
+
+    $pdo = Db::connect($config->require('db'));
+    $csrf = new Csrf($_SESSION);
+    $session = new Session($_SESSION, static function (): void {
+        // 失敗したままログインさせない（セッション固定の対策が効かなくなるため）
+        if (!session_regenerate_id(true)) {
+            throw new RuntimeException('セッションIDを作り直せません');
+        }
+    });
+    $auth = new AuthService(
+        new UserRepository($pdo),
+        new RateLimiter(new RateLimitRepository($pdo), $clock),
+        $session,
+        $config,
+        $clock,
+        PasswordPolicy::fromFile($config->int('limits.password_min'), $root . '/resources/common-passwords.txt'),
+    );
+    $system = new SystemController(new SystemRepository($pdo));
+    $authController = new AuthController($auth, $csrf);
+    $projectRepository = new ProjectRepository($pdo);
+    $github = new HttpGitHubClient((string)$config->get('github.token', ''));
+    $projectController = new ProjectController(new ProjectService($projectRepository, $config, $github), $auth);
+    $settingsRepository = new SettingsRepository($pdo);
+    $unlockService = new UnlockService(new UnlockRepository($pdo), $settingsRepository);
+    $memberController = new MemberController(
+        new MemberService($projectRepository, new InviteRepository($pdo), MailerFactory::make($config, $root, $clock), $config, $clock, new RateLimiter(new RateLimitRepository($pdo), $clock), $unlockService),
+        $auth,
+    );
+    $repoController = new RepoController(
+        new RepoSyncService($projectRepository, new RepoSnapshotRepository($pdo), $github, $clock, new RateLimiter(new RateLimitRepository($pdo), $clock), $config),
+        $auth,
+    );
+
+    $reviewRepository = new ReviewRepository($pdo);
+    $reviewService = new ReviewService(
+        $reviewRepository,
+        $projectRepository,
+        new UserRepository($pdo),
+        $unlockService,
+        new ReviewPresenter($reviewRepository, $unlockService, new BehaviorRepository($pdo)),
+        $settingsRepository,
+        $config,
+        $clock,
+    );
+    $reviewController = new ReviewController($reviewService, $auth);
+    $uploadDir = $root . '/storage/uploads';
+    $widgetController = new WidgetController(new WidgetService(
+        new WidgetRepository($pdo),
+        $reviewRepository,
+        $projectRepository,
+        $reviewService,
+        new RateLimiter(new RateLimitRepository($pdo), $clock),
+        $config,
+        $clock,
+        $uploadDir,
+        new BehaviorService(new BehaviorRepository($pdo), $config, $clock),
+    ), $auth);
+    $fileController = new FileController($reviewService, $auth, $uploadDir);
+    $router = new Router();
+    $router->add('GET', '/health', [$system, 'health']);
+    $router->add('GET', '/auth/me', [$authController, 'me']);
+    $router->add('POST', '/auth/register', [$authController, 'register']);
+    $router->add('POST', '/auth/login', [$authController, 'login']);
+    $router->add('POST', '/auth/logout', [$authController, 'logout']);
+    $router->add('GET', '/tags', [$projectController, 'tags']);
+    $router->add('GET', '/projects', [$projectController, 'index']);
+    $router->add('POST', '/projects', [$projectController, 'create']);
+    $router->add('GET', '/projects/{slug}', [$projectController, 'show']);
+    $router->add('PATCH', '/projects/{slug}', [$projectController, 'update']);
+    $router->add('POST', '/projects/{slug}/invites', [$memberController, 'invite']);
+    $router->add('POST', '/projects/{slug}/repo/sync', [$repoController, 'sync']);
+    $router->add('POST', '/invites/{token}/accept', [$memberController, 'accept']);
+    $router->add('POST', '/projects/{slug}/reviews', [$reviewController, 'start']);
+    $router->add('GET', '/projects/{slug}/reviews', [$reviewController, 'index']);
+    $router->add('GET', '/reviews/{id}', [$reviewController, 'show']);
+    $router->add('PATCH', '/reviews/{id}', [$reviewController, 'update']);
+    $router->add('POST', '/reviews/{id}/submit', [$reviewController, 'submit']);
+    $router->add('DELETE', '/reviews/{id}', [$reviewController, 'delete']);
+    $router->add('GET', '/me/unlock-status', [$reviewController, 'unlockStatus']);
+    $router->add('POST', '/projects/{slug}/review-sessions', [$widgetController, 'startSession']);
+    $router->add('GET', '/files/pins/{name}', [$fileController, 'pin']);
+    foreach (['/widget/session', '/widget/events', '/widget/pins', '/widget/pins/{id}', '/widget/pins/{id}/screenshot'] as $path) {
+        $router->add('OPTIONS', $path, [$widgetController, 'preflight']);
+    }
+    $router->add('POST', '/widget/session', [$widgetController, 'session']);
+    $router->add('POST', '/widget/events', [$widgetController, 'events']);
+    $router->add('POST', '/widget/pins', [$widgetController, 'createPin']);
+    $router->add('DELETE', '/widget/pins/{id}', [$widgetController, 'deletePin']);
+    $router->add('POST', '/widget/pins/{id}/screenshot', [$widgetController, 'screenshot']);
+    $router->add('DELETE', '/projects/{slug}/members/{userId}', [$memberController, 'remove']);
+
+    (new App($router, $csrf, $logger))->handle($request)->send();
+} catch (Throwable $e) {
+    // 設定の読み込みやDBの接続で失敗しても、JSONのserver_errorを返す（詳細はログにだけ出す）
+    $logger->error('bootstrap_failed', ['error' => $e::class, 'message' => $e->getMessage()]);
+    Response::fromException(HttpException::serverError())->send();
+}

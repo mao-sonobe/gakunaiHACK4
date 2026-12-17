@@ -1,0 +1,164 @@
+# プルリクエストごとに、秘密の混入チェックとテストを流す
+# まだないフォルダ（web/、server/ など）の検査は飛ばし、できたら自動で動き出す
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pull-requests: read
+
+env:
+  # docs/06_widget.md：widget.jsは圧縮後30KB以下
+  WIDGET_MAX_BYTES: 30720
+  # CLAUDE.md：PHP 8.1以上。先生のサーバーのバージョンが分かったら合わせる
+  PHP_VERSION: "8.1"
+  NODE_VERSION: "20"
+
+jobs:
+  secrets:
+    name: 秘密の混入チェック
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: 入れてはいけないファイルがないか
+        run: |
+          found=$(git ls-files | grep -E '(^|/)config\.php$|(^|/)\.env(\..+)?$|\.sql\.gz$' | grep -vE '(^|/)\.env\.example$' || true)
+          if [ -n "$found" ]; then
+            echo "::error::次のファイルはリポジトリに入れません（docs/09_security_privacy.md の7章）"
+            echo "$found"
+            exit 1
+          fi
+
+      - name: APIキーなどの文字列がないか
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  widget:
+    name: widget
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: widget
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: widget/ があるか
+        id: has
+        working-directory: .
+        run: echo "found=$([ -f widget/package-lock.json ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+
+      - if: steps.has.outputs.found == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: widget/package-lock.json
+
+      - if: steps.has.outputs.found == 'true'
+        run: npm ci
+
+      - name: 型チェック
+        if: steps.has.outputs.found == 'true'
+        run: npm run typecheck --if-present
+
+      - name: テスト
+        if: steps.has.outputs.found == 'true'
+        run: npm test
+
+      - name: ビルド
+        if: steps.has.outputs.found == 'true'
+        run: npm run build
+
+      - name: widget.js の大きさ
+        if: steps.has.outputs.found == 'true'
+        working-directory: .
+        run: |
+          size=$(wc -c < server/public/widget.js)
+          echo "widget.js: ${size} バイト（上限 ${WIDGET_MAX_BYTES}）"
+          if [ "$size" -gt "$WIDGET_MAX_BYTES" ]; then
+            echo "::error::widget.js が上限を超えています（${size} > ${WIDGET_MAX_BYTES}）"
+            exit 1
+          fi
+
+  web:
+    name: web
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: web/ があるか
+        id: has
+        working-directory: .
+        run: echo "found=$([ -f web/package-lock.json ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+
+      - if: steps.has.outputs.found == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - if: steps.has.outputs.found == 'true'
+        run: npm ci
+
+      - name: lint
+        if: steps.has.outputs.found == 'true'
+        run: npm run lint --if-present
+
+      - name: テスト
+        if: steps.has.outputs.found == 'true'
+        run: npm test --if-present
+
+      - name: ビルド
+        if: steps.has.outputs.found == 'true'
+        run: npm run build
+
+  php:
+    name: PHP
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: PHPのファイルがあるか
+        id: has
+        run: |
+          echo "files=$(git ls-files '*.php' | grep -v '/vendor/' | wc -l | tr -d ' ')" >> "$GITHUB_OUTPUT"
+          echo "composer=$([ -f server/composer.json ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+
+      - if: steps.has.outputs.files != '0'
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ env.PHP_VERSION }}
+          extensions: pdo_mysql, mbstring, gd, curl, json, fileinfo
+          tools: composer
+
+      - name: 構文チェック
+        if: steps.has.outputs.files != '0'
+        run: |
+          status=0
+          for f in $(git ls-files '*.php' | grep -v '/vendor/'); do
+            php -l "$f" > /dev/null || status=1
+          done
+          exit $status
+
+      - name: composer install
+        if: steps.has.outputs.composer == 'true'
+        working-directory: server
+        run: composer install --no-interaction --no-progress
+
+      - name: PHPUnit
+        if: steps.has.outputs.composer == 'true' && hashFiles('server/vendor/bin/phpunit') != ''
+        working-directory: server
+        run: vendor/bin/phpunit
