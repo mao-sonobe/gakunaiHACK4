@@ -93,12 +93,40 @@ describe("S-19 プレビューの上で付箋を貼る", () => {
     const sent = body(calls.find((c) => c.key === "POST /reviews/120/pins")!.init);
     expect(sent).toMatchObject({ comment: "保存ボタンが見つからない", page_path: "/recipes/new" });
     expect(sent.xy).toHaveLength(2);
-    expect(sent.viewport).toHaveLength(2);
+    // 枠の幅ではなく、作品に見せているパソコンの画面の大きさを送る
+    expect(sent.viewport).toEqual([1280, 800]);
 
     const list = await screen.findByRole("region", { name: "貼った付箋（2枚）" });
     expect(within(list).getByText("保存ボタンが見つからない")).toBeInTheDocument();
     // 外せるのは、この画面で貼った付箋だけ
     expect(within(list).getAllByRole("button", { name: /外す/ })).toHaveLength(1);
+  });
+
+  it("スマホに切り替えると、作品にはスマホの大きさの画面として見せる", async () => {
+    const calls = mockFetch({
+      "GET /auth/me": loggedIn,
+      "GET /reviews/120": () => ({ status: 200, body: { data: draft } }),
+      "POST /reviews/120/pins": () => ({ status: 201, body: { data: { id: "9" } } }),
+    });
+    renderAt("/reviews/120/preview");
+    expect(
+      await screen.findByText("パソコンの画面（1280×800）で表示しています"),
+    ).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "スマホ" }));
+    expect(screen.getByText("スマホの画面（390×844）で表示しています")).toBeInTheDocument();
+    const frame = screen.getByTitle("おふくろの味（作品の画面）");
+    expect(frame.parentElement).toHaveStyle({ width: "390px", height: "844px" });
+
+    await userEvent.click(screen.getByRole("button", { name: "付箋を貼る" }));
+    fireEvent.click(screen.getByRole("button", { name: /ここに付箋を貼る/ }), { detail: 0 });
+    await userEvent.type(await screen.findByLabelText(/気になったこと/), "文字が小さい");
+    await userEvent.click(screen.getByRole("button", { name: "貼る" }));
+    await waitFor(() => expect(calls.some((c) => c.key === "POST /reviews/120/pins")).toBe(true));
+    // キーボードで貼ると、画面のまんなか
+    expect(body(calls.find((c) => c.key === "POST /reviews/120/pins")!.init)).toMatchObject({
+      xy: [195, 422],
+      viewport: [390, 844],
+    });
   });
 
   it("サーバーのエラーは入力欄の下に出し、入力は残す", async () => {
