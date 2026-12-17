@@ -98,6 +98,20 @@ describe("S-19 上から付箋を貼る", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("自分の作品はレビューできません");
   });
 
+  it.each(["/projects/ofukuro/try", "/projects/ofukuro/review"])(
+    "StrictModeでも先へ進み、下書きは1回だけ作る（%s）",
+    async (path) => {
+      const calls = mockFetch({
+        "GET /auth/me": loggedIn,
+        "POST /projects/ofukuro/reviews": () => ({ status: 201, body: { data: draft([]) } }),
+        "GET /reviews/120": () => ({ status: 200, body: { data: draft([]) } }),
+      });
+      renderAt(path, { strict: true });
+      await waitFor(() => expect(calls.some((c) => c.key === "GET /reviews/120")).toBe(true));
+      expect(calls.filter((c) => c.key === "POST /projects/ofukuro/reviews")).toHaveLength(1);
+    },
+  );
+
   it("枠に出せるURLにする", () => {
     expect(frameUrl("http://a.example/")).toBeNull();
     expect(frameUrl("よくない")).toBeNull();

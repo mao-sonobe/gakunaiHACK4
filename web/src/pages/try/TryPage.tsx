@@ -9,23 +9,17 @@ import { frameUrl } from "../../features/overlay/frame";
 import { useOverlayPins } from "../../features/overlay/useOverlayPins";
 import { useTabShot } from "../../features/overlay/useTabShot";
 import { pinRatio } from "../../features/reviews/PinPlace";
-import { useReview, useStartReview } from "../../features/reviews/useReviews";
+import { useReview, useStartedReview } from "../../features/reviews/useReviews";
 import { formMessage } from "../../lib/errors";
 
 /** S-19 作品を枠の中に出し、上から付箋を貼る。作品にスクリプトを入れていなくても使える */
 export function TryPage() {
   const { slug = "" } = useParams();
-  const start = useStartReview(slug);
-  const started = useRef(false);
-  useEffect(() => {
-    if (started.current) return;
-    started.current = true;
-    start.mutate();
-  }, [start]);
-  const { data: review, error } = useReview(start.data?.id);
+  const { draft, error: startError } = useStartedReview(slug);
+  const { data: review, error } = useReview(draft?.id);
 
   if (review) return <Overlay review={review} slug={slug} />;
-  const failure = start.error ?? error;
+  const failure = startError ?? error;
   return (
     <main className="flex min-h-screen flex-col items-start gap-4 bg-gray-50 p-6 font-sans leading-body text-ink">
       {failure ? <FormAlert message={formMessage(failure)} /> : <p>作品を開いています</p>}
