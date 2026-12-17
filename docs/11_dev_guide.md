@@ -69,6 +69,15 @@ cd widget && npm install && npm run dev    # :5174、examples/ のサンプル�
 
 `web`のVite開発サーバーは`/api`を`http://localhost:8080`に転送します（`vite.config.ts`の`server.proxy`）。
 
+### 2.2.1 GoogleとGitHubのログインを使うとき
+
+IDと秘密を`server/config/config.php`の`oauth`に入れると、ログイン画面にボタンが出ます。入れなければ、メールアドレスとパスワードだけで動きます。
+
+- Google：Google Cloudの「APIとサービス」→「認証情報」→「OAuthクライアントID」→ウェブアプリケーション。承認済みのリダイレクトURIに`<app.url>/api/auth/google/callback`
+- GitHub：Settings →「Developer settings」→「OAuth Apps」→「New OAuth App」。Authorization callback URLに`<app.url>/api/auth/github/callback`
+
+`app.url`は、ブラウザで開くときのURLと同じにします。
+
 ### 2.3 本番に合わせる
 
 - 手元は`docker/php/Dockerfile`（ソースをマウントする）、本番（EC2）は`docker/php/Dockerfile.prod`（ソースをイメージに入れる）を使います。PHPのバージョンと拡張はそろえます

@@ -14,6 +14,7 @@ use Fbp\Support\Session;
 final class AuthService
 {
     private const USER_KEY = 'user_id';
+    private const VERSION_KEY = 'auth_version';
     /** users.display_nameの列の長さ（VARCHAR(50)）。設定がこれより大きくても、保存できない長さは通さない */
     private const DISPLAY_NAME_COLUMN = 50;
 
@@ -97,7 +98,9 @@ final class AuthService
     public function currentUser(): ?array
     {
         $id = $this->session->get(self::USER_KEY);
-        return is_int($id) ? $this->users->findById($id) : null;
+        $user = is_int($id) ? $this->users->findById($id) : null;
+        // 持ち主の確認でアカウントを取り戻したあとは、前のセッションを使わせない
+        return $user !== null && (int)$user['auth_version'] === (int)$this->session->get(self::VERSION_KEY) ? $user : null;
     }
 
     /** @return array<string, mixed> */
@@ -166,10 +169,19 @@ final class AuthService
         return $user;
     }
 
+    /** 外部のサービスで本人を確かめたあとのログイン @return array<string, mixed> */
+    public function loginVerified(int $userId): array
+    {
+        $this->users->recordLogin($userId, $this->clock->now()->format('Y-m-d H:i:s.v'), null);
+        $this->startSession($userId);
+        return $this->requireUser($userId);
+    }
+
     private function startSession(int $userId): void
     {
         $this->session->regenerate();
         $this->session->set(self::USER_KEY, $userId);
+        $this->session->set(self::VERSION_KEY, (int)$this->requireUser($userId)['auth_version']);
         // ログイン前のCSRFトークンは使わせない
         $this->session->set('csrf_token', null);
     }
@@ -180,7 +192,7 @@ final class AuthService
         return $this->users->findById($id) ?? throw new \RuntimeException('user disappeared');
     }
 
-    private function affiliationFor(string $email): string
+    public function affiliationFor(string $email): string
     {
         $domain = substr((string)strrchr($email, '@'), 1);
         $campus = array_map('strtolower', (array)$this->config->get('campus_email_domains', []));

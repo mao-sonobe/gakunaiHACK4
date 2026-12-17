@@ -12,7 +12,9 @@ use Fbp\Controller\NotificationController;
 use Fbp\Controller\AdminController;
 use Fbp\Controller\ReportController;
 use Fbp\Controller\FeedbackController;
+use Fbp\Controller\ExternalLoginController;
 use Fbp\Controller\McpController;
+use Fbp\Controller\McpOAuthController;
 use Fbp\Controller\WidgetSettingsController;
 use Fbp\Controller\WidgetController;
 use Fbp\Controller\FileController;
@@ -26,6 +28,8 @@ use Fbp\Http\Request;
 use Fbp\Http\Response;
 use Fbp\Http\Router;
 use Fbp\Mail\MailerFactory;
+use Fbp\OAuth\ProviderFactory;
+use Fbp\OAuth\StreamHttpClient;
 use Fbp\Repository\InviteRepository;
 use Fbp\Repository\ProjectRepository;
 use Fbp\Repository\RepoSnapshotRepository;
@@ -34,6 +38,8 @@ use Fbp\Repository\UnlockRepository;
 use Fbp\Repository\NotificationRepository;
 use Fbp\Repository\ReportRepository;
 use Fbp\Repository\FeedbackRepository;
+use Fbp\Repository\IdentityRepository;
+use Fbp\Repository\McpGrantRepository;
 use Fbp\Repository\McpTokenRepository;
 use Fbp\Repository\WidgetRepository;
 use Fbp\Repository\BehaviorRepository;
@@ -51,6 +57,8 @@ use Fbp\Service\UnlockService;
 use Fbp\Service\NotificationService;
 use Fbp\Service\ReportService;
 use Fbp\Service\FeedbackService;
+use Fbp\Service\ExternalLoginService;
+use Fbp\Service\McpOAuthService;
 use Fbp\Service\McpServer;
 use Fbp\Service\McpTokenService;
 use Fbp\Service\WidgetSettingsService;
@@ -130,6 +138,13 @@ try {
     );
     $system = new SystemController(new SystemRepository($pdo));
     $authController = new AuthController($auth, $csrf);
+    $externalLogin = new ExternalLoginController(
+        new ExternalLoginService(ProviderFactory::make($config, new StreamHttpClient()), new IdentityRepository($pdo), new UserRepository($pdo), $auth, $session, $config, $clock),
+        $auth,
+        $csrf,
+        $config,
+        $logger,
+    );
     $projectRepository = new ProjectRepository($pdo);
     // 開発ではstorage/mail/ に書き出し、本番はSMTP（config.phpのmail.driver）
     $mailer = MailerFactory::make($config, $root, $clock);
@@ -199,9 +214,12 @@ try {
     ), $auth);
     $fileController = new FileController($reviewService, $auth, $uploadDir);
     $mcpTokens = new McpTokenRepository($pdo);
+    $mcpOAuth = new McpOAuthService(new McpGrantRepository($pdo), new RateLimiter(new RateLimitRepository($pdo), $clock), $config, $clock);
+    $mcpOAuthController = new McpOAuthController($mcpOAuth, $auth);
     $mcpController = new McpController(
         new McpServer($projectRepository, $reviewRepository, new ReviewPresenter($reviewRepository, $unlockService, new BehaviorRepository($pdo)), new BehaviorRepository($pdo), $mcpTokens),
         new McpTokenService($mcpTokens, $config, $clock),
+        $mcpOAuth,
         $auth,
         new RateLimiter(new RateLimitRepository($pdo), $clock),
         $settingsRepository,
@@ -214,6 +232,12 @@ try {
     $router->add('POST', '/auth/register', [$authController, 'register']);
     $router->add('POST', '/auth/login', [$authController, 'login']);
     $router->add('POST', '/auth/logout', [$authController, 'logout']);
+    $router->add('GET', '/auth/providers', [$externalLogin, 'providers']);
+    $router->add('GET', '/auth/external/pending', [$externalLogin, 'pending']);
+    $router->add('POST', '/auth/external/complete', [$externalLogin, 'complete']);
+    $router->add('GET', '/auth/{provider}/start', [$externalLogin, 'start']);
+    $router->add('GET', '/auth/{provider}/callback', [$externalLogin, 'callback']);
+    $router->add('GET', '/me/identities', [$externalLogin, 'linked']);
     $router->add('GET', '/tags', [$projectController, 'tags']);
     $router->add('GET', '/projects', [$projectController, 'index']);
     $router->add('POST', '/projects', [$projectController, 'create']);
@@ -240,6 +264,16 @@ try {
     $router->add('GET', '/me/reviews', [$feedbackController, 'myReviews']);
     $router->add('POST', '/mcp', [$mcpController, 'handle']);
     $router->add('GET', '/mcp', [$mcpController, 'noStream']);
+    foreach (['', '/api/mcp'] as $suffix) {
+        $router->add('GET', $basePath . '/.well-known/oauth-protected-resource' . $suffix, [$mcpOAuthController, 'resourceMetadata']);
+        $router->add('GET', $basePath . '/.well-known/oauth-authorization-server' . $suffix, [$mcpOAuthController, 'serverMetadata']);
+    }
+    $router->add('POST', '/oauth/register', [$mcpOAuthController, 'register']);
+    $router->add('POST', '/oauth/token', [$mcpOAuthController, 'token']);
+    $router->add('GET', '/oauth/authorize', [$mcpOAuthController, 'describe']);
+    $router->add('POST', '/oauth/authorize', [$mcpOAuthController, 'decide']);
+    $router->add('GET', '/me/mcp-connections', [$mcpOAuthController, 'connections']);
+    $router->add('DELETE', '/me/mcp-connections/{id}', [$mcpOAuthController, 'disconnect']);
     $router->add('POST', '/me/mcp-tokens', [$mcpController, 'issueToken']);
     $router->add('GET', '/me/mcp-tokens', [$mcpController, 'tokens']);
     $router->add('DELETE', '/me/mcp-tokens/{id}', [$mcpController, 'revokeToken']);

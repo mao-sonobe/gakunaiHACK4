@@ -9,6 +9,7 @@ use Fbp\Http\Request;
 use Fbp\Http\Response;
 use Fbp\Repository\SettingsRepository;
 use Fbp\Service\AuthService;
+use Fbp\Service\McpOAuthService;
 use Fbp\Service\McpServer;
 use Fbp\Service\McpTokenService;
 use Fbp\Service\RateLimiter;
@@ -19,6 +20,7 @@ final class McpController
     public function __construct(
         private McpServer $server,
         private McpTokenService $tokens,
+        private McpOAuthService $oauth,
         private AuthService $auth,
         private RateLimiter $limiter,
         private SettingsRepository $settings,
@@ -37,10 +39,12 @@ final class McpController
             return Response::json(McpServer::error(null, -32600, 'Origin not allowed'), 403);
         }
         $auth = (string)($request->header('Authorization') ?? '');
-        $user = preg_match('/^Bearer\s+(\S+)$/', $auth, $m) ? $this->tokens->userFor($m[1]) : null;
+        $user = preg_match('/^Bearer\s+(\S+)$/', $auth, $m) ? ($this->tokens->userFor($m[1]) ?? $this->oauth->userFor($m[1])) : null;
         if ($user === null) {
-            return Response::json(McpServer::error(null, -32001, 'マイページで発行したトークンをAuthorization: Bearerで送ってください'), 401)
-                ->withHeaders(['WWW-Authenticate' => 'Bearer realm="gakunai-feedback"']);
+            // resource_metadataを見たアプリは、ブラウザを開いてログインと許可に進む（docs/07_ai.mdの9.6）
+            return Response::json(McpServer::error(null, -32001, 'ブラウザでログインしてつなぐか、マイページで発行したトークンをAuthorization: Bearerで送ってください'), 401)
+                ->withHeaders(['WWW-Authenticate' => 'Bearer realm="gakunai-feedback"' . ($auth === '' ? '' : ', error="invalid_token"')
+                    . ', resource_metadata="' . $this->oauth->resourceMetadataUrl() . '"']);
         }
         try {
             $this->limiter->consume('mcp:' . $user['id'], (int)$this->settings->get('mcp.per_minute', 30), 60);
