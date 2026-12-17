@@ -14,4 +14,9 @@ return [
     'tracking.retention_days' => 180,
     'reminder.days_since_update' => 30,
     'mcp.per_minute' => 30,
+    // レビュアーの推薦（docs/10_analytics.md の5章）
+    'recommend.weight_tech' => 0.5,
+    'recommend.weight_few_reviews' => 0.3,
+    'recommend.weight_recency' => 0.2,
+    'recommend.half_life_days' => 14,
 ];
