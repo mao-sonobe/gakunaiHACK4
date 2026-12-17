@@ -13,6 +13,11 @@ return [
         // 1日や1か月の区切りに使うタイムゾーン。保存する日時はUTCのまま（docs/03_database.md）
         'timezone' => 'Asia/Tokyo',
     ],
+    // 分析用の書き出し（GET /admin/export/{table}）で、IDを書き出し用のIDに置き換えるときの鍵。
+    // 本番では長いランダムな文字列にする（例：php -r 'echo bin2hex(random_bytes(32));'）。変えると、前に書き出したCSVとIDがつながらなくなる
+    'export' => [
+        'id_salt' => '',
+    ],
     'db' => [
         'dsn' => 'mysql:host=db;dbname=fbp;charset=utf8mb4',
         'user' => 'fbp',
@@ -107,6 +112,8 @@ return [
         'recommend_candidates_max' => 200,
         // 同じ人に同じ場所で同じ作品を、この秒数のうちにもう一度出したら、記録を1行にまとめる（docs/03_database.md の3.20）
         'recommend_log_dedupe_sec' => 3600,
+        // 運営ダッシュボード（GET /admin/dashboard）の計算結果を使い回す秒数（docs/10_analytics.mdの3.4）
+        'dashboard_cache_sec' => 3600,
     ],
     // メール：開発は 'file'（storage/mail/ に書き出す）、本番は 'smtp'。書かないと、本番（secure_cookieがtrue）では「メールを送れません」になる
     // 作者が見る行動ログの集計（docs/10_analytics.mdの2.1、GET /projects/{slug}/insights）
