@@ -1,0 +1,77 @@
+import { useState, type FormEvent } from "react";
+import { Link, useNavigate } from "react-router-dom";
+import { Button } from "../../components/Button";
+import { FormAlert } from "../../components/FormAlert";
+import { TextField } from "../../components/TextField";
+import { useRegister } from "../../features/auth/useAuth";
+import { fieldErrors, formMessage } from "../../lib/errors";
+
+/** S-04 登録 */
+export function RegisterPage() {
+  const register = useRegister();
+  const navigate = useNavigate();
+  const [displayName, setDisplayName] = useState("");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const errors = fieldErrors(register.error);
+
+  const onSubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    try {
+      await register.mutateAsync({ email, password, display_name: displayName });
+      navigate("/", { replace: true });
+    } catch {
+      // エラーは register.error から画面に出す
+    }
+  };
+
+  return (
+    <section className="mx-auto flex max-w-md flex-col gap-6">
+      <h1 className="text-2xl font-bold">登録</h1>
+      <p>
+        大学のメールアドレスで登録すると、すぐに使えます。卒業生の方は、ほかのアドレスで登録すると運営が確認します。
+      </p>
+      <form onSubmit={onSubmit} className="flex flex-col gap-4" noValidate>
+        <FormAlert message={formMessage(register.error)} />
+        <TextField
+          label="表示名"
+          autoComplete="nickname"
+          required
+          value={displayName}
+          onChange={(e) => setDisplayName(e.target.value)}
+          error={errors.display_name}
+          hint="レビューや作品に表示される名前です"
+        />
+        <TextField
+          label="メールアドレス"
+          type="email"
+          autoComplete="email"
+          required
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+          error={errors.email}
+        />
+        <TextField
+          label="パスワード"
+          type="password"
+          autoComplete="new-password"
+          required
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+          error={errors.password}
+          hint="よく使われるパスワードは使えません"
+        />
+        <Button type="submit" disabled={register.isPending}>
+          {register.isPending ? "登録しています" : "登録する"}
+        </Button>
+      </form>
+      <p>
+        登録済みの方は
+        <Link to="/login" className="text-brand underline">
+          ログイン
+        </Link>
+        してください。
+      </p>
+    </section>
+  );
+}

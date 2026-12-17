@@ -1,0 +1,86 @@
+import { createBrowserRouter, type RouteObject } from "react-router-dom";
+import { HomePage } from "../pages/home/HomePage";
+import { LoginPage } from "../pages/login/LoginPage";
+import { DashboardPage } from "../pages/dashboard/DashboardPage";
+import { NotFoundPage } from "../pages/not-found/NotFoundPage";
+import { ProjectDetailPage } from "../pages/project-detail/ProjectDetailPage";
+import { ProjectFormPage } from "../pages/project-form/ProjectFormPage";
+import { ReviewFormPage } from "../pages/review-form/ReviewFormPage";
+import { ReviewStartPage } from "../pages/review-form/ReviewStartPage";
+import { SuggestionPage } from "../pages/suggestion/SuggestionPage";
+import { UpdateLogFormPage } from "../pages/update-log-form/UpdateLogFormPage";
+import { RegisterPage } from "../pages/register/RegisterPage";
+import { Layout } from "./Layout";
+import { RequireAuth } from "./RequireAuth";
+
+// 画面一覧は docs/05_screens.md の1章
+export const routes: RouteObject[] = [
+  {
+    element: <Layout />,
+    children: [
+      { path: "/", element: <HomePage /> },
+      { path: "/login", element: <LoginPage /> },
+      { path: "/register", element: <RegisterPage /> },
+      {
+        path: "/projects/new",
+        element: (
+          <RequireAuth>
+            <ProjectFormPage />
+          </RequireAuth>
+        ),
+      },
+      { path: "/projects/:slug", element: <ProjectDetailPage /> },
+      {
+        path: "/projects/:slug/edit",
+        element: (
+          <RequireAuth>
+            <ProjectFormPage />
+          </RequireAuth>
+        ),
+      },
+      {
+        path: "/projects/:slug/dashboard",
+        element: (
+          <RequireAuth>
+            <DashboardPage />
+          </RequireAuth>
+        ),
+      },
+      {
+        path: "/projects/:slug/review",
+        element: (
+          <RequireAuth>
+            <ReviewStartPage />
+          </RequireAuth>
+        ),
+      },
+      {
+        path: "/reviews/:id/edit",
+        element: (
+          <RequireAuth>
+            <ReviewFormPage />
+          </RequireAuth>
+        ),
+      },
+      {
+        path: "/projects/:slug/suggestions/:id",
+        element: (
+          <RequireAuth>
+            <SuggestionPage />
+          </RequireAuth>
+        ),
+      },
+      {
+        path: "/projects/:slug/update-logs/new",
+        element: (
+          <RequireAuth>
+            <UpdateLogFormPage />
+          </RequireAuth>
+        ),
+      },
+      { path: "*", element: <NotFoundPage /> },
+    ],
+  },
+];
+
+export const router = createBrowserRouter(routes);
