@@ -5,7 +5,7 @@ import type { MyReview } from "../../api/types";
 import { FormAlert } from "../../components/FormAlert";
 import { Icon } from "../../components/Icon";
 import { PlaceMark, StickyPaper } from "../../components/StickyPaper";
-import { CommunityReviews } from "../../features/reviews/CommunityReviews";
+import { relativeTime } from "../../lib/time";
 import { useCommunityReviews } from "../../features/reviews/useReviews";
 import { ServiceName } from "../../app/Header";
 import { openMiniWindow } from "../../features/overlay/miniWindow";
@@ -98,9 +98,35 @@ export function MiniReview({ review, slug, pip: opened, work }: Props) {
             <h2 id="sent-reviews" className="font-bold">
               これまでに送ったレビュー（{sent.length}件）
             </h2>
-            <div className="rounded-2xl bg-white p-5">
-              <CommunityReviews reviews={sent} label="これまでに送ったレビュー" />
-            </div>
+            {/* 見た目は、いま書いているレビュー（S-09と同じ写真と紙の付箋）にそろえる */}
+            <ol aria-label="これまでに送ったレビュー" className="flex flex-col gap-8">
+              {sent.map((r) => {
+                const texts = [r.one_fix, r.stuck_point, r.good_point, r.free_text].filter(
+                  (t): t is string => !!t && t.trim() !== "",
+                );
+                return (
+                  <li key={r.id} className="flex flex-col gap-3">
+                    <p className="text-sm text-gray-600">
+                      {sentLabel(r.submitted_at)}
+                      {r.pins.length > 0 && `・付箋${r.pins.length}枚`}
+                    </p>
+                    {r.pins.length > 0 ? (
+                      <PinList reviewId={r.id} pins={r.pins} editable={false} />
+                    ) : (
+                      texts.length > 0 && (
+                        <StickyPaper className="max-w-sm" sheetClassName="p-5">
+                          {texts.map((t, i) => (
+                            <p key={i} className="whitespace-pre-wrap break-words font-medium">
+                              {t}
+                            </p>
+                          ))}
+                        </StickyPaper>
+                      )
+                    )}
+                  </li>
+                );
+              })}
+            </ol>
           </section>
         )}
         <Link to={`/projects/${slug}`} className="link flex items-center gap-1 self-start text-sm">
@@ -372,4 +398,11 @@ function MiniWindow({ win, review, work, blocked, onFinish }: MiniWindowProps) {
       </div>
     </div>
   );
+}
+
+/** 「2分前に送りました」。いま送ったばかりなら「たった今送りました」 */
+function sentLabel(at: string | null): string {
+  if (!at) return "送りました";
+  const when = relativeTime(at);
+  return when === "たった今" ? "たった今送りました" : `${when}に送りました`;
 }
