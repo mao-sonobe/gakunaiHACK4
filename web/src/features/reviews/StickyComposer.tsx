@@ -16,7 +16,7 @@ interface Props {
 
 /**
  * 付箋を1枚書く（docs/05_screens.md の S-19）。Figmaのコメントのように、黄色い紙にそのまま書き、
- * 右下のチェックで貼る。どの画面かは書いてもらわず、写真と場所で伝える
+ * 右下のチェックで貼る。左下の×（またはEsc）で取り消す。どの画面かは書いてもらわず、写真と場所で伝える
  */
 export function StickyComposer({ n, busy, error, onSave, onCancel, className = "" }: Props) {
   const [comment, setComment] = useState("");
@@ -59,7 +59,17 @@ export function StickyComposer({ n, busy, error, onSave, onCancel, className = "
           className="w-full resize-none border-0 bg-transparent p-0 font-medium leading-6 placeholder:text-[#8a7a3a] focus:outline-none focus:ring-0"
         />
         <FormAlert message={error} />
-        <div className="flex items-center justify-end gap-2">
+        <div className="flex items-center justify-between gap-2">
+          {/* 場所を選び直したいとき、書くのをやめたいときに戻る（Escでも同じ） */}
+          <button
+            type="button"
+            onClick={onCancel}
+            aria-label="取り消す"
+            title="取り消す"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-ink/70 hover:bg-black/5"
+          >
+            <Icon name="close" size={18} />
+          </button>
           <button
             type="submit"
             aria-label="貼る"

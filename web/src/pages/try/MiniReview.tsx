@@ -202,6 +202,14 @@ function MiniWindow({ win, review, work, blocked, onFinish }: MiniWindowProps) {
     window.focus();
   };
 
+  // 見直して送る画面へ。作品のタブは閉じ、共有も止める
+  const finish = () => {
+    workTab.current?.close();
+    workTab.current = null;
+    tab.stop();
+    onFinish();
+  };
+
   const onPick = async (e: MouseEvent<HTMLButtonElement>) => {
     const el = video.current;
     if (!el) return;
@@ -352,7 +360,7 @@ function MiniWindow({ win, review, work, blocked, onFinish }: MiniWindowProps) {
           )}
           <button
             type="button"
-            onClick={onFinish}
+            onClick={finish}
             aria-label={`付箋${pins.length}枚を見直して送る`}
             title="見直して送る"
             className={sendClass}

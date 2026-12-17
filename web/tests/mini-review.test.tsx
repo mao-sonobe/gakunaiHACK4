@@ -72,7 +72,7 @@ function fakeMiniWindow() {
     get navigator() {
       return navigator;
     },
-    open: vi.fn(() => null),
+    open: vi.fn((): Window | null => null),
     addEventListener: vi.fn(),
     removeEventListener: vi.fn(),
     close: vi.fn(),
@@ -131,6 +131,8 @@ describe("S-19 小窓の形（小窓が使えるパソコンのブラウザ）",
 
     const mini = within(pip.document.body);
     expect(mini.getByText("おふくろの味")).toBeInTheDocument();
+    const work = { close: vi.fn() };
+    vi.mocked(pip.open).mockReturnValue(work as unknown as Window);
     // 1回押すだけで、作品を開いて共有を選ぶ画面まで出す
     fireEvent.click(mini.getByRole("button", { name: "作品を開く" }));
     expect(pip.open).toHaveBeenCalledWith("http://ofukuro.example.app", "_blank");
@@ -139,7 +141,16 @@ describe("S-19 小窓の形（小窓が使えるパソコンのブラウザ）",
       expect.objectContaining({ selfBrowserSurface: "exclude", audio: false }),
     );
 
-    fireEvent.click(screenButton, { clientX: 100, clientY: 50, detail: 1 });
+    // 場所を選んでも、取り消して選び直せる
+    fireEvent.click(screenButton, { clientX: 10, clientY: 10, detail: 1 });
+    fireEvent.click(await mini.findByRole("button", { name: "取り消す" }));
+    await waitFor(() => expect(mini.queryByLabelText(/気になったこと/)).toBeNull());
+
+    fireEvent.click(await mini.findByRole("button", { name: /作品の画面/ }), {
+      clientX: 100,
+      clientY: 50,
+      detail: 1,
+    });
     fireEvent.change(await mini.findByLabelText(/気になったこと/), {
       target: { value: "文字が小さい" },
     });
@@ -155,6 +166,8 @@ describe("S-19 小窓の形（小窓が使えるパソコンのブラウザ）",
     fireEvent.click(mini.getByRole("button", { name: "付箋1枚を見直して送る" }));
     await waitFor(() => expect(router.state.location.pathname).toBe("/reviews/120/edit"));
     expect(pip.close).toHaveBeenCalled();
+    // 送る画面に戻るときは、作品のタブも閉じる
+    expect(work.close).toHaveBeenCalledTimes(1);
   });
 
   it("タブ以外を共有したら、すぐ止めて選び直してもらう", async () => {
