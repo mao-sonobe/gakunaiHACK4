@@ -27,7 +27,7 @@ export function WidgetGuidePage() {
     <article className="flex max-w-3xl flex-col gap-10">
       <h1 className="text-2xl font-extrabold">ウィジェットの入れ方</h1>
       <p>
-        作品に1行足すと、レビューする人が作品の画面に付箋を貼れるようになります。どの画面を見たかも分かるので、AI改善提案にも使えます。
+        入れなくても、レビューする人は付箋を貼れます。作品に1行足すと、どの画面のどの部品への付箋か、どの画面まで使ったかも分かり、AI改善提案にも使えます。
       </p>
 
       <section className="flex flex-col gap-3">

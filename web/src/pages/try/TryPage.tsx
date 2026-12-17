@@ -12,7 +12,7 @@ import { pinRatio } from "../../features/reviews/PinPlace";
 import { useReview, useStartReview } from "../../features/reviews/useReviews";
 import { formMessage } from "../../lib/errors";
 
-/** S-16 作品を枠の中に出し、上から付箋を貼る。作品にスクリプトを入れていなくても使える */
+/** S-19 作品を枠の中に出し、上から付箋を貼る。作品にスクリプトを入れていなくても使える */
 export function TryPage() {
   const { slug = "" } = useParams();
   const start = useStartReview(slug);
@@ -94,7 +94,7 @@ function Overlay({ review, slug }: { review: MyReview; slug: string }) {
           rel="noopener noreferrer"
           className="link flex min-h-11 items-center gap-1 text-sm"
         >
-          表示されないときは新しいタブで開く
+          うまく動かないときは新しいタブで開く
           <Icon name="external" size={14} />
         </a>
         <Link to={`/reviews/${review.id}/edit`} className="btn btn-outline text-sm">

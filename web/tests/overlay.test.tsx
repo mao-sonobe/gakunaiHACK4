@@ -37,7 +37,7 @@ const draft = (pins: WriterPin[]): MyReview => ({
   pins,
 });
 
-describe("S-16 上から付箋を貼る", () => {
+describe("S-19 上から付箋を貼る", () => {
   it("作品を枠の中に出し、押した場所とコメントを送る", async () => {
     vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue(
       new DOMRect(0, 100, 400, 600),
