@@ -118,4 +118,41 @@ final class BehaviorRepository
         }
         return $out;
     }
+
+    /**
+     * 作者の集計用：期間内に始まったセッション（docs/10_analytics.mdの2.1）
+     * @return list<array{id: int, review_id: ?int, device_type: string, started_at: string, last_seen_at: string}>
+     */
+    public function sessionsSince(int $projectId, ?string $fromUtc): array
+    {
+        $st = $this->pdo->prepare('SELECT id, review_id, device_type, started_at, last_seen_at FROM behavior_sessions
+            WHERE project_id = ? AND (? IS NULL OR started_at >= ?) ORDER BY started_at');
+        $st->execute([$projectId, $fromUtc, $fromUtc]);
+        return array_map(static fn ($r) => [
+            'id' => (int)$r['id'],
+            'review_id' => $r['review_id'] === null ? null : (int)$r['review_id'],
+            'device_type' => (string)$r['device_type'],
+            'started_at' => (string)$r['started_at'],
+            'last_seen_at' => (string)$r['last_seen_at'],
+        ], $st->fetchAll());
+    }
+
+    /**
+     * 作者の集計用：期間内のイベント。セッションごと、時刻の順。多すぎるときは新しいほうから$limit件
+     * @return list<array<string, mixed>>
+     */
+    public function eventsSince(int $projectId, ?string $fromUtc, int $limit): array
+    {
+        $st = $this->pdo->prepare('SELECT * FROM (
+                SELECT id, session_id, type, page_path, selector, x_ratio, y_ratio, scroll_depth, duration_ms, occurred_at
+                FROM behavior_events WHERE project_id = ? AND (? IS NULL OR occurred_at >= ?)
+                ORDER BY occurred_at DESC, id DESC LIMIT ?
+            ) t ORDER BY session_id, occurred_at, id');
+        $st->bindValue(1, $projectId, PDO::PARAM_INT);
+        $st->bindValue(2, $fromUtc);
+        $st->bindValue(3, $fromUtc);
+        $st->bindValue(4, $limit, PDO::PARAM_INT);
+        $st->execute();
+        return $st->fetchAll();
+    }
 }

@@ -410,23 +410,41 @@
 
 ### GET /projects/{slug}/insights
 
+作品のメンバーだけ（ほかの人は404）。行動ログを集計した数だけを返し、人ごとの記録は返しません。定義は[10_analytics.md](10_analytics.md)の2.1と6章です。
+
+クエリ：`days`（`7`、`30`、`all`。省略すると`30`）、`path`（ヒートマップの画面。省略するとセッション数がいちばん多い画面）、`device`（`pc`か`mobile`。省略すると`pc`）
+
 ```json
 {
   "data": {
-    "period": { "from": "2026-12-01", "to": "2026-12-14" },
+    "period": { "days": "30", "from": "2026-11-16", "to": "2026-12-16" },
+    "tracking_enabled": true,
+    "truncated": false,
     "sessions": 132,
     "reviewer_sessions": 9,
+    "avg_session_sec": 95,
+    "devices": { "pc": 80, "mobile": 48, "tablet": 4, "unknown": 0 },
+    "daily": [ { "date": "2026-12-15", "sessions": 12 }, { "date": "2026-12-16", "sessions": 20 } ],
     "pages": [
-      { "path": "/", "sessions": 132, "avg_duration_sec": 21, "avg_scroll_depth": 48, "exit_rate": 0.41 },
-      { "path": "/register", "sessions": 54, "avg_duration_sec": 63, "avg_scroll_depth": 80, "exit_rate": 0.62 }
+      { "path": "/", "sessions": 132, "pageviews": 150, "avg_duration_sec": 21, "avg_scroll_depth": 48, "exit_rate": 0.41, "clicks": 210, "errors": 0 },
+      { "path": "/register", "sessions": 54, "pageviews": 60, "avg_duration_sec": 63, "avg_scroll_depth": 80, "exit_rate": 0.62, "clicks": 95, "errors": 3 }
     ],
     "funnel": [ { "path": "/", "sessions": 132 }, { "path": "/register", "sessions": 54 }, { "path": "/home", "sessions": 20 } ],
-    "heatmap": { "path": "/register", "device": "mobile", "cells": [[0,0,1], [5,12,30]] }
+    "dead_clicks": [ { "path": "/register", "selector": "form > button.primary", "sessions": 7 } ],
+    "heatmap": { "path": "/register", "device": "mobile", "grid": 20, "clicks": 95, "cells": [[0,0,1], [5,12,30]] }
   }
 }
 ```
 
-`funnel`の順番は、作者が作品の設定で「主な画面の順番」を登録していればその順、なければセッション数の多い順です。
+- 期間は、セッションの始まりとイベントの時刻で区切ります。`daily`と`period`の日付は日本時間で、セッションのない日も0で並べます
+- `avg_session_sec`と`avg_duration_sec`は、`insights.max_duration_sec`（30分）を超えるものを外します。`avg_scroll_depth`はスクロールしたセッションだけの平均で、なければ`null`
+- `exit_rate`：その画面がセッションの最後に見た画面だった割合
+- `funnel`：作者が「主な画面の順番」を登録する設定はまだないので、セッション数の多い順に`insights.funnel_steps`（5）個並べ、前の画面をすべて見たセッションのうち、その画面も見た数を数えます
+- `dead_clicks`：空振りクリック。1セッションで同じ要素を`insights.dead_click_min`（3）回以上押し、最後に押してから`insights.dead_click_window_sec`（10秒）のうちに画面が変わらなかったもの。画面と要素ごとに起きたセッションの数で、多い順に10件
+- `errors`：ウィジェットが拾ったJavaScriptのエラーの数
+- `heatmap`：画面を`grid`×`grid`のマスに分けたクリックの数（`[x, y, 回数]`）。タブレットはスマートフォンに入れます。背景の画像は、まだ返しません（付箋のスクリーンショットはレビューの一部なので、解放のルールを通さずには出せないため）
+- 集計表（`behavior_daily`、`behavior_click_cells`）を作る定期処理はまだないので、毎回生のイベントから数えます。1回に読むのは新しいほうから`insights.max_events`件までで、超えたら`truncated: true`
+- `tracking_enabled`が`false`なら、S-08は「行動ログを取っていません」と出します
 
 ## 4. ウィジェット用エンドポイント
 

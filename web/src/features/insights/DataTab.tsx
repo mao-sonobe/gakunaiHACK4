@@ -1,0 +1,493 @@
+import { useState } from "react";
+import { Link } from "react-router-dom";
+import type { HeatmapDevice, Insights, InsightsPage, InsightsPeriod } from "../../api/types";
+import { useInsights } from "./useInsights";
+
+const periods: { id: InsightsPeriod; label: string }[] = [
+  { id: "7", label: "7日" },
+  { id: "30", label: "30日" },
+  { id: "all", label: "全期間" },
+];
+
+/** 21 → 「21秒」、95 → 「1分35秒」 */
+export function formatDuration(sec: number | null): string {
+  if (sec === null) return "—";
+  if (sec < 60) return `${sec}秒`;
+  const m = Math.floor(sec / 60);
+  const s = sec % 60;
+  return s === 0 ? `${m}分` : `${m}分${s}秒`;
+}
+
+const percent = (r: number) => `${Math.round(r * 100)}%`;
+
+/** "2026-12-16" → 「12月16日」 */
+const shortDate = (d: string) => {
+  const [, m, day] = d.split("-");
+  return `${Number(m)}月${Number(day)}日`;
+};
+
+/** マスの位置を「右下あたり」のような言葉にする */
+export function placeWords(x: number, y: number, grid: number): string {
+  const third = (v: number) => (v < grid / 3 ? 0 : v < (grid * 2) / 3 ? 1 : 2);
+  const h = ["左", "まんなか", "右"][third(x)];
+  const v = ["上", "まんなか", "下"][third(y)];
+  if (h === "まんなか" && v === "まんなか") return "まんなかあたり";
+  if (h === "まんなか") return `まんなかの${v}あたり`;
+  if (v === "まんなか") return `${h}のまんなかあたり`;
+  return `${h}${v}あたり`;
+}
+
+/** S-08 のデータタブ：作品を使った人の動き（docs/05_screens.md、docs/10_analytics.md の2.1と6章） */
+export function DataTab({ slug }: { slug: string }) {
+  const [days, setDays] = useState<InsightsPeriod>("30");
+  const [path, setPath] = useState<string | null>(null);
+  const [device, setDevice] = useState<HeatmapDevice>("pc");
+  const insights = useInsights(slug, { days, path, device });
+  const data = insights.data;
+
+  return (
+    <section className="flex flex-col gap-8" aria-labelledby="data-heading">
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <h2 id="data-heading" className="text-xl font-black">
+          使われ方
+        </h2>
+        <div role="group" aria-label="期間" className="flex gap-2">
+          {periods.map((p) => (
+            <button
+              key={p.id}
+              type="button"
+              aria-pressed={days === p.id}
+              onClick={() => setDays(p.id)}
+              className={`btn min-h-11 px-4 text-sm ${days === p.id ? "btn-ink" : "btn-outline"}`}
+            >
+              {p.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {insights.isPending ? (
+        <p>読み込んでいます</p>
+      ) : insights.error || !data ? (
+        <p role="alert" className="text-danger">
+          使われ方を読み込めませんでした。時間をおいて開き直してください。
+        </p>
+      ) : (
+        <Body slug={slug} data={data} onPickPath={setPath} device={device} onDevice={setDevice} />
+      )}
+    </section>
+  );
+}
+
+function Body({
+  slug,
+  data,
+  onPickPath,
+  device,
+  onDevice,
+}: {
+  slug: string;
+  data: Insights;
+  onPickPath: (p: string) => void;
+  device: HeatmapDevice;
+  onDevice: (d: HeatmapDevice) => void;
+}) {
+  if (!data.tracking_enabled && data.sessions === 0) {
+    return (
+      <p className="note">
+        この作品では行動ログを取っていません。
+        <Link to={`/projects/${slug}/widget`} className="link">
+          ウィジェットの設定
+        </Link>
+        で、行動ログを取るようにできます。
+      </p>
+    );
+  }
+  if (data.sessions === 0) {
+    return (
+      <p className="note">
+        この期間の記録はまだありません。作品にウィジェットを入れると、使った人がどの画面をどれくらい見たかが分かります。
+        <Link to="/guide/widget" className="link">
+          ウィジェットの入れ方
+        </Link>
+      </p>
+    );
+  }
+
+  return (
+    <>
+      {!data.tracking_enabled && (
+        <p className="note">いまは行動ログを止めています。止める前の記録だけを出しています。</p>
+      )}
+      {data.truncated && (
+        <p className="note">記録が多いので、新しいものから一部だけを数えています。</p>
+      )}
+      <Tiles data={data} />
+      <Daily daily={data.daily} />
+      <PagesTable pages={data.pages} onPickPath={onPickPath} />
+      <div className="grid gap-8 lg:grid-cols-2">
+        <Funnel funnel={data.funnel} />
+        <DeadClicks items={data.dead_clicks} />
+      </div>
+      <Heatmap data={data} device={device} onDevice={onDevice} onPickPath={onPickPath} />
+      <p className="text-sm text-gray-600">
+        数は、作品に入れたウィジェットで、使った人が同意したときだけ集めています。だれが使ったかは記録しません。レビューを書いた人が見た画面は、レビューのタブのレビューごとに出ます。
+      </p>
+    </>
+  );
+}
+
+function Tiles({ data }: { data: Insights }) {
+  const d = data.devices;
+  const tiles = [
+    { label: "セッション", value: `${data.sessions}`, note: "作品を開いた回数" },
+    {
+      label: "レビュアーのセッション",
+      value: `${data.reviewer_sessions}`,
+      note: "レビュー中に開いた回数",
+    },
+    { label: "平均滞在時間", value: formatDuration(data.avg_session_sec), note: "1回あたり" },
+    {
+      label: "端末",
+      value: `PC ${d.pc}・スマホ ${d.mobile}`,
+      note:
+        d.tablet + d.unknown > 0 ? `タブレット ${d.tablet}・不明 ${d.unknown}` : "セッションの数",
+    },
+  ];
+  return (
+    <dl className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      {tiles.map((t) => (
+        <div key={t.label} className="card flex flex-col gap-1 p-4">
+          <dt className="text-sm text-gray-600">{t.label}</dt>
+          <dd className="text-2xl font-extrabold tabular-nums">{t.value}</dd>
+          <dd className="text-hint text-gray-600">{t.note}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+/** 日ごとのセッション数。1つの色の棒で、押さえると日付と数が出る。読み上げには表を使う */
+function Daily({ daily }: { daily: Insights["daily"] }) {
+  if (daily.length === 0) return null;
+  const max = Math.max(1, ...daily.map((d) => d.sessions));
+  const labels = new Set([0, Math.floor((daily.length - 1) / 2), daily.length - 1]);
+  return (
+    <section aria-labelledby="daily-heading" className="flex flex-col gap-3">
+      <h3 id="daily-heading" className="font-bold">
+        日ごとのセッション
+      </h3>
+      <div className="card p-4" aria-hidden="true">
+        <div className="flex items-end justify-between gap-3">
+          <span className="text-xs tabular-nums text-gray-600">{max}</span>
+        </div>
+        <div className="flex h-40 items-end gap-[2px] border-b border-gray-300">
+          {daily.map((d) => (
+            <div
+              key={d.date}
+              title={`${shortDate(d.date)}：${d.sessions}セッション`}
+              className="group relative flex h-full flex-1 items-end"
+            >
+              <div
+                className="w-full rounded-t-[4px] bg-brand group-hover:bg-brand-dark"
+                style={{
+                  height: `${(d.sessions / max) * 100}%`,
+                  minHeight: d.sessions > 0 ? 2 : 0,
+                }}
+              />
+            </div>
+          ))}
+        </div>
+        <div className="mt-1 flex gap-[2px] text-xs text-gray-600">
+          {daily.map((d, i) => (
+            <span key={d.date} className="flex-1 whitespace-nowrap text-center">
+              {labels.has(i) ? shortDate(d.date) : ""}
+            </span>
+          ))}
+        </div>
+      </div>
+      <table className="sr-only">
+        <caption>日ごとのセッション</caption>
+        <thead>
+          <tr>
+            <th scope="col">日付</th>
+            <th scope="col">セッション</th>
+          </tr>
+        </thead>
+        <tbody>
+          {daily.map((d) => (
+            <tr key={d.date}>
+              <td>{shortDate(d.date)}</td>
+              <td>{d.sessions}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </section>
+  );
+}
+
+type SortKey = "sessions" | "exit_rate";
+
+function PagesTable({
+  pages,
+  onPickPath,
+}: {
+  pages: InsightsPage[];
+  onPickPath: (p: string) => void;
+}) {
+  const [sort, setSort] = useState<SortKey>("sessions");
+  const rows = [...pages].sort((a, b) =>
+    sort === "exit_rate" ? b.exit_rate - a.exit_rate || b.sessions - a.sessions : 0,
+  );
+  return (
+    <section aria-labelledby="pages-heading" className="flex flex-col gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h3 id="pages-heading" className="font-bold">
+          画面ごと
+        </h3>
+        <div role="group" aria-label="並べ方" className="flex gap-2">
+          <button
+            type="button"
+            aria-pressed={sort === "sessions"}
+            onClick={() => setSort("sessions")}
+            className={`btn min-h-11 px-3 text-sm ${sort === "sessions" ? "btn-ink" : "btn-outline"}`}
+          >
+            よく見られた順
+          </button>
+          <button
+            type="button"
+            aria-pressed={sort === "exit_rate"}
+            onClick={() => setSort("exit_rate")}
+            className={`btn min-h-11 px-3 text-sm ${sort === "exit_rate" ? "btn-ink" : "btn-outline"}`}
+          >
+            離脱率の高い順
+          </button>
+        </div>
+      </div>
+      <div className="card overflow-x-auto">
+        <table className="w-full min-w-[40rem] text-sm">
+          <thead className="border-b border-gray-200 text-left text-gray-600">
+            <tr>
+              <th scope="col" className="px-4 py-2 font-bold">
+                画面
+              </th>
+              <th scope="col" className="px-4 py-2 text-right font-bold">
+                セッション
+              </th>
+              <th scope="col" className="px-4 py-2 text-right font-bold">
+                平均滞在
+              </th>
+              <th scope="col" className="px-4 py-2 text-right font-bold">
+                平均スクロール
+              </th>
+              <th scope="col" className="px-4 py-2 text-right font-bold">
+                離脱率
+              </th>
+              <th scope="col" className="px-4 py-2 text-right font-bold">
+                エラー
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((p) => (
+              <tr key={p.path} className="border-b border-gray-100 last:border-0">
+                <th scope="row" className="px-4 py-2 text-left font-medium">
+                  <button
+                    type="button"
+                    onClick={() => onPickPath(p.path)}
+                    className="link min-h-11 break-all text-left font-mono text-xs"
+                  >
+                    {p.path}
+                    <span className="sr-only">のヒートマップを見る</span>
+                  </button>
+                </th>
+                <td className="px-4 py-2 text-right tabular-nums">{p.sessions}</td>
+                <td className="px-4 py-2 text-right tabular-nums">
+                  {formatDuration(p.avg_duration_sec)}
+                </td>
+                <td className="px-4 py-2 text-right tabular-nums">
+                  {p.avg_scroll_depth === null ? "—" : `${p.avg_scroll_depth}%`}
+                </td>
+                <td className="px-4 py-2 text-right tabular-nums">{percent(p.exit_rate)}</td>
+                <td
+                  className={`px-4 py-2 text-right tabular-nums ${p.errors > 0 ? "font-bold text-danger" : ""}`}
+                >
+                  {p.errors}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p className="text-hint text-gray-600">
+        離脱率は、その画面を最後に作品を閉じた割合です。画面の名前を押すと、下のヒートマップがその画面になります。
+      </p>
+    </section>
+  );
+}
+
+function Funnel({ funnel }: { funnel: Insights["funnel"] }) {
+  if (funnel.length < 2) return null;
+  const first = Math.max(1, funnel[0].sessions);
+  return (
+    <section aria-labelledby="funnel-heading" className="flex flex-col gap-3">
+      <h3 id="funnel-heading" className="font-bold">
+        どこまで進んだか
+      </h3>
+      <ol className="card flex flex-col gap-3 p-4">
+        {funnel.map((f, i) => {
+          const prev = i === 0 ? null : funnel[i - 1].sessions;
+          return (
+            <li key={f.path} className="flex flex-col gap-1">
+              <div className="flex items-baseline justify-between gap-3 text-sm">
+                <code className="break-all text-xs">{f.path}</code>
+                <span className="shrink-0 tabular-nums">
+                  {f.sessions}
+                  {prev !== null && prev > 0 && (
+                    <span className="text-gray-600">
+                      （前の画面から{percent(f.sessions / prev)}）
+                    </span>
+                  )}
+                </span>
+              </div>
+              <div className="h-2 rounded-full bg-gray-100" aria-hidden="true">
+                <div
+                  className="h-2 rounded-full bg-brand"
+                  style={{ width: `${(f.sessions / first) * 100}%` }}
+                />
+              </div>
+            </li>
+          );
+        })}
+      </ol>
+      <p className="text-hint text-gray-600">
+        よく見られた画面を順に並べ、前の画面をすべて見た人のうち、その画面も見た数です。
+      </p>
+    </section>
+  );
+}
+
+function DeadClicks({ items }: { items: Insights["dead_clicks"] }) {
+  return (
+    <section aria-labelledby="dead-heading" className="flex flex-col gap-3">
+      <h3 id="dead-heading" className="font-bold">
+        押しても反応がなさそうな場所
+      </h3>
+      {items.length === 0 ? (
+        <p className="card p-4 text-sm">見つかりませんでした。</p>
+      ) : (
+        <ul className="card flex flex-col divide-y divide-gray-100">
+          {items.map((d) => (
+            <li
+              key={`${d.path} ${d.selector}`}
+              className="flex items-baseline justify-between gap-3 p-4 text-sm"
+            >
+              <span className="min-w-0">
+                <code className="block break-all text-xs text-gray-700">{d.path}</code>
+                <code className="block break-all font-mono text-xs">{d.selector}</code>
+              </span>
+              <span className="shrink-0 tabular-nums">{d.sessions}セッション</span>
+            </li>
+          ))}
+        </ul>
+      )}
+      <p className="text-hint text-gray-600">
+        同じ場所を3回以上押しても、10秒のうちに画面が変わらなかったものです。ボタンが効いていないか、押せそうに見えるだけかもしれません。
+      </p>
+    </section>
+  );
+}
+
+function Heatmap({
+  data,
+  device,
+  onDevice,
+  onPickPath,
+}: {
+  data: Insights;
+  device: HeatmapDevice;
+  onDevice: (d: HeatmapDevice) => void;
+  onPickPath: (p: string) => void;
+}) {
+  const h = data.heatmap;
+  if (!h) return null;
+  const max = Math.max(1, ...h.cells.map((c) => c[2]));
+  const byCell = new Map(h.cells.map(([x, y, n]) => [`${x},${y}`, n]));
+  const top = h.cells.reduce<[number, number, number] | null>(
+    (best, c) => (best === null || c[2] > best[2] ? c : best),
+    null,
+  );
+  return (
+    <section aria-labelledby="heat-heading" className="flex flex-col gap-3">
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <h3 id="heat-heading" className="font-bold">
+          よく押された場所
+        </h3>
+        <div className="flex flex-wrap items-end gap-3">
+          <label className="flex flex-col gap-1 text-sm font-bold">
+            画面
+            <select
+              className="field min-w-48 font-mono text-xs"
+              value={h.path}
+              onChange={(e) => onPickPath(e.target.value)}
+            >
+              {data.pages.map((p) => (
+                <option key={p.path} value={p.path}>
+                  {p.path}
+                </option>
+              ))}
+            </select>
+          </label>
+          <div role="group" aria-label="端末" className="flex gap-2">
+            {(["pc", "mobile"] as const).map((d) => (
+              <button
+                key={d}
+                type="button"
+                aria-pressed={device === d}
+                onClick={() => onDevice(d)}
+                className={`btn min-h-11 px-4 text-sm ${device === d ? "btn-ink" : "btn-outline"}`}
+              >
+                {d === "pc" ? "PC" : "スマホ"}
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
+      <p aria-live="polite" className="text-sm">
+        {h.clicks === 0
+          ? "この画面と端末では、まだクリックの記録がありません。"
+          : `クリック${h.clicks}回。いちばん多いのは画面の${placeWords(top![0], top![1], h.grid)}（${top![2]}回）です。`}
+      </p>
+      <div className="flex justify-center rounded-lg bg-gray-100 p-3">
+        <div
+          aria-hidden="true"
+          className="grid w-full border border-gray-300 bg-white"
+          style={{
+            gridTemplateColumns: `repeat(${h.grid}, 1fr)`,
+            aspectRatio: device === "pc" ? "16 / 10" : "9 / 16",
+            maxWidth: device === "pc" ? "48rem" : "18rem",
+          }}
+        >
+          {Array.from({ length: h.grid * h.grid }, (_, i) => {
+            const x = i % h.grid;
+            const y = Math.floor(i / h.grid);
+            const n = byCell.get(`${x},${y}`) ?? 0;
+            return (
+              <div
+                key={i}
+                title={n > 0 ? `${placeWords(x, y, h.grid)}：${n}回` : undefined}
+                className="bg-brand"
+                style={{ opacity: n === 0 ? 0 : 0.15 + 0.85 * (n / max) }}
+              />
+            );
+          })}
+        </div>
+      </div>
+      <p className="text-hint text-gray-600">
+        画面を縦横{h.grid}
+        マスに分けて、見えている範囲のどこが押されたかを色の濃さで出しています。濃いほど多く押されています。
+      </p>
+    </section>
+  );
+}
