@@ -14,6 +14,16 @@
 - `analysis/`：Pythonの分析
 - 詳しくは`docs/02_architecture.md`と`docs/11_dev_guide.md`
 
+## 画面を直す依頼を受けたら（最初にすること）
+
+`web/`の見た目、文言、配置、画面のコードを変える依頼では、コードを探す前に次の順で確かめる。小さな文言の変更でも省かない。
+
+1. 頼んだ人の担当（A、B、C、共通）を、依頼か`CLAUDE.local.md`から知る。どちらにもなければ「画面のA、B、C、共通のどの担当ですか」とだけ聞いて止まる。直す画面から推測しない
+2. `docs/14_screen_areas.md`の表で、直す画面がその担当のものか確かめる。違えば直さずに、どの担当の画面かを伝えて止まる
+3. 合っていれば、`/edit-screen`の手順で進める
+
+画面を変えない作業（読む、テスト、ビルド、サーバー側）では聞かない。
+
 ## 必ず守ること
 
 - 作業は必ずブランチを切って行う。`main`に直接コミットしない
@@ -43,6 +53,7 @@ make build
 
 ## 使えるスキル
 
+- 担当の画面を直すとき、Figmaの変更をコードに入れるとき：`/edit-screen A 直したいこと`（このリポジトリの`.claude/skills/`）
 - 画面のデザインを決めるとき：`frontend-design`
 - 画面の見直し：`design:accessibility-review`、`design:ux-copy`、`design:design-critique`
 - SQLと集計、分析：`data:sql-queries`、`data:statistical-analysis`
