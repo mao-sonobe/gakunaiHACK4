@@ -212,6 +212,7 @@
       "stuck_point": "...",
       "good_point": "...",
       "free_text": "...",
+      "target_page": null,
       "category": "usability",
       "device_type": "mobile",
       "pins": [
@@ -230,7 +231,7 @@
     }
   ],
   "meta": {
-    "unlock": { "mode": "one_for_one", "locked_count": 1, "available_credits": 0, "next_action": "他の作品に1件レビューを書くと、もう1件読めます" }
+    "unlock": { "mode": "one_for_one", "locked_count": 1, "available_credits": 0, "next_action": "まだレビューしていない作品に1件書くと、古い順にもう1件読めます" }
   }
 }
 ```
@@ -293,6 +294,8 @@
   4. レビューされた作品の作者全員に`review.received`の通知
   5. `projects.review_count`を1増やす
 - 提出後、AIでの分類（`category`）は非同期で行います（失敗しても提出は成功のまま）
+- レスポンスは、書いた本人向けのレビュー（`ReviewPresenter::forWriter`）です。`editable_until`（編集できる期限）を含みます
+- 提出完了の画面（S-09）で、自分の作品がどうなったかを出すときは、画面が提出の前と後で`GET /me/unlock-status`を呼び、作品ごとの`locked_count`を比べます。提出のレスポンスには入れません
 
 ### POST /projects/{slug}/update-logs
 

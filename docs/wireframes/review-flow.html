@@ -1,0 +1,369 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ワイヤーフレーム：レビューの流れ（デモ）</title>
+<!--
+  docs/05_screens.md のレビューの流れ（S-02、W-02/W-03、S-09、提出完了、S-08）を確かめるためのワイヤーフレームです。
+  デモ用で、見た目（色、文字）はまだ決まっていません。実装は web/ で行います。
+  ブラウザでこのファイルを開くだけで動きます。外部のファイルは読み込みません。
+-->
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:"Hiragino Sans","Noto Sans JP",sans-serif;font-size:16px;line-height:1.7;color:#1A1A1A;background:#F6F6F4}
+a{color:#2B59C3}
+h1,h2,p{margin:0}
+.demo{position:sticky;top:0;z-index:20;background:#FFF4D6;border-bottom:1px solid #EBD9A6;font-size:13px;color:#5C4200}
+.demo .in{max-width:1120px;margin:0 auto;padding:8px 24px;display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center}
+.demo button,.demo select{font:inherit;min-height:32px;padding:0 10px;border:1px solid #B8A46A;border-radius:6px;background:#fff;color:#1A1A1A;cursor:pointer}
+.demo button[aria-pressed=true]{background:#1A1A1A;color:#fff;border-color:#1A1A1A}
+.hd{background:#fff;border-bottom:1px solid #E2E2DE}
+.hd .in{max-width:1120px;margin:0 auto;padding:12px 24px;display:flex;flex-wrap:wrap;align-items:center;gap:20px}
+.logo{font-weight:700;font-size:18px}
+.wrap{max-width:1120px;margin:0 auto;padding:24px 24px 64px;display:flex;flex-direction:column;gap:20px}
+.narrow{max-width:760px}
+.card{background:#fff;border:1px solid #E2E2DE;border-radius:12px;padding:20px 24px}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 20px;border-radius:8px;font:inherit;font-size:15px;font-weight:700;cursor:pointer;text-decoration:none}
+.pri{background:#2B59C3;color:#fff;border:0}.sec{background:#fff;color:#2B59C3;border:1px solid #2B59C3}
+.muted{color:#5F6368;font-size:14px}.lbl{font-size:13px;font-weight:700;color:#5F6368}
+.tag{display:inline-block;padding:0 10px;border-radius:999px;background:#ECECE8;font-size:13px}
+.row{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+.fld{display:flex;flex-direction:column;gap:4px}
+.fld label{font-weight:700}
+textarea,select.in,input.in{font:inherit;padding:10px 12px;border:1px solid #B8B8B3;border-radius:8px;background:#fff;width:100%}
+.req{font-size:12px;font-weight:700;color:#B42318;margin-left:6px}.opt{font-size:12px;color:#5F6368;margin-left:6px}
+.pin{display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:50%;background:#C2410C;color:#fff;font-size:13px;font-weight:700;flex:none}
+.locked{border-style:dashed}
+.blur{filter:blur(3px);user-select:none;font-weight:700}
+.bar{height:8px;background:#ECECE8;border-radius:4px;overflow:hidden}.bar>div{height:8px;background:#2B59C3}
+dialog{border:0;border-radius:12px;padding:28px;max-width:480px;width:calc(100% - 48px)}
+dialog::backdrop{background:rgba(20,20,18,.45)}
+[hidden]{display:none!important}
+/* W-02/W-03 */
+.app{position:relative;height:620px;background:#fff;border:1px solid #E2E2DE;border-radius:12px;overflow:hidden}
+.app .nav{height:56px;background:#EDEAF7;display:flex;align-items:center;gap:24px;padding:0 32px;color:#4A4560}
+.ph{background:#E7E5EF;border-radius:6px}
+.rbar{position:absolute;right:24px;bottom:24px;height:48px;background:#1A1A1A;color:#fff;border-radius:12px;display:flex;align-items:center;gap:10px;padding:0 8px 0 16px;font-size:14px}
+.rbar button{font:inherit;font-size:14px;font-weight:700;min-height:36px;padding:0 12px;border-radius:8px;cursor:pointer}
+.mode{position:absolute;top:16px;left:50%;transform:translateX(-50%);background:#1A1A1A;color:#fff;font-size:14px;padding:8px 16px;border-radius:999px;white-space:nowrap}
+.phone{width:390px;max-width:100%;margin:0 auto;border:1px solid #E2E2DE;border-radius:24px;overflow:hidden;background:#F6F6F4}
+</style>
+</head>
+<body>
+
+<div class="demo" role="region" aria-label="デモの切り替え">
+  <div class="in">
+    <strong>デモ</strong>
+    <span>画面：</span>
+    <span class="row" id="tabs" style="gap:4px"></span>
+  </div>
+</div>
+
+<header class="hd"><div class="in">
+  <span class="logo">[プロダクト名]</span>
+  <span class="muted">作品一覧　デプロイガイド</span>
+  <span style="margin-left:auto" class="muted">ログイン中</span>
+</div></header>
+
+<!-- S-02 作品詳細 -->
+<section data-screen="s02" aria-label="S-02 作品詳細">
+  <div class="wrap">
+    <div class="card" style="display:flex;flex-direction:column;gap:10px">
+      <h1 style="font-size:28px">時間割シェア</h1>
+      <p>作品の概要（140字以内）がここに入ります。</p>
+      <p class="row" style="gap:6px"><span class="tag">React</span><span class="tag">Supabase</span></p>
+      <p class="muted">作者：チームの表示名　出どころ：学内ハッカソン</p>
+    </div>
+    <div class="card" style="display:flex;flex-direction:column;gap:12px">
+      <h2 style="font-size:20px">レビュー</h2>
+      <p>届いたレビュー：5件</p>
+      <div style="display:flex;flex-direction:column;gap:4px;align-items:flex-start">
+        <button class="btn pri" type="button" id="openConsent">使ってレビューする</button>
+        <span class="muted">作品の画面に付箋を貼りながら書けます</span>
+      </div>
+      <div><button class="btn sec" type="button" data-go="s09">フォームでレビューする</button></div>
+    </div>
+  </div>
+  <dialog id="consent" aria-labelledby="consentTitle">
+    <div style="display:flex;flex-direction:column;gap:14px">
+      <h2 id="consentTitle" style="font-size:20px">作品を開いてレビューします</h2>
+      <p>作品の画面の右下にレビュー用のバーが出ます。付箋を貼りたい場所をクリックしてコメントを書いてください。</p>
+      <p style="padding:12px;background:#F6F6F4;border-radius:8px">レビュー中は、どの画面を見たか、どこを押したかを作者に見せます。入力した文字は記録しません。</p>
+      <div class="row" style="justify-content:flex-end">
+        <button class="btn sec" type="button" id="closeConsent">やめる</button>
+        <button class="btn pri" type="button" id="toWidget">作品を開く</button>
+      </div>
+    </div>
+  </dialog>
+</section>
+
+<!-- W-02/W-03 作品の上でレビュー -->
+<section data-screen="w02" aria-label="W-02/W-03 作品の上でレビュー" hidden>
+  <div class="wrap">
+    <p class="muted">レビューされる作品の画面です（プラットフォームの外）。右下のバーがウィジェットです。</p>
+    <div class="app" id="app">
+      <div class="nav"><strong>時間割シェア</strong><span>ホーム</span><span>時間割</span></div>
+      <div style="padding:48px 32px;display:flex;flex-direction:column;gap:14px;max-width:560px">
+        <div class="ph" style="height:36px;width:60%"></div>
+        <div class="ph" style="height:14px;width:90%;background:#F0EFF4"></div>
+        <div class="ph" style="height:14px;width:75%;background:#F0EFF4"></div>
+        <div id="target" style="margin-top:12px;width:180px;height:48px;background:#7A6FB0;border-radius:8px;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700">新規登録</div>
+      </div>
+      <div class="mode" id="modeMsg" hidden>付箋モード：貼りたい場所をクリックしてください（Escでやめる）</div>
+      <div id="pinEditor" hidden style="position:absolute;left:250px;top:190px;width:320px;background:#fff;border:1px solid #C9C9C4;border-radius:10px;padding:14px;box-shadow:0 8px 24px rgba(0,0,0,.15);display:flex;flex-direction:column;gap:8px">
+        <label for="pinText" class="lbl">ここで気づいたこと</label>
+        <textarea id="pinText" rows="3" maxlength="500">押しても反応がないように見えました</textarea>
+        <div class="row" style="justify-content:flex-end;gap:6px">
+          <button class="btn sec" type="button" id="pinCancel" style="min-height:36px">やめる</button>
+          <button class="btn pri" type="button" id="pinSave" style="min-height:36px">保存</button>
+        </div>
+      </div>
+      <div id="pins"></div>
+      <div class="rbar">
+        <span style="font-weight:700">時間割シェア</span>
+        <span style="color:#C9C9C4" id="pinCount">付箋0枚</span>
+        <button type="button" id="pinMode" style="background:transparent;color:#fff;border:1px solid #6B6B66">付箋を貼る</button>
+        <button type="button" data-go="s09" style="background:#2B59C3;color:#fff;border:0">レビューを仕上げる</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- S-09 レビューの作成 -->
+<section data-screen="s09" aria-label="S-09 レビューの作成" hidden>
+  <div class="wrap narrow">
+    <div class="card row"><span class="lbl">レビューする作品</span><strong>時間割シェア</strong></div>
+    <div class="card" style="display:flex;flex-direction:column;gap:8px">
+      <h2 style="font-size:17px">貼った付箋</h2>
+      <p class="row" style="gap:10px"><span class="pin">1</span><span><span class="muted">/register</span>　押しても反応がないように見えました</span></p>
+    </div>
+    <form class="card" style="display:flex;flex-direction:column;gap:22px" onsubmit="return false">
+      <div class="fld"><label for="f1">1つ直すなら<span class="req">必須</span></label>
+        <span class="muted">いちばん直してほしいところを1つだけ。どの画面で、何をしたら、どうなったかを書くと伝わります</span>
+        <textarea id="f1" rows="4"></textarea><span class="muted" style="text-align:right" id="f1count">0字（20字以上）</span></div>
+      <fieldset style="border:0;margin:0;padding:0;display:flex;flex-direction:column;gap:14px">
+        <legend class="muted" style="padding:0;margin-bottom:6px">次の2つは、どちらか1つ書けば提出できます</legend>
+        <div class="fld"><label for="f2">詰まったところ</label><span class="muted">分からなかった、迷ったところ</span><textarea id="f2" rows="3"></textarea></div>
+        <div class="fld"><label for="f3">良かったところ</label><span class="muted">残してほしいところ。作品のページにも抜粋が出ます</span><textarea id="f3" rows="3"></textarea></div>
+      </fieldset>
+      <div class="fld"><label for="f4">自由記述<span class="opt">任意</span></label><textarea id="f4" rows="2"></textarea></div>
+      <label class="row" style="gap:10px"><input type="checkbox" style="width:20px;height:20px"><span>匿名で出す<br><span class="muted">作者に名前を見せません</span></span></label>
+      <div class="row" style="border-top:1px solid #E2E2DE;padding-top:16px"><span class="muted" style="flex:1">下書きを保存しました</span><button class="btn pri" type="button" id="openSubmit">提出する</button></div>
+    </form>
+  </div>
+  <dialog id="submitDlg" aria-labelledby="submitTitle">
+    <div style="display:flex;flex-direction:column;gap:14px">
+      <h2 id="submitTitle" style="font-size:20px">レビューを提出しますか</h2>
+      <p>提出したあとも、しばらくは直せます。直せる期限は、提出したあとに表示します。</p>
+      <div class="row" style="justify-content:flex-end"><button class="btn sec" type="button" id="closeSubmit">戻る</button><button class="btn pri" type="button" id="doSubmit">提出する</button></div>
+    </div>
+  </dialog>
+</section>
+
+<!-- 提出完了 -->
+<section data-screen="done" aria-label="S-09 提出完了" hidden>
+  <div class="wrap narrow">
+    <div class="demo-inline card" style="background:#FFF4D6;border-color:#EBD9A6;font-size:13px">
+      <label>提出のあと、自分の作品がどうなったか（提出の前→後の<code>locked_count</code>）：
+        <select id="doneCase" class="in" style="margin-top:6px">
+          <option value="one">1対1方式で、減った</option>
+          <option value="all">全解放方式で、0になった</option>
+          <option value="zero">前から0</option>
+          <option value="same">1以上で、変わらない（同じ作品に前にも書いている）</option>
+          <option value="none">自分の作品がない</option>
+        </select></label>
+    </div>
+    <div class="card" style="display:flex;flex-direction:column;gap:12px">
+      <h1 style="font-size:24px">ありがとうございます。レビューを提出しました</h1>
+      <div id="doneMsg" style="padding:16px 20px;border-radius:10px"></div>
+      <p class="muted">12月17日 16時30分まで<a href="#" data-go="s09">編集</a>できます。</p>
+    </div>
+    <div class="card"><h2 style="font-size:18px">次はこの作品はどうですか</h2><p class="muted">まだレビューが少ない作品を3件出します</p></div>
+  </div>
+</section>
+
+<!-- S-08 レビュータブ -->
+<section data-screen="s08" aria-label="S-08 作者ダッシュボード（レビュータブ）" hidden>
+  <div class="wrap">
+    <div class="card" style="background:#FFF4D6;border-color:#EBD9A6;font-size:13px" >
+      <div class="row">
+        <span>解放方式</span>
+        <button type="button" class="btn sec" style="min-height:32px;font-size:13px" data-mode="all">全解放方式</button>
+        <button type="button" class="btn sec" style="min-height:32px;font-size:13px" data-mode="one">1対1方式</button>
+        <span>チームが書いたレビュー</span>
+        <button type="button" class="btn sec" style="min-height:32px;font-size:13px" data-credits="0">0件</button>
+        <button type="button" class="btn sec" style="min-height:32px;font-size:13px" data-credits="3">3件</button>
+      </div>
+    </div>
+    <div><p class="muted">自分の作品</p><h1 style="font-size:26px">わりかんメモ</h1></div>
+    <div class="card row" style="gap:16px 24px">
+      <div><p class="lbl">読めるレビュー</p><p style="font-size:28px;font-weight:700;line-height:1.3"><span id="readable">3</span><span class="muted" style="font-size:16px">／届いた5件</span></p></div>
+      <div style="flex:1 1 320px"><div class="bar"><div id="barFill" style="width:60%"></div></div><p id="banner" style="margin-top:8px"></p></div>
+      <button class="btn pri" type="button" id="writeBtn" data-go="s02">レビューを書く</button>
+    </div>
+    <div id="cards" style="display:flex;flex-direction:column;gap:12px"></div>
+  </div>
+</section>
+
+<!-- S-09 スマートフォン -->
+<section data-screen="mobile" aria-label="S-09 スマートフォン" hidden>
+  <div class="wrap">
+    <div class="card" style="background:#FFF4D6;border-color:#EBD9A6;font-size:13px"><label class="row"><input type="checkbox" id="hasPages" checked> 作者が主な画面を登録している</label></div>
+    <div class="phone">
+      <div style="background:#fff;border-bottom:1px solid #E2E2DE;padding:14px 16px;font-weight:700">[プロダクト名]</div>
+      <div style="padding:16px;display:flex;flex-direction:column;gap:14px">
+        <p class="muted card" style="padding:10px 12px">スマートフォンでは付箋を貼れません。気になった画面を選んで書いてください。</p>
+        <div class="card" style="padding:16px;display:flex;flex-direction:column;gap:18px">
+          <div class="fld"><label for="m1">どの画面のことですか<span class="opt">任意</span></label>
+            <div id="pagesSelect"><select id="m1" class="in"><option>新規登録（/register）</option><option>ホーム（/）</option><option>時間割（/timetable）</option><option>そのほか・全体</option></select><span class="muted">候補は、作者が登録した主な画面です</span></div>
+            <div id="pagesFree" hidden><input class="in" maxlength="100" placeholder="例：時間割を編集する画面" aria-label="画面の名前"><span class="muted">画面の名前を自由に書いてください（100字以内）</span></div>
+          </div>
+          <div class="fld"><label for="m2">1つ直すなら<span class="req">必須</span></label><textarea id="m2" rows="3"></textarea></div>
+          <p class="muted">詰まったところ、良かったところ、自由記述はPCと同じです</p>
+        </div>
+      </div>
+      <div style="background:#fff;border-top:1px solid #E2E2DE;padding:12px 16px;display:flex;align-items:center;gap:12px"><span class="muted" style="flex:1;font-size:12px">下書きを保存しました</span><button class="btn pri" type="button" data-go="done">提出する</button></div>
+    </div>
+  </div>
+</section>
+
+<script>
+const screens = [
+  ["s02", "S-02 作品詳細"], ["w02", "W-02/W-03 作品の上"], ["s09", "S-09 作成"],
+  ["done", "提出完了"], ["s08", "S-08 レビュータブ"], ["mobile", "S-09 スマートフォン"],
+];
+const $ = (s) => document.querySelector(s);
+const tabs = $("#tabs");
+function go(id) {
+  document.querySelectorAll("[data-screen]").forEach((el) => (el.hidden = el.dataset.screen !== id));
+  tabs.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.tab === id)));
+  window.scrollTo(0, 0);
+}
+screens.forEach(([id, name]) => {
+  const b = document.createElement("button");
+  b.type = "button"; b.textContent = name; b.dataset.tab = id;
+  b.addEventListener("click", () => go(id));
+  tabs.appendChild(b);
+});
+document.addEventListener("click", (e) => {
+  const t = e.target.closest("[data-go]");
+  if (t) { e.preventDefault(); document.querySelectorAll("dialog[open]").forEach((d) => d.close()); go(t.dataset.go); }
+});
+
+// S-02 確認のダイアログ
+$("#openConsent").addEventListener("click", () => $("#consent").showModal());
+$("#closeConsent").addEventListener("click", () => $("#consent").close());
+$("#toWidget").addEventListener("click", () => { $("#consent").close(); go("w02"); });
+
+// W-02/W-03 付箋モード
+let pins = 0, pinMode = false;
+function setPinMode(on) {
+  pinMode = on;
+  $("#modeMsg").hidden = !on; $("#pinEditor").hidden = !on;
+  $("#app").style.cursor = on ? "crosshair" : "default";
+  $("#target").style.outline = on ? "2px dashed #C2410C" : "none";
+  $("#target").style.outlineOffset = "4px";
+  $("#pinMode").textContent = on ? "付箋モードをやめる" : "付箋を貼る";
+}
+$("#pinMode").addEventListener("click", () => setPinMode(!pinMode));
+$("#pinCancel").addEventListener("click", () => setPinMode(false));
+$("#pinSave").addEventListener("click", () => {
+  pins += 1;
+  const p = document.createElement("span");
+  p.className = "pin"; p.textContent = pins;
+  p.style.cssText = `position:absolute;left:${200 + pins * 30}px;top:206px;box-shadow:0 0 0 3px #fff`;
+  $("#pins").appendChild(p);
+  $("#pinCount").textContent = `付箋${pins}枚`;
+  setPinMode(false);
+});
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && pinMode) setPinMode(false); });
+
+// S-09 字数と提出の確認
+$("#f1").addEventListener("input", (e) => { $("#f1count").textContent = `${e.target.value.length}字（20字以上）`; });
+$("#openSubmit").addEventListener("click", () => $("#submitDlg").showModal());
+$("#closeSubmit").addEventListener("click", () => $("#submitDlg").close());
+$("#doSubmit").addEventListener("click", () => { $("#submitDlg").close(); go("done"); });
+
+// 提出完了の5つの場合
+const doneText = {
+  one: ["あなたの作品「わりかんメモ」に届いたレビューが1件読めるようになりました。", true],
+  all: ["あなたの作品「わりかんメモ」に届いたレビューが、すべて読めるようになりました。", true],
+  zero: ["「わりかんメモ」に届いたレビューは、すべて読める状態です。次にレビューが届いたら、すぐに読めます。", false],
+  same: ["この作品には前にもレビューを書いているので、読めるレビューは増えません。まだレビューしていない作品に書くと、もう1件読めます。", false],
+  none: ["作品を登録すると、いま書いたレビューの分で、届いたレビューを読めます。", false],
+};
+function renderDone() {
+  const [text, good] = doneText[$("#doneCase").value];
+  const m = $("#doneMsg");
+  m.style.background = good ? "#EAF0FB" : "#F6F6F4";
+  m.innerHTML = "";
+  const p = document.createElement("p"); p.textContent = text; m.appendChild(p);
+  if (good || $("#doneCase").value === "none") {
+    const b = document.createElement("button");
+    b.type = "button"; b.className = "btn sec"; b.style.marginTop = "10px";
+    b.textContent = good ? "レビューを読む" : "作品を登録する";
+    if (good) b.dataset.go = "s08";
+    m.appendChild(b);
+  }
+}
+$("#doneCase").addEventListener("change", renderDone);
+renderDone();
+
+// S-08 解放方式とクレジット
+const reviews = [
+  { who: "レビュアーの表示名", date: "12月2日", fix: "割り勘の結果を出すボタンが画面の下にあり、最初は見つけられませんでした", where: "付箋2枚（/split）" },
+  { who: "匿名", date: "12月5日", fix: "端数の扱いを選べると、飲み会で使いやすいと思います", where: "選んだ画面：/split（付箋なし）" },
+  { who: "レビュアーの表示名", date: "12月8日", fix: "履歴を消すボタンが近くて、間違えて押しそうでした", where: "付箋1枚（/history）" },
+  { date: "12月10日", head: "登録しないと使えないのが…" },
+  { date: "12月13日", head: "スマートフォンで見ると表が…" },
+];
+const heads = ["割り勘の結果を出すボタンが…", "端数の扱いを選べると、飲み…", "履歴を消すボタンが近くて…", "登録しないと使えないのが…", "スマートフォンで見ると表が…"];
+let mode = "one", credits = 3;
+function renderS08() {
+  const total = reviews.length;
+  const readable = mode === "all" ? (credits >= 1 ? total : 0) : Math.min(credits, total);
+  $("#readable").textContent = readable;
+  $("#barFill").style.width = `${(readable / total) * 100}%`;
+  $("#banner").textContent = readable === total
+    ? "届いたレビューをすべて読めます。新しく届いたレビューもすぐに読めます。"
+    : mode === "all"
+      ? "チームのだれかが、ほかの作品にレビューを1件書くと、届いたレビューがすべて読めます。"
+      : "まだレビューしていない作品に1件書くと、古い順にもう1件読めます。";
+  $("#writeBtn").hidden = readable === total;
+  const box = $("#cards"); box.innerHTML = "";
+  reviews.forEach((r, i) => {
+    const a = document.createElement("article");
+    if (i < readable) {
+      a.className = "card";
+      a.innerHTML = `<p class="muted"><strong style="color:#1A1A1A"></strong>　<span></span></p><p class="lbl" style="margin-top:8px">1つ直すなら</p><p style="font-weight:700;font-size:17px"></p><p class="muted" style="margin-top:8px"></p>`;
+      const [meta, , fix, where] = a.children;
+      meta.children[0].textContent = r.who; meta.children[1].textContent = r.date;
+      fix.textContent = r.fix; where.textContent = r.where;
+    } else {
+      a.className = "card locked row";
+      const note = mode === "one" && i === readable ? "ほかの作品にレビューを1件書くと、次に読めるレビューです" : "";
+      a.innerHTML = `<span aria-hidden="true">🔒</span><div style="flex:1"><p class="blur" aria-hidden="true"></p><p class="muted"></p></div>`;
+      a.querySelector(".blur").textContent = heads[i];
+      a.querySelector(".muted").textContent = `${r.date}　付箋${i === 1 ? 0 : 2}枚　${note}`;
+    }
+    box.appendChild(a);
+  });
+  document.querySelectorAll("[data-mode]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.mode === mode)));
+  document.querySelectorAll("[data-credits]").forEach((b) => b.setAttribute("aria-pressed", String(Number(b.dataset.credits) === credits)));
+  document.querySelectorAll("[data-mode],[data-credits]").forEach((b) => {
+    const on = b.getAttribute("aria-pressed") === "true";
+    b.style.background = on ? "#1A1A1A" : "#fff"; b.style.color = on ? "#fff" : "#1A1A1A"; b.style.borderColor = on ? "#1A1A1A" : "#B8B8B3";
+  });
+}
+document.querySelectorAll("[data-mode]").forEach((b) => b.addEventListener("click", () => { mode = b.dataset.mode; renderS08(); }));
+document.querySelectorAll("[data-credits]").forEach((b) => b.addEventListener("click", () => { credits = Number(b.dataset.credits); renderS08(); }));
+renderS08();
+
+// スマートフォン：主な画面の登録あり・なし
+$("#hasPages").addEventListener("change", (e) => { $("#pagesSelect").hidden = !e.target.checked; $("#pagesFree").hidden = e.target.checked; });
+
+go("s02");
+</script>
+</body>
+</html>

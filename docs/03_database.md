@@ -216,6 +216,7 @@ erDiagram
 | good_point | TEXT | YES | NULL | 良かったところ |
 | one_fix | TEXT | YES | NULL | 1つ直すなら（提出時は必須、20字以上） |
 | free_text | TEXT | YES | NULL | 自由記述 |
+| target_page | VARCHAR(500) | YES | NULL | 付箋がないときに選んだ画面（主な画面のパス、`other`、または100字以内の自由記入） |
 | category | ENUM('bug','usability','feature','performance','other') | YES | NULL | AIが分類 |
 | device_type | ENUM('pc','mobile','tablet','unknown') | NO | 'unknown' | |
 | browser | VARCHAR(50) | YES | NULL | |
