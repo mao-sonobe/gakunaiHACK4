@@ -2,7 +2,7 @@ import { McpConnectSteps } from "../../features/me/McpConnectSteps";
 import { useDisconnectMcp, useMcpConnections } from "../../features/me/useMcp";
 import { relativeTime } from "../../lib/time";
 
-/** Claudeとつなぐ（docs/07_ai.md の9.6） */
+/** AIとつなぐ（docs/07_ai.md の9.6、9.7） */
 export function McpSection() {
   const { data } = useMcpConnections();
   const disconnect = useDisconnectMcp();
@@ -10,9 +10,9 @@ export function McpSection() {
   return (
     <section className="flex flex-col gap-3" aria-labelledby="mcp">
       <h2 id="mcp" className="text-xl font-black">
-        Claudeとつなぐ
+        AIとつなぐ
       </h2>
-      <p>届いたレビューを、自分のClaudeに読ませて直せます。</p>
+      <p>届いたレビューを、自分のAI（Claude、ChatGPT、Geminiなど）に読ませて直せます。</p>
       <McpConnectSteps />
       {data && data.length > 0 && (
         <ul className="flex flex-col gap-2" aria-label="つないでいるアプリ">

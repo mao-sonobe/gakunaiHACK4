@@ -18,9 +18,9 @@ export function OwnClaude({ slug }: { slug: string }) {
   return (
     <div className="card flex flex-col gap-4 p-5 sm:p-6">
       <div className="flex flex-col gap-1">
-        <h3 className="text-lg font-bold">自分のClaudeで案を出す</h3>
+        <h3 className="text-lg font-bold">自分のAIで案を出す</h3>
         <p className="text-hint text-gray-600">
-          読めるレビューと使われ方を、自分のClaudeに読ませます。手元のコードに合わせた案を出せて、上の回数には数えません。
+          読めるレビューと使われ方を、自分のAI（Claude、ChatGPT、Geminiなど）に読ませます。手元のコードに合わせた案を出せて、上の回数には数えません。
         </p>
       </div>
 
@@ -38,21 +38,21 @@ export function OwnClaude({ slug }: { slug: string }) {
           ) : (
             <section className="flex flex-col gap-2" aria-labelledby="own-claude-connect">
               <h4 id="own-claude-connect" className="font-bold">
-                1. Claudeとつなぐ（最初の1回だけ）
+                1. AIとつなぐ（最初の1回だけ）
               </h4>
               <McpConnectSteps />
             </section>
           )}
           <section className="flex flex-col gap-2" aria-labelledby="own-claude-ask">
             <h4 id="own-claude-ask" className="font-bold">
-              {connected ? "次の文をClaudeに貼る" : "2. 次の文をClaudeに貼る"}
+              {connected ? "次の文をAIに貼る" : "2. 次の文をAIに貼る"}
             </h4>
             <p className="whitespace-pre-wrap rounded bg-gray-100 p-3 text-sm">{prompt}</p>
             <div className="flex flex-wrap items-center gap-2">
               <CopyButton text={prompt} label="文をコピー" />
             </div>
             <p className="text-hint text-gray-600">
-              Claudeが提案したコマンドは、中身を確かめてから動かしてください。
+              AIが提案したコマンドは、中身を確かめてから動かしてください。
             </p>
           </section>
         </>
