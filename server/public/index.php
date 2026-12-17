@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 // すべての /api/* の入口（docs/02_architecture.mdの5.1）
+use Fbp\Controller\AuthController;
 use Fbp\Controller\SystemController;
 use Fbp\Http\App;
 use Fbp\Http\Csrf;
@@ -10,11 +11,17 @@ use Fbp\Http\HttpException;
 use Fbp\Http\Request;
 use Fbp\Http\Response;
 use Fbp\Http\Router;
+use Fbp\Repository\RateLimitRepository;
 use Fbp\Repository\SystemRepository;
+use Fbp\Repository\UserRepository;
+use Fbp\Service\AuthService;
+use Fbp\Service\PasswordPolicy;
+use Fbp\Service\RateLimiter;
 use Fbp\Support\Clock;
 use Fbp\Support\Config;
 use Fbp\Support\Db;
 use Fbp\Support\Logger;
+use Fbp\Support\Session;
 
 // 本番でもスタックトレース（DSNやパスワード）を画面に出さない
 ini_set('display_errors', '0');
@@ -31,28 +38,63 @@ try {
     $basePath = rtrim((string)$config->get('app.base_path', ''), '/');
     $request = Request::fromGlobals($basePath . '/api');
 
-    session_name('fbp_sid');
-    session_set_cookie_params([
-        'lifetime' => 0,
+    // 最後の操作から14日（docs/09_security_privacy.mdの2章）
+    $sessionLifetime = $config->int('limits.session_lifetime_sec');
+    ini_set('session.gc_maxlifetime', (string)$sessionLifetime);
+    ini_set('session.use_strict_mode', '1');
+    // 共用の /tmpだと、ほかのアプリやcronの掃除で14日より前に消される
+    $sessionDir = $root . '/storage/sessions';
+    if (!is_dir($sessionDir) && !mkdir($sessionDir, 0700, true) && !is_dir($sessionDir)) {
+        throw new RuntimeException('セッションの保存先を作れません');
+    }
+    ini_set('session.save_path', $sessionDir);
+    // Debian系のPHPは既定で掃除をしない（gc_probability=0）。保存先を分けたので、古いファイルは自分で消す
+    ini_set('session.gc_probability', '1');
+    ini_set('session.gc_divisor', '100');
+    $cookieParams = [
         // 空のままだとCookieにPathが付かず、URLごとに別のセッションになる
         'path' => $basePath . '/',
         'secure' => (bool)$config->get('app.secure_cookie', true),
         'httponly' => true,
         'samesite' => 'Lax',
-    ]);
-    if ($request->usesSession()) {
-        session_start();
-    } else {
+    ];
+    session_name('fbp_sid');
+    session_set_cookie_params(['lifetime' => $sessionLifetime] + $cookieParams);
+    if (!$request->usesSession()) {
         $_SESSION = [];
+    } elseif (!session_start()) {
+        throw new RuntimeException('セッションを始められません');
+    }
+    // PHPは新しいセッションのときしかCookieを送らないので、ログイン中は毎回期限を延ばす（最後の操作から14日）
+    if (isset($_SESSION['user_id'])) {
+        setcookie(session_name(), session_id(), ['expires' => time() + $sessionLifetime] + $cookieParams);
     }
 
     $pdo = Db::connect($config->require('db'));
     $csrf = new Csrf($_SESSION);
-    $system = new SystemController(new SystemRepository($pdo), $csrf);
+    $session = new Session($_SESSION, static function (): void {
+        // 失敗したままログインさせない（セッション固定の対策が効かなくなるため）
+        if (!session_regenerate_id(true)) {
+            throw new RuntimeException('セッションIDを作り直せません');
+        }
+    });
+    $auth = new AuthService(
+        new UserRepository($pdo),
+        new RateLimiter(new RateLimitRepository($pdo), $clock),
+        $session,
+        $config,
+        $clock,
+        PasswordPolicy::fromFile($config->int('limits.password_min'), $root . '/resources/common-passwords.txt'),
+    );
+    $system = new SystemController(new SystemRepository($pdo));
+    $authController = new AuthController($auth, $csrf);
 
     $router = new Router();
     $router->add('GET', '/health', [$system, 'health']);
-    $router->add('GET', '/auth/me', [$system, 'me']);
+    $router->add('GET', '/auth/me', [$authController, 'me']);
+    $router->add('POST', '/auth/register', [$authController, 'register']);
+    $router->add('POST', '/auth/login', [$authController, 'login']);
+    $router->add('POST', '/auth/logout', [$authController, 'logout']);
 
     (new App($router, $csrf, $logger))->handle($request)->send();
 } catch (Throwable $e) {

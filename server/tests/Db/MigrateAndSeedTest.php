@@ -7,28 +7,18 @@ namespace Fbp\Tests\Db;
 use Fbp\Repository\MigrationRepository;
 use Fbp\Repository\SeedRepository;
 use Fbp\Repository\SystemRepository;
-use Fbp\Support\Config;
-use PDO;
-use PHPUnit\Framework\TestCase;
 
-/** テスト用DB（fbp_test）を使う。FBP_TEST_DB=1のときだけ動く（CIではDBがないので飛ばす） */
-final class MigrateAndSeedTest extends TestCase
+/** マイグレーションと初期データ */
+final class MigrateAndSeedTest extends DbTestCase
 {
-    private PDO $pdo;
-
-    protected function setUp(): void
+    protected function migrateOnSetUp(): bool
     {
-        if (getenv('FBP_TEST_DB') !== '1') {
-            self::markTestSkipped('FBP_TEST_DB=1のときだけ動かします（make test）');
-        }
-        $root = dirname(__DIR__, 2);
-        // まっさらな状態から流す
-        $this->pdo = TestDatabase::connectEmpty(Config::load($root . '/config/config.php'));
+        return false;
     }
 
     public function testマイグレーションと初期データは2回流しても同じ結果(): void
     {
-        $root = dirname(__DIR__, 2);
+        $root = self::root();
         $migrations = new MigrationRepository($this->pdo);
         self::assertSame(['0001_init.sql'], $migrations->migrate($root . '/migrations'));
         self::assertSame([], $migrations->migrate($root . '/migrations'));

@@ -22,6 +22,7 @@ server/.phpunit.cache/
 server/storage/uploads/*
 server/storage/logs/*
 server/storage/cache/*
+server/storage/sessions/*
 !server/storage/**/.gitkeep
 
 # 分析
