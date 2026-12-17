@@ -54,20 +54,22 @@ export function MiniReview({ review, slug, pip: opened }: Props) {
         <Icon name="chevronLeft" size={16} />
         {title}
       </Link>
-      {pip ? (
-        <p role="status" className="text-xl font-black">
-          小窓でレビューしています
-        </p>
-      ) : (
+      {!pip && (
         <button type="button" onClick={() => void open()} className="btn btn-brand">
           <Icon name="pin" />
           小窓を開く
         </button>
       )}
+      {pip && (review.pins?.length ?? 0) > 0 && (
+        <div className="w-full">
+          <PinList reviewId={review.id} pins={review.pins ?? []} editable />
+        </div>
+      )}
       <FormAlert message={error} />
       {pip &&
         createPortal(
           <MiniWindow
+            win={pip}
             review={review}
             onBack={() => window.focus()}
             onFinish={() => {
@@ -94,13 +96,15 @@ interface Draft {
 }
 
 interface MiniWindowProps {
+  /** 小窓。作品を開くのも共有を聞くのも、押された小窓から行う */
+  win: Window;
   review: MyReview;
   onBack: () => void;
   onFinish: () => void;
 }
 
 /** 小窓の中身 */
-function MiniWindow({ review, onBack, onFinish }: MiniWindowProps) {
+function MiniWindow({ win, review, onBack, onFinish }: MiniWindowProps) {
   const pins = review.pins ?? [];
   const p = review.project;
   const tab = useWorkTab();
@@ -122,12 +126,13 @@ function MiniWindow({ review, onBack, onFinish }: MiniWindowProps) {
     };
   }, [spot]);
 
-  // 1回押すだけで、作品を開いて共有を選ぶ画面まで出す。タブを選ぶところはブラウザが決めているので、
-  // レビュアーに選んでもらう（ページからは別のタブを選べない）
+  // 1回押すだけで、作品を開いて共有を選ぶ画面まで出す。先に作品のタブを開くので、選ぶ一覧に作品が出る。
+  // 選ぶ画面は小窓から出す（プラットフォームのタブから出すと、作品のタブの裏に隠れる）。
+  // どのタブを共有するかはブラウザが決めているので、レビュアーに選んでもらう（ページからは選べない）
   const begin = () => {
-    if (p) window.open(p.deploy_url, "_blank", "noopener");
+    if (p) win.open(p.deploy_url, "_blank", "noopener");
     setOpened(true);
-    void tab.start();
+    void tab.start(win);
   };
 
   const onPick = async (e: MouseEvent<HTMLButtonElement>) => {
@@ -212,12 +217,16 @@ function MiniWindow({ review, onBack, onFinish }: MiniWindowProps) {
           )
         ) : (
           !draft &&
-          !opened && (
+          (opened ? (
+            <p role="status" className="rounded-lg bg-gray-100 p-3 text-sm">
+              開いた作品のタブを選んで、共有してください。共有すると、ここに作品の画面が映ります
+            </p>
+          ) : (
             <button type="button" onClick={begin} className="btn btn-brand min-h-[52px]">
               <Icon name="external" />
-              作品を開いて始める
+              作品を開く
             </button>
-          )
+          ))
         )}
 
         {draft && (
@@ -250,26 +259,34 @@ function MiniWindow({ review, onBack, onFinish }: MiniWindowProps) {
         )}
 
         {pins.length > 0 && <PinList reviewId={review.id} pins={pins} editable compact />}
+        {!draft && (
+          // 付箋の下の＋で、付箋を足す（場所を決めずに書く）
+          <button
+            type="button"
+            aria-label={tab.stream ? "場所を決めずに付箋を書く" : "付箋を書く"}
+            title="付箋を足す"
+            onClick={() => setDraft({ spot: null })}
+            className="flex h-11 items-center justify-center rounded-md border-2 border-dashed border-note text-ink hover:bg-note-light"
+          >
+            <Icon name="plus" size={20} />
+          </button>
+        )}
 
         <div
           role="toolbar"
           aria-label="付箋の道具"
           className="sticky bottom-2 mt-auto flex items-center gap-1 self-center rounded-full border border-gray-200 bg-white p-1 shadow-lg"
         >
-          <ToolButton
-            icon="plus"
-            label={tab.stream ? "場所を決めずに付箋を書く" : "付箋を書く"}
-            pressed={draft !== null && spot === null}
-            onClick={() => setDraft(draft ? null : { spot: null })}
-          />
           {!tab.stream && opened && (
-            <ToolButton
-              icon="camera"
-              label="作品のタブを共有する"
-              onClick={() => void tab.start()}
-            />
+            <>
+              <ToolButton
+                icon="camera"
+                label="作品のタブを共有する"
+                onClick={() => void tab.start(win)}
+              />
+              <span aria-hidden="true" className="mx-1 h-6 w-px bg-gray-200" />
+            </>
           )}
-          <span aria-hidden="true" className="mx-1 h-6 w-px bg-gray-200" />
           <button
             type="button"
             onClick={onFinish}

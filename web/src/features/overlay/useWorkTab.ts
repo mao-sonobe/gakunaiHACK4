@@ -36,11 +36,16 @@ export function useWorkTab() {
   }, []);
   useEffect(() => () => stream?.getTracks().forEach((t) => t.stop()), [stream]);
 
-  const start = async () => {
+  /**
+   * 共有を選ぶ画面を出す。host には小窓を渡す。プラットフォームのタブから呼ぶと、選ぶ画面が
+   * プラットフォームのタブに出て、開いたばかりの作品のタブの裏に隠れてしまうため
+   */
+  const start = async (host: Window = window) => {
     setError(null);
+    const media = host.navigator.mediaDevices ?? navigator.mediaDevices;
     let next: MediaStream;
     try {
-      next = await navigator.mediaDevices.getDisplayMedia({
+      next = await media.getDisplayMedia({
         video: { displaySurface: "browser" },
         audio: false,
         preferCurrentTab: false,

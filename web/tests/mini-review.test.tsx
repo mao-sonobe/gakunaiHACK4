@@ -49,6 +49,11 @@ function fakeMiniWindow() {
   vi.spyOn(view.HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
   const pip = {
     document: doc,
+    // 共有を選ぶ画面は、小窓から出す
+    get navigator() {
+      return navigator;
+    },
+    open: vi.fn(() => null),
     addEventListener: vi.fn(),
     removeEventListener: vi.fn(),
     close: vi.fn(),
@@ -101,7 +106,9 @@ describe("S-19 小窓の形（小窓が使えるパソコンのブラウザ）",
     const router = renderAt("/projects/ofukuro/try");
     expect(screen.queryByTitle("おふくろの味の画面")).not.toBeInTheDocument();
     await userEvent.click(await screen.findByRole("button", { name: "小窓を開く" }));
-    expect(await screen.findByRole("status")).toHaveTextContent("小窓でレビューしています");
+    // 小窓を開いたら、プラットフォームのタブには何も足さない
+    await waitFor(() => expect(pip.document.body.childElementCount).toBeGreaterThan(0));
+    expect(screen.queryByRole("button", { name: "小窓を開く" })).toBeNull();
 
     const mini = within(pip.document.body);
     expect(mini.getByRole("link", { name: /おふくろの味/ })).toHaveAttribute(
@@ -109,8 +116,8 @@ describe("S-19 小窓の形（小窓が使えるパソコンのブラウザ）",
       "http://ofukuro.example.app",
     );
     // 1回押すだけで、作品を開いて共有を選ぶ画面まで出す
-    fireEvent.click(mini.getByRole("button", { name: "作品を開いて始める" }));
-    expect(window.open).toHaveBeenCalledWith("http://ofukuro.example.app", "_blank", "noopener");
+    fireEvent.click(mini.getByRole("button", { name: "作品を開く" }));
+    expect(pip.open).toHaveBeenCalledWith("http://ofukuro.example.app", "_blank", "noopener");
     const screenButton = await mini.findByRole("button", { name: /作品の画面/ });
     expect(getDisplayMedia).toHaveBeenCalledWith(
       expect.objectContaining({ selfBrowserSurface: "exclude", audio: false }),
@@ -146,7 +153,7 @@ describe("S-19 小窓の形（小窓が使えるパソコンのブラウザ）",
     renderAt("/projects/ofukuro/try");
     await userEvent.click(await screen.findByRole("button", { name: "小窓を開く" }));
     const mini = within(pip.document.body);
-    fireEvent.click(mini.getByRole("button", { name: "作品を開いて始める" }));
+    fireEvent.click(mini.getByRole("button", { name: "作品を開く" }));
     expect(await mini.findByText(/作品のタブを選んでください/)).toBeInTheDocument();
     // 選び直しは、道具のカメラから
     expect(mini.getByRole("button", { name: "作品のタブを共有する" })).toBeInTheDocument();
