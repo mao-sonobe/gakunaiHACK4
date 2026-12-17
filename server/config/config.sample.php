@@ -28,6 +28,10 @@ return [
         'password' => 'change-me-please',
         'display_name' => '運営',
     ],
+    // GitHub APIのトークン（任意。空なら1時間60回まで。公開リポジトリの読み取りだけなので権限は付けない）
+    'github' => [
+        'token' => '',
+    ],
     // 回数や文字数の上限（docs/08_business_rules.mdの5章）。config.phpに書かないキーは、この見本の値になる
     'limits' => [
         'login_max' => 5,
@@ -50,6 +54,9 @@ return [
         'session_lifetime_sec' => 14 * 24 * 3600,
         'invite_valid_days' => 7,
         'invites_per_day' => 20,
+        // GitHubの取り直しは、1つの作品で300秒に1回まで（GitHub APIの回数は全員で共有している）
+        'repo_sync_max' => 1,
+        'repo_sync_window_sec' => 300,
     ],
     // メール：'file'はstorage/mail/に書き出す（開発用）。SMTPは#31で足す。書かないと、本番では「メールを送れません」になる
     'mail' => ['driver' => 'file'],

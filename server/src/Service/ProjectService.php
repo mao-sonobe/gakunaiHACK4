@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Fbp\Service;
 
+use Fbp\GitHub\GitHubClient;
 use Fbp\Http\HttpException;
 use Fbp\Repository\ProjectRepository;
 use Fbp\Support\Config;
@@ -17,7 +18,7 @@ final class ProjectService
     /** 画面のパスと重なるので、slugにしない語（docs/05_screens.mdの /projects/new） */
     private const RESERVED_SLUGS = ['new'];
 
-    public function __construct(private ProjectRepository $projects, private Config $config)
+    public function __construct(private ProjectRepository $projects, private Config $config, private ?GitHubClient $github = null)
     {
     }
 
@@ -51,7 +52,7 @@ final class ProjectService
         if ($this->projects->memberRole((int)$p['id'], (int)$user['id']) === null) {
             throw HttpException::forbidden();
         }
-        [$fields, $tagIds, $origin] = $this->validate($b, false);
+        [$fields, $tagIds, $origin] = $this->validate($b, false, $p['repo_url'] === null ? null : (string)$p['repo_url']);
         $this->projects->update((int)$p['id'], $fields, $tagIds, self::originOf((string)$p['deploy_url']), $origin);
         return $this->detail($slug, $user);
     }
@@ -158,7 +159,7 @@ final class ProjectService
      * @param array<string, mixed> $b
      * @return array{0: array<string, mixed>, 1: list<int>|null, 2: string|null}列、タグID、追加するオリジン
      */
-    private function validate(array $b, bool $creating): array
+    private function validate(array $b, bool $creating, ?string $currentRepoUrl = null): array
     {
         $errors = [];
         $fields = [];
@@ -227,10 +228,29 @@ final class ProjectService
                 count($found) === count($ids) ? $tagIds = $found : $errors['tag_ids'] = 'ないタグが含まれています';
             }
         }
+        // ほかの項目が正しいときだけGitHubに聞く（GitHub APIの回数は全員で共有している）
+        if ($errors === [] && ($fields['repo_url'] ?? null) !== null && $fields['repo_url'] !== $currentRepoUrl
+            && !$this->isPublicRepo((string)$fields['repo_owner'], (string)$fields['repo_name'])) {
+            $errors['repo_url'] = '公開リポジトリのみ登録できます';
+        }
         if ($errors !== []) {
             throw HttpException::validation($errors);
         }
         return [$fields, $tagIds, $origin];
+    }
+
+    /** GitHubにつながらないときは、登録を止めない（公開かどうかは定期の同期でも確かめる） */
+    private function isPublicRepo(string $owner, string $name): bool
+    {
+        if ($this->github === null) {
+            return true;
+        }
+        try {
+            $repo = $this->github->repo($owner, $name);
+        } catch (\RuntimeException) {
+            return true;
+        }
+        return $repo !== null && !$repo['private'];
     }
 
     /** httpsのURLからオリジン（scheme://host[:port]）を取り出す。https以外はnull */

@@ -187,9 +187,9 @@ erDiagram
 | project_id | BIGINT U | |
 | fetched_at | DT(3) | |
 | default_branch | VARCHAR(100) | |
-| last_commit_at | DT(3) NULL | |
-| commits_last_30d | INT U | 直近30日のコミット数 |
-| is_public | TINYINT(1) | 取得時点で公開か |
+| last_commit_at | DT(3) NULL | 既定のブランチの最新のコミットの日時（ほかのブランチへのpushは数えない）。空のリポジトリはNULL |
+| commits_last_30d | INT U | 既定のブランチの、直近30日のコミット数 |
+| is_public | TINYINT(1) NULL | 取得時点で公開か。通信に失敗して分からなかったときはNULL |
 | error | VARCHAR(255) NULL | 取得に失敗した理由 |
 
 継続度の分析に使うので、上書きせず履歴として残します。`INDEX(project_id, fetched_at)`

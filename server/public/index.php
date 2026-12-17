@@ -5,6 +5,8 @@ declare(strict_types=1);
 // すべての /api/* の入口（docs/02_architecture.mdの5.1）
 use Fbp\Controller\AuthController;
 use Fbp\Controller\MemberController;
+use Fbp\Controller\RepoController;
+use Fbp\GitHub\HttpGitHubClient;
 use Fbp\Controller\ProjectController;
 use Fbp\Controller\SystemController;
 use Fbp\Http\App;
@@ -16,11 +18,13 @@ use Fbp\Http\Router;
 use Fbp\Mail\MailerFactory;
 use Fbp\Repository\InviteRepository;
 use Fbp\Repository\ProjectRepository;
+use Fbp\Repository\RepoSnapshotRepository;
 use Fbp\Repository\RateLimitRepository;
 use Fbp\Repository\SystemRepository;
 use Fbp\Repository\UserRepository;
 use Fbp\Service\AuthService;
 use Fbp\Service\MemberService;
+use Fbp\Service\RepoSyncService;
 use Fbp\Service\PasswordPolicy;
 use Fbp\Service\ProjectService;
 use Fbp\Service\RateLimiter;
@@ -96,10 +100,14 @@ try {
     $system = new SystemController(new SystemRepository($pdo));
     $authController = new AuthController($auth, $csrf);
     $projectRepository = new ProjectRepository($pdo);
-    $projectController = new ProjectController(new ProjectService($projectRepository, $config), $auth);
-    // SMTPを入れるまではstorage/mail/ に書き出す
+    $github = new HttpGitHubClient((string)$config->get('github.token', ''));
+    $projectController = new ProjectController(new ProjectService($projectRepository, $config, $github), $auth);
     $memberController = new MemberController(
         new MemberService($projectRepository, new InviteRepository($pdo), MailerFactory::make($config, $root, $clock), $config, $clock, new RateLimiter(new RateLimitRepository($pdo), $clock)),
+        $auth,
+    );
+    $repoController = new RepoController(
+        new RepoSyncService($projectRepository, new RepoSnapshotRepository($pdo), $github, $clock, new RateLimiter(new RateLimitRepository($pdo), $clock), $config),
         $auth,
     );
 
@@ -115,6 +123,7 @@ try {
     $router->add('GET', '/projects/{slug}', [$projectController, 'show']);
     $router->add('PATCH', '/projects/{slug}', [$projectController, 'update']);
     $router->add('POST', '/projects/{slug}/invites', [$memberController, 'invite']);
+    $router->add('POST', '/projects/{slug}/repo/sync', [$repoController, 'sync']);
     $router->add('POST', '/invites/{token}/accept', [$memberController, 'accept']);
     $router->add('DELETE', '/projects/{slug}/members/{userId}', [$memberController, 'remove']);
 
