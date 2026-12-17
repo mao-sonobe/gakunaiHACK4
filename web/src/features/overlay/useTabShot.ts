@@ -1,6 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 // 型の定義にまだない、Chrome系だけの機能（Capture Handle、このタブを先に選ばせる指定）
+interface FrameGrabber {
+  grabFrame(): Promise<ImageBitmap>;
+}
+
 type TabMedia = MediaDevices & {
   setCaptureHandleConfig?: (c: { handle: string; permittedOrigins: string[] }) => void;
 };
@@ -96,11 +100,37 @@ export function useTabShot(initial: MediaStream | null = null, initialError: str
     if (got.stream) await adopt(got.stream);
   };
 
-  /** いまの画面から、枠の中だけを切り取る */
-  const take = async (area: DOMRect): Promise<Blob | null> => {
+  /** 映っている画面の、いまの1枚。ImageCaptureが使えれば、そこから直接とる */
+  const frame = async (): Promise<{ image: CanvasImageSource; width: number } | null> => {
     const el = video.current;
-    if (!el || el.videoWidth === 0) return null;
-    const scale = el.videoWidth / window.innerWidth;
+    const stream = el?.srcObject as MediaStream | null | undefined;
+    const track = stream?.getVideoTracks()[0];
+    const Capture = (window as { ImageCapture?: new (t: MediaStreamTrack) => FrameGrabber })
+      .ImageCapture;
+    if (track && Capture) {
+      try {
+        const bitmap = await new Capture(track).grabFrame();
+        return { image: bitmap, width: bitmap.width };
+      } catch {
+        // 下の video から撮る
+      }
+    }
+    if (!el) return null;
+    if (el.videoWidth === 0) {
+      // まだ1枚も届いていなければ、少しだけ待つ
+      await new Promise((r) => {
+        el.addEventListener("loadeddata", r, { once: true });
+        setTimeout(r, 1000);
+      });
+    }
+    return el.videoWidth > 0 ? { image: el, width: el.videoWidth } : null;
+  };
+
+  /** いまの画面から、枠の中だけを切り取る。撮れなければnull */
+  const take = async (area: DOMRect): Promise<Blob | null> => {
+    const got = await frame();
+    if (!got) return null;
+    const scale = got.width / window.innerWidth;
     const width = Math.min(MAX_WIDTH, Math.round(area.width * scale));
     const canvas = document.createElement("canvas");
     canvas.width = width;
@@ -108,7 +138,7 @@ export function useTabShot(initial: MediaStream | null = null, initialError: str
     const ctx = canvas.getContext("2d");
     if (!ctx) return null;
     ctx.drawImage(
-      el,
+      got.image,
       area.left * scale,
       area.top * scale,
       area.width * scale,

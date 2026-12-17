@@ -27,12 +27,22 @@ export function TryPage() {
   useEffect(() => () => clearLaunch(slug), [slug]);
   const { draft, error: startError } = useStartedReview(slug);
   const { data: review, error } = useReview(draft?.id);
-  const frame = useFrameCheck(slug, review?.project?.deploy_url, review !== undefined && !launch);
+  const frame = useFrameCheck(
+    slug,
+    review?.project?.deploy_url,
+    review !== undefined && !launch && !canUseMiniWindow(),
+  );
 
-  if (review && (launch || !frame.isPending)) {
-    const mini = launch ? launch.mode === "mini" : canUseMiniWindow() && frame.data === false;
+  if (review && (launch || canUseMiniWindow() || !frame.isPending)) {
+    // 小窓が使えるパソコンは、作品のページ（ふつうのタブ）で使ってもらう
+    const mini = launch ? launch.mode === "mini" : canUseMiniWindow();
     return mini ? (
-      <MiniReview review={review} slug={slug} pip={launch?.pip ?? null} />
+      <MiniReview
+        review={review}
+        slug={slug}
+        pip={launch?.pip ?? null}
+        workOpened={launch?.workOpened ?? false}
+      />
     ) : (
       <Overlay
         review={review}
@@ -136,6 +146,8 @@ function Overlay({ review, frameable, stream, shareError }: OverlayProps) {
   // 場所を決めずに書いている付箋。枠に出せない作品は、はじめから出す
   const [free, setFree] = useState(!src);
   const [mobile, setMobile] = useState(false);
+  // 共有しているのに、写真を撮れなかった
+  const [missed, setMissed] = useState(false);
   // 同じ画面に続けて貼ることが多いので、前に書いた画面を残しておく
   const [pagePath, setPagePath] = useState("/");
 
@@ -168,6 +180,7 @@ function Overlay({ review, frameable, stream, shareError }: OverlayProps) {
       await new Promise((r) => setTimeout(r, HIDE_MS));
       image = await shot.take(box);
       setShooting(false);
+      setMissed(image === null);
     }
     setSpot({
       x: Math.round(x),
@@ -318,9 +331,13 @@ function Overlay({ review, frameable, stream, shareError }: OverlayProps) {
               {free ? "作品の上に貼る" : "場所を決めずに書く"}
             </button>
           )}
-          {(shot.error || add.data === false) && (
+          {(shot.error || missed || add.data === false) && (
             <p role="status" className="text-hint text-gray-600">
-              {add.data === false ? "付箋は貼れましたが、写真は送れませんでした" : shot.error}
+              {add.data === false
+                ? "付箋は貼れましたが、写真は送れませんでした"
+                : missed
+                  ? "画面の写真を撮れませんでした。付箋はそのまま貼れます"
+                  : shot.error}
             </p>
           )}
         </div>

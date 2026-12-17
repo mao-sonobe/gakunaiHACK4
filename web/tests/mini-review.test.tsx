@@ -36,6 +36,25 @@ const draft = (pins: WriterPin[]): MyReview => ({
   pins,
 });
 
+const detail = {
+  id: "12",
+  slug: "ofukuro",
+  title: "おふくろの味",
+  summary: "家庭の味",
+  deploy_url: "http://ofukuro.example.app",
+  thumbnail_url: null,
+  tags: [],
+  origin: { type: "hackathon", label: null },
+  review_count: 0,
+  last_activity_at: null,
+  widget_connected: false,
+  members: [],
+  description: null,
+  repo_url: null,
+  visibility: "public",
+  my_role: null,
+};
+
 /** 小窓の代わり。中身は別の document に出る */
 function fakeMiniWindow() {
   // 名前の計算に window が要るので、iframe の document を使う
@@ -185,6 +204,45 @@ describe("S-19 小窓の形（小窓が使えるパソコンのブラウザ）",
       page_xy: [0, 0],
       viewport: [0, 0],
     });
+  });
+
+  it("レビューするを押すと小窓を開き、ポップアップを許可していれば作品のタブも開いて、すぐ共有を聞く", async () => {
+    const pip = fakeMiniWindow();
+    const { getDisplayMedia } = fakeShare("browser");
+    const work = { opener: window };
+    vi.mocked(window.open).mockReturnValue(work as unknown as Window);
+    mockFetch({
+      "GET /auth/me": loggedIn,
+      "GET /projects/ofukuro": () => ({ status: 200, body: { data: detail } }),
+      "GET /projects/ofukuro/reviews": () => ({ status: 200, body: { data: [] } }),
+      "POST /projects/ofukuro/reviews": () => ({ status: 201, body: { data: draft([]) } }),
+      "GET /reviews/120": () => ({ status: 200, body: { data: draft([]) } }),
+    });
+    const router = renderAt("/projects/ofukuro");
+    await userEvent.click(await screen.findByRole("button", { name: "レビューする" }));
+    await waitFor(() => expect(router.state.location.pathname).toBe("/projects/ofukuro/try"));
+    expect(window.open).toHaveBeenCalledWith("http://ofukuro.example.app", "_blank");
+    expect(work.opener).toBeNull();
+    const mini = within(pip.document.body);
+    expect(await mini.findByRole("button", { name: /作品の画面/ })).toBeInTheDocument();
+    expect(getDisplayMedia).toHaveBeenCalledTimes(1);
+  });
+
+  it("ポップアップが止められたら、小窓の作品を開くで開いてもらい、許可のしかたを出す", async () => {
+    const pip = fakeMiniWindow();
+    fakeShare("browser");
+    mockFetch({
+      "GET /auth/me": loggedIn,
+      "GET /projects/ofukuro": () => ({ status: 200, body: { data: detail } }),
+      "GET /projects/ofukuro/reviews": () => ({ status: 200, body: { data: [] } }),
+      "POST /projects/ofukuro/reviews": () => ({ status: 201, body: { data: draft([]) } }),
+      "GET /reviews/120": () => ({ status: 200, body: { data: draft([]) } }),
+    });
+    renderAt("/projects/ofukuro");
+    await userEvent.click(await screen.findByRole("button", { name: "レビューする" }));
+    const mini = within(pip.document.body);
+    expect(await mini.findByRole("button", { name: "作品を開く" })).toBeInTheDocument();
+    expect(mini.getByText(/ポップアップを常に許可すると/)).toBeInTheDocument();
   });
 
   it("httpとhttpsの作品なら、どのブラウザでも使ってレビューできる", () => {

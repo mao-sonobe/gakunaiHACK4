@@ -18,13 +18,15 @@ interface Props {
   slug: string;
   /** 「レビューする」を押した画面で開いておいた小窓 */
   pip: Window | null;
+  /** 「レビューする」を押したときに、作品のタブも開けたか */
+  workOpened: boolean;
 }
 
 /**
  * S-19 小窓の形（枠に出せない作品。Document Picture-in-Pictureが使えるパソコンのブラウザ）。
  * 作品はふつうのタブで開き、レビューの小窓を上に浮かべて付箋を書く（docs/06_widget.md の1.1）
  */
-export function MiniReview({ review, slug, pip: opened }: Props) {
+export function MiniReview({ review, slug, pip: opened, workOpened }: Props) {
   const [pip, setPip] = useState<Window | null>(opened);
   const [error, setError] = useState<string | null>(null);
   const navigate = useNavigate();
@@ -71,6 +73,9 @@ export function MiniReview({ review, slug, pip: opened }: Props) {
           <MiniWindow
             win={pip}
             review={review}
+            autoOpened={workOpened}
+            // 「レビューする」から来て、作品のタブを開けなかったとき
+            blocked={opened !== null && !workOpened}
             onBack={() => window.focus()}
             onFinish={() => {
               navigate(`/reviews/${review.id}/edit`);
@@ -99,18 +104,29 @@ interface MiniWindowProps {
   /** 小窓。作品を開くのも共有を聞くのも、押された小窓から行う */
   win: Window;
   review: MyReview;
+  /** 作品のタブはもう開いている。共有を選ぶ画面をすぐ出す */
+  autoOpened: boolean;
+  /** ポップアップが止められて、作品のタブを開けなかった */
+  blocked: boolean;
   onBack: () => void;
   onFinish: () => void;
 }
 
 /** 小窓の中身 */
-function MiniWindow({ win, review, onBack, onFinish }: MiniWindowProps) {
+function MiniWindow({ win, review, autoOpened, blocked, onBack, onFinish }: MiniWindowProps) {
   const pins = review.pins ?? [];
   const p = review.project;
   const tab = useWorkTab();
   const { add } = useOverlayPins(review.id);
   const video = useRef<HTMLVideoElement>(null);
-  const [opened, setOpened] = useState(false);
+  const [opened, setOpened] = useState(autoOpened);
+  // 作品のタブが開いたら、続けて共有を選ぶ画面を出す（1回だけ）
+  const asked = useRef(false);
+  useEffect(() => {
+    if (!autoOpened || asked.current) return;
+    asked.current = true;
+    void tab.start(win);
+  }, [autoOpened, tab, win]);
   const [draft, setDraft] = useState<Draft | null>(null);
   // 同じ画面に続けて貼ることが多いので、前に書いた画面を残しておく
   const [pagePath, setPagePath] = useState("/");
@@ -222,10 +238,17 @@ function MiniWindow({ win, review, onBack, onFinish }: MiniWindowProps) {
               開いた作品のタブを選んで、共有してください。共有すると、ここに作品の画面が映ります
             </p>
           ) : (
-            <button type="button" onClick={begin} className="btn btn-brand min-h-[52px]">
-              <Icon name="external" />
-              作品を開く
-            </button>
+            <div className="flex flex-col gap-2">
+              <button type="button" onClick={begin} className="btn btn-brand min-h-[52px]">
+                <Icon name="external" />
+                作品を開く
+              </button>
+              {blocked && (
+                <p className="text-hint text-gray-600">
+                  アドレスバーの右のアイコンから、このサイトのポップアップを常に許可すると、次からは作品が自動で開きます
+                </p>
+              )}
+            </div>
           ))
         )}
 

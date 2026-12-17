@@ -16,6 +16,8 @@ export interface Launch {
   stream: MediaStream | null;
   shareError: string | null;
   pip: Window | null;
+  /** 作品のタブを、もう開けたか（ポップアップを許可している人だけ、押さずに開ける） */
+  workOpened: boolean;
 }
 
 let pending: Launch | null = null;
@@ -54,7 +56,7 @@ interface Target {
 
 /**
  * 「レビューする」を押したら、その場で始められる状態にする（docs/05_screens.md の S-19）。
- * 枠に出せる作品は、このタブを共有して同じタブの枠で。出せない作品は、小窓を開く
+ * 小窓が使えるパソコンは、小窓を開いて作品のページへ。使えなければ、同じタブの枠で
  */
 export function useReviewLauncher(project: Target) {
   const { data: user } = useMe();
@@ -63,7 +65,8 @@ export function useReviewLauncher(project: Target) {
   const location = useLocation();
 
   const prefetch = () => {
-    if (!user || frameUrl(project.deploy_url) === null) return;
+    // 小窓が使えるパソコンは、枠に出せるかを調べなくてよい
+    if (!user || canUseMiniWindow() || frameUrl(project.deploy_url) === null) return;
     void qc.prefetchQuery({
       queryKey: frameKey(project.slug),
       queryFn: () => fetchFrame(project.slug),
@@ -74,6 +77,24 @@ export function useReviewLauncher(project: Target) {
   const start = async () => {
     if (!user) {
       navigate("/login", { state: { from: location.pathname + location.search } });
+      return;
+    }
+    // 小窓が使えるパソコンは、作品のページ（ふつうのタブ）で使ってもらう（docs/05_screens.md の S-19）
+    if (canUseMiniWindow()) {
+      const pip = await openMiniWindow().catch(() => null);
+      // 小窓を開くと、押した操作は使い切る。ポップアップを許可している人なら、それでも作品のタブを開ける。
+      // 止められたら null が返るので、小窓の「作品を開く」で開いてもらう
+      const work = pip ? window.open(project.deploy_url, "_blank") : null;
+      if (work) work.opener = null;
+      pending = {
+        slug: project.slug,
+        mode: "mini",
+        stream: null,
+        shareError: null,
+        pip,
+        workOpened: work !== null,
+      };
+      navigate(`/projects/${project.slug}/try`);
       return;
     }
     let frameable: boolean | null | undefined =
@@ -89,20 +110,16 @@ export function useReviewLauncher(project: Target) {
         new Promise<null>((r) => setTimeout(() => r(null), CHECK_WAIT_MS)),
       ]).catch(() => null);
     }
-    // 分からないときは、枠に出してみる
-    if (frameable === false && canUseMiniWindow()) {
-      const pip = await openMiniWindow().catch(() => null);
-      pending = { slug: project.slug, mode: "mini", stream: null, shareError: null, pip };
-    } else {
-      const shared = frameable === false ? { stream: null, error: null } : await shareThisTab();
-      pending = {
-        slug: project.slug,
-        mode: "frame",
-        stream: shared.stream,
-        shareError: shared.error,
-        pip: null,
-      };
-    }
+    // 小窓が使えないとき（スマートフォンなど）は、枠の形。分からないときは、枠に出してみる
+    const shared = frameable === false ? { stream: null, error: null } : await shareThisTab();
+    pending = {
+      slug: project.slug,
+      mode: "frame",
+      stream: shared.stream,
+      shareError: shared.error,
+      pip: null,
+      workOpened: false,
+    };
     navigate(`/projects/${project.slug}/try`);
   };
 

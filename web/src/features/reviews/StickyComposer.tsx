@@ -48,6 +48,8 @@ export function StickyComposer({
     <StickyPaper className={`w-72 max-w-full ${className}`} sheetClassName="px-4 pb-3 pt-3.5">
       <form
         aria-label={`付箋${n}`}
+        // 空のまま貼ろうとしたときに、ブラウザの吹き出しを出さない（チェックは押せないようにしてある）
+        noValidate
         onSubmit={onSubmit}
         onKeyDown={(e) => {
           if (e.key === "Escape") onCancel();
