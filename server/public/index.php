@@ -7,6 +7,7 @@ use Fbp\Controller\AuthController;
 use Fbp\Controller\MemberController;
 use Fbp\Controller\RepoController;
 use Fbp\Controller\ReviewController;
+use Fbp\Controller\MyController;
 use Fbp\Controller\NotificationController;
 use Fbp\Controller\AdminController;
 use Fbp\Controller\ReportController;
@@ -134,7 +135,8 @@ try {
     $mailer = MailerFactory::make($config, $root, $clock);
     $notificationService = new NotificationService(new NotificationRepository($pdo), $mailer, $config, $clock);
     $github = new HttpGitHubClient((string)$config->get('github.token', ''));
-    $projectController = new ProjectController(new ProjectService($projectRepository, $config, $github), $auth);
+    $projectService = new ProjectService($projectRepository, $config, $github);
+    $projectController = new ProjectController($projectService, $auth);
     $settingsRepository = new SettingsRepository($pdo);
     $unlockService = new UnlockService(new UnlockRepository($pdo), $settingsRepository);
     $memberController = new MemberController(
@@ -160,6 +162,7 @@ try {
     );
     $reviewController = new ReviewController($reviewService, $auth);
     $notificationController = new NotificationController($notificationService, $auth);
+    $myController = new MyController($projectService, $reviewService, $notificationService, $auth);
     $reportService = new ReportService(
         new ReportRepository($pdo),
         $reviewRepository,
@@ -226,6 +229,8 @@ try {
     $router->add('POST', '/reviews/{id}/submit', [$reviewController, 'submit']);
     $router->add('DELETE', '/reviews/{id}', [$reviewController, 'delete']);
     $router->add('GET', '/me/unlock-status', [$reviewController, 'unlockStatus']);
+    $router->add('GET', '/me/projects', [$myController, 'projects']);
+    $router->add('GET', '/recommendations/review-targets', [$myController, 'reviewTargets']);
     $router->add('POST', '/reviews/{id}/reports', [$reportController, 'create']);
     $router->add('GET', '/projects/{slug}/update-logs', [$feedbackController, 'updateLogs']);
     $router->add('POST', '/projects/{slug}/update-logs', [$feedbackController, 'postUpdateLog']);

@@ -57,6 +57,11 @@ final class UserRepository
         return (int)$this->pdo->lastInsertId();
     }
 
+    public function updateProfile(int $id, string $displayName, ?int $grade, ?string $bio): void
+    {
+        $this->pdo->prepare('UPDATE users SET display_name = ?, grade = ?, bio = ? WHERE id = ?')->execute([$displayName, $grade, $bio, $id]);
+    }
+
     public function recordLogin(int $id, string $at, ?string $newHash): void
     {
         if ($newHash !== null) {

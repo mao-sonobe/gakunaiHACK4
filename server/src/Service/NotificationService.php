@@ -123,6 +123,8 @@ final class NotificationService
             'text' => $text,
             'link' => $link,
             'read' => $n['read_at'] !== null,
+            'read_at' => Time::iso($n['read_at']),
+            'payload' => array_intersect_key($p, array_flip(['project_slug', 'project_title', 'days', 'count'])),
             'created_at' => Time::iso($n['created_at']),
         ];
     }
@@ -157,6 +159,17 @@ final class NotificationService
         $body = $rows[0]['display_name'] . "さん\n\n" . implode("\n", $lines)
             . "\n\nメールでのお知らせは、マイページの設定で止められます。\n";
         return ['【学内フィードバック】' . $subject, $body];
+    }
+
+    /** まだ見ていない「レビューが届いた」の数（作品のslug => 件数） @param array<string, mixed> $user @return array<string, int> */
+    public function unreadReviewsByProject(array $user): array
+    {
+        $out = [];
+        foreach ($this->repo->unreadPayloads((int)$user['id'], 'review.received') as $json) {
+            $slug = (string)((json_decode($json, true) ?: [])['project_slug'] ?? '');
+            $out[$slug] = ($out[$slug] ?? 0) + 1;
+        }
+        return $out;
     }
 
     private function now(): string
