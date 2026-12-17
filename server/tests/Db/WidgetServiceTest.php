@@ -195,4 +195,54 @@ final class WidgetServiceTest extends ReviewTestCase
         $this->review($this->project('b', [$this->user('B')]), $author);
         self::assertSame("pins/{$pinId}.jpg", $this->service()->pinScreenshotPath($pinId, $author));
     }
+
+    public function testスクリプトのない作品にも上から付箋を貼れて自分の下書きだけ変えられる(): void
+    {
+        $slug = $this->project('b', [$this->user('Author')]);
+        $this->pdo->exec("UPDATE projects SET deploy_url = 'https://b.example/app?token=secret#top' WHERE slug = 'b'");
+        $reviewer = $this->user('R');
+        $reviewId = (int)$this->service()->startDraft($slug, $reviewer)['id'];
+        $body = ['comment' => '文字が小さい', 'page_xy' => [120, 80], 'viewport' => [390, 700], 'page_url' => 'https://evil.example/', 'selector' => '#x'];
+        $pinId = (int)$this->widget()->createOverlayPin($reviewId, $reviewer, $body)['id'];
+        $review = $this->service()->show($reviewId, $reviewer);
+        self::assertTrue($review['via_widget']);
+        self::assertSame('/app', $review['pins'][0]['page_path']);
+        self::assertSame([120, 80, 390, 700], [$review['pins'][0]['page_x'], $review['pins'][0]['page_y'], $review['pins'][0]['viewport_w'], $review['pins'][0]['viewport_h']]);
+        self::assertSame('https://b.example/app', $this->pdo->query('SELECT page_url FROM review_pins')->fetchColumn());
+
+        $other = $this->user('Other');
+        foreach ([fn () => $this->widget()->createOverlayPin($reviewId, $other, $body), fn () => $this->widget()->deleteOwnPin($reviewId, $pinId, $other),
+            fn () => $this->widget()->saveOwnScreenshot($reviewId, $pinId, $other, null)] as $fn) {
+            $this->assertStatus(404, $fn);
+        }
+        // ほかのレビューの付箋は、自分の下書きを通しても触れない
+        $otherReview = (int)$this->service()->startDraft($slug, $other)['id'];
+        $this->assertStatus(404, fn () => $this->widget()->deleteOwnPin($otherReview, $pinId, $other));
+
+        // 並べ替え。足りない、余分、他人のときは変えない
+        self::assertSame(['one_fix_min' => 20, 'edit_hours' => 24], $review['rules']);
+        $second = (int)$this->widget()->createOverlayPin($reviewId, $reviewer, $body)['id'];
+        $this->widget()->reorderPins($reviewId, $reviewer, ['ids' => [(string)$second, (string)$pinId]]);
+        self::assertSame([(string)$second, (string)$pinId], array_column($this->service()->show($reviewId, $reviewer)['pins'], 'id'));
+        foreach ([[$second], [$second, $second], [$second, $pinId, 999999], []] as $ids) {
+            $this->assertStatus(409, fn () => $this->widget()->reorderPins($reviewId, $reviewer, ['ids' => $ids]));
+        }
+        $this->assertStatus(404, fn () => $this->widget()->reorderPins($reviewId, $other, ['ids' => [$second, $pinId]]));
+        $this->widget()->deleteOwnPin($reviewId, $second, $reviewer);
+
+        $this->widget()->deleteOwnPin($reviewId, $pinId, $reviewer);
+        self::assertSame([], $this->service()->show($reviewId, $reviewer)['pins']);
+        $this->pdo->exec("UPDATE reviews SET status = 'submitted' WHERE id = {$reviewId}");
+        $this->assertStatus(409, fn () => $this->widget()->createOverlayPin($reviewId, $reviewer, $body));
+    }
+
+    private function assertStatus(int $status, callable $fn): void
+    {
+        try {
+            $fn();
+            self::fail("{$status}になるはずの操作が通りました");
+        } catch (HttpException $e) {
+            self::assertSame($status, $e->status);
+        }
+    }
 }

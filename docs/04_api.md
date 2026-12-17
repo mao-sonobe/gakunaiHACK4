@@ -78,6 +78,10 @@
 | POST | `/projects/{slug}/reviews` | 要 | レビュー下書きを作る |
 | POST | `/projects/{slug}/review-sessions` | 要 | ウィジェットでレビューするための一時トークンを作る |
 | GET | `/reviews/{id}` | 要 | レビュー1件 |
+| POST | `/reviews/{id}/pins` | 書いた人 | 枠の中に出した作品に、上から付箋を貼る |
+| PUT | `/reviews/{id}/pins/order` | 書いた人 | 付箋を並べ替える（`{"ids": ["8", "7"]}`。提出前だけ。いまある付箋と合わなければ409） |
+| DELETE | `/reviews/{id}/pins/{pinId}` | 書いた人 | 付箋をはがす（提出前だけ） |
+| POST | `/reviews/{id}/pins/{pinId}/screenshot` | 書いた人 | 付箋の写真を送る（multipartの`image`、JPEG、1MB以下） |
 | PATCH | `/reviews/{id}` | 書いた人 | 下書きの保存、提出後24時間以内の編集 |
 | POST | `/reviews/{id}/submit` | 書いた人 | 提出 |
 | DELETE | `/reviews/{id}` | 書いた人 | 下書きの削除 |
@@ -244,6 +248,20 @@
 ```json
 { "data": { "review_id": "120", "open_url": "https://ofukuro.vercel.app/?fbp_t=Zx...", "expires_at": "..." } }
 ```
+
+### GET /reviews/{id}
+
+書いた本人だけが見られます。レビューの中身と付箋のほかに、画面の案内に使う`rules`（`one_fix_min`は「1つ直すなら」の最低の文字数、`edit_hours`は提出してから直せる時間）を返します。
+
+### POST /reviews/{id}/pins
+
+スクリプトを入れていない作品に、上から付箋を貼るときに呼びます（`docs/06_widget.md`の1.1）。提出する前の、自分のレビューだけに使えます。提出したあとは409を返します。
+
+```json
+{ "comment": "文字が小さい", "page_xy": [120, 80], "viewport": [390, 700] }
+```
+
+`page_xy`は枠の左上からの位置、`viewport`は枠の大きさ（どちらもpx）です。付箋のURLは、送られた値ではなく、登録してある作品のURLにします。コメントの長さと枚数の上限は、`POST /widget/pins`と同じです。
 
 ### POST /reviews/{id}/reports
 

@@ -52,7 +52,7 @@ Header always set Strict-Transport-Security "max-age=31536000"
 Header always set X-Content-Type-Options "nosniff"
 Header always set Referrer-Policy "strict-origin-when-cross-origin"
 Header always set X-Frame-Options "DENY"
-Header always set Content-Security-Policy "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
+Header always set Content-Security-Policy "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self'; frame-src https:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
 ```
 
 `widget.js`と`/api/widget/*`には、上の`X-Frame-Options`とCSPを付けません（他のサイトから読み込まれるため）。
@@ -115,6 +115,7 @@ Header always set Content-Security-Policy "default-src 'self'; img-src 'self' da
 ### 8.3 スクリーンショット
 
 - 付箋を貼るときに撮るのは、見えている範囲だけです
-- 入力欄の中身は塗りつぶしてから撮ります
+- 入力欄の中身は塗りつぶしてから撮ります（スクリプトを入れた作品だけ）
+- スクリプトのない作品では、レビュアーが「このタブを共有」を許可したときだけ撮ります。塗りつぶせないので、送る前に写真を見せます。別のタブや画面全体を選んだときは、撮らずに止めます
 - 作者は`data-fbp-ignore`で、撮られたくない部分を指定できます
 - スクリーンショットは作品の作者と、レビューを書いた本人だけが見られます

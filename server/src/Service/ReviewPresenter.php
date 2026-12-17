@@ -140,6 +140,12 @@ final class ReviewPresenter
                 'page_path' => $p['page_path'],
                 'comment' => $p['comment'],
                 'screenshot_url' => $p['screenshot_path'] === null ? null : '/api/files/pins/' . $p['id'] . '.jpg',
+                'page_x' => (int)$p['page_x'],
+                'page_y' => (int)$p['page_y'],
+                'viewport_w' => (int)$p['viewport_w'],
+                'viewport_h' => (int)$p['viewport_h'],
+                'scroll_x' => (int)$p['scroll_x'],
+                'scroll_y' => (int)$p['scroll_y'],
             ], $this->reviews->pinsFor([(int)$r['id']])[(int)$r['id']] ?? []),
         ];
     }
