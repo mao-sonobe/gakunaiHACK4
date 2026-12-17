@@ -250,7 +250,7 @@ describe("S-08 レビュータブ", () => {
       id: "91",
       locked: true,
       submitted_at: "2026-12-13T08:00:00.000Z",
-      teaser: "トップの説明文が",
+      size: "medium",
       pin_count: 2,
     },
   ];
@@ -290,6 +290,9 @@ describe("S-08 レビュータブ", () => {
     expect(within(card).getByText(/\/ → \/register（5分12秒）/)).toBeInTheDocument();
     expect(screen.getByText("まだ読めません")).toBeInTheDocument();
     expect(screen.getByText("付箋2件")).toBeInTheDocument();
+    // 読めないレビューは、本文の代わりにモザイクを出す
+    expect(screen.getByText("ふつうのレビュー")).toBeInTheDocument();
+    expect(screen.getByTestId("mosaic").children).toHaveLength(3);
 
     await userEvent.setup().click(within(card).getByRole("button", { name: "役に立った" }));
     await waitFor(() => expect(calls.some((c) => c.key === "PUT /reviews/88/helpful")).toBe(true));

@@ -118,19 +118,44 @@ export function ReviewCard({ review: r, onHelpful, onStatus, busy }: Props) {
   );
 }
 
-/** まだ読めないレビュー。冒頭をぼかし、鍵の印を付ける */
+/** モザイクの行の長さ。レビューの長さの目安ごとに、行の数が変わる */
+const mosaicRows = {
+  short: ["92%", "48%"],
+  medium: ["96%", "88%", "64%"],
+  long: ["98%", "90%", "94%", "84%", "56%"],
+} as const;
+
+const sizeLabels = { short: "短め", medium: "ふつう", long: "長め" } as const;
+
+/**
+ * まだ読めないレビュー。本文はサーバーから届かないので、長さの目安だけでモザイクを描く。
+ * 届いている数が見えると、レビューを書く気持ちにつながる
+ */
 export function LockedReviewCard({ review: r }: { review: LockedReview }) {
   return (
-    <article className="flex flex-col gap-2 rounded-lg border border-dashed border-gray-400 p-5">
+    <article className="flex flex-col gap-3 rounded-lg border border-dashed border-gray-400 p-5">
       <p className="flex flex-wrap items-center gap-x-3 text-hint text-gray-600">
         <Icon name="lock" size={16} />
         <span>まだ読めません</span>
         <span>{relativeTime(r.submitted_at)}</span>
+        <span>{sizeLabels[r.size]}のレビュー</span>
         {r.pin_count > 0 && <span>付箋{r.pin_count}件</span>}
       </p>
-      <p className="select-none blur-sm" aria-hidden="true">
-        {r.teaser}
-      </p>
+      <div className="flex flex-col gap-2" aria-hidden="true" data-testid="mosaic">
+        {mosaicRows[r.size].map((w, i) => (
+          <div
+            key={i}
+            className="h-4 rounded-sm"
+            style={{
+              width: w,
+              backgroundImage:
+                "repeating-conic-gradient(#d8d3c6 0% 25%, #ece8de 0% 50%), linear-gradient(90deg, #e2ddd0, #f1ede4)",
+              backgroundSize: "10px 10px, 100% 100%",
+              backgroundBlendMode: "multiply",
+            }}
+          />
+        ))}
+      </div>
     </article>
   );
 }

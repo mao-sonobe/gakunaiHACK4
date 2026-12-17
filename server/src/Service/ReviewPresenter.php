@@ -38,7 +38,8 @@ final class ReviewPresenter
                     'id' => (string)$id,
                     'locked' => true,
                     'submitted_at' => Time::iso($r['submitted_at']),
-                    'teaser' => self::teaser($r['one_fix']),
+                    // 本文は1字も返さない。画面はこの長さの目安でモザイクを描く
+                    'size' => self::size($r),
                     'pin_count' => count($pins[$id] ?? []),
                 ];
                 continue;
@@ -78,6 +79,38 @@ final class ReviewPresenter
             'available_credits' => $credits,
             'next_action' => self::nextAction($state['mode'], $locked),
         ]]];
+    }
+
+    /**
+     * AI改善提案のプロンプトに入れるレビュー（docs/07_ai.mdの3.1）。作者が読める（解放済みの）ものだけを、新しい順に返す。
+     * まだ読めないレビューは中身を入れず、件数だけ返す。プロンプトを作る処理は、必ずここからレビューを受け取る
+     * @param array<string, mixed> $project
+     * @return array{reviews: list<array<string, mixed>>, locked_count: int}
+     */
+    public function forPrompt(array $project): array
+    {
+        $projectId = (int)$project['id'];
+        $rows = $this->reviews->submittedForProject($projectId);
+        $state = $this->unlock->state($projectId);
+        $readable = array_values(array_filter($rows, fn ($r) => $this->unlock->canRead($r, $state)));
+        usort($readable, static fn ($a, $b) => strcmp((string)$b['submitted_at'], (string)$a['submitted_at']) ?: (int)$b['id'] <=> (int)$a['id']);
+        $pins = $this->reviews->pinsFor(array_map(static fn ($r) => (int)$r['id'], $readable));
+        $reviews = array_map(static fn ($r) => [
+            'id' => (string)$r['id'],
+            'device' => (string)($r['device_type'] ?? 'unknown'),
+            'status' => (string)$r['author_status'],
+            'one_fix' => $r['one_fix'],
+            'stuck_point' => $r['stuck_point'],
+            'good_point' => $r['good_point'],
+            'free_text' => $r['free_text'],
+            // レビュアーの名前は入れない（docs/07_ai.mdの3.1）
+            'pins' => array_map(static fn ($p) => [
+                'path' => $p['page_path'],
+                'selector' => $p['selector'] === '' ? null : $p['selector'],
+                'comment' => $p['comment'],
+            ], $pins[(int)$r['id']] ?? []),
+        ], $readable);
+        return ['reviews' => $reviews, 'locked_count' => count($rows) - count($readable)];
     }
 
     /** 作者以外向け：件数とgood_pointの冒頭だけ（1.6） @param array<string, mixed> $project @return array{data: list<array<string, mixed>>, meta: array<string, mixed>} */
@@ -160,6 +193,16 @@ final class ReviewPresenter
             return ['id' => null, 'display_name' => '退会したユーザー'];
         }
         return ['id' => (string)$r['reviewer_id'], 'display_name' => $r['reviewer_name']];
+    }
+
+    /** 未解放のレビューの長さの目安。モザイクの行数に使う。中身が分からないよう、3段階だけにする @param array<string, mixed> $r */
+    private static function size(array $r): string
+    {
+        $n = 0;
+        foreach (['one_fix', 'stuck_point', 'good_point', 'free_text'] as $k) {
+            $n += mb_strlen(trim((string)($r[$k] ?? '')));
+        }
+        return $n < 80 ? 'short' : ($n < 240 ? 'medium' : 'long');
     }
 
     private static function teaser(?string $text): string
