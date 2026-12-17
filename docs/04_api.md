@@ -2,7 +2,7 @@
 
 ## 1. 共通ルール
 
-- ベースURL：`https://<先生のサーバー>/<設置パス>/api`
+- ベースURL：`https://<platform>/<設置パス>/api`
 - リクエストとレスポンスはJSON（`Content-Type: application/json; charset=utf-8`）。画像のアップロードだけ`multipart/form-data`
 - 日時はISO 8601のUTC（`2026-12-15T03:00:00.000Z`）
 - IDは数値ですが、JSONでは文字列で返します（JavaScriptの数値の精度対策）
@@ -111,7 +111,7 @@
 | GET | `/admin/settings` | 運営 | |
 | PATCH | `/admin/settings` | 運営 | |
 | GET | `/admin/export/{table}` | 運営 | CSVの書き出し |
-| GET | `/cron/run?key=...` | 鍵 | 定期処理（cronから呼ぶ） |
+| POST | `/cron/run` | 鍵 | 定期処理（共用サーバーに移したときに、外から呼ぶ）。鍵は`Authorization: Bearer`で送る（URLに入れるとアクセスログに残るため） |
 
 ## 3. 主なエンドポイントの詳細
 
@@ -295,9 +295,70 @@
 
 ### POST /projects/{slug}/suggestions
 
-- 1作品1日3回まで（429）
+- 1作品1日3回まで（429）。回数の数え方と月の費用の上限は[07_ai.md](07_ai.md)の7章
+- 上限に達したときは429で、`Retry-After`に翌日の0時（日本時間）か翌月の1日までの秒数を入れる。`error.message`は、1日の上限なら「この作品の今日の改善提案の回数を使い切りました」、月の上限なら「今月はAIの利用上限に達しました」
 - 解放済みのレビューが0件なら422（`"解放済みのレビューがありません"`）
 - レスポンス：202と`{ "id": "45", "status": "queued" }`。画面は`GET /suggestions/45`を3秒おきに呼んで、`done`か`failed`になるまで待つ
+
+### GET /projects/{slug}/suggestions
+
+新しい順に最大20件。1件の形は`GET /suggestions/{id}`と同じです。
+
+```json
+{
+  "data": [ { "id": "45", "status": "done", "...": "..." } ],
+  "meta": { "remaining_today": 2, "limit_reason": null }
+}
+```
+
+- `remaining_today`：今日あと何回頼めるか（0以上）
+- `limit_reason`：頼めない理由。`null`（頼める）、`"daily"`（今日の回数を使い切った）、`"monthly"`（月の費用の上限に達した）。`"monthly"`のときは`remaining_today`も0にする。画面はこれを見て、ボタンを押せなくし、[07_ai.md](07_ai.md)の8章の文言を出す
+
+### GET /suggestions/{id}
+
+```json
+{
+  "data": {
+    "id": "45",
+    "status": "done",
+    "created_at": "2026-12-16T03:00:00.000Z",
+    "review_count": 5,
+    "file_count": 12,
+    "repo_read": true,
+    "failure_reason": null,
+    "overall": "登録まわりで迷う人が多いので、まず登録後の表示を直すのがよさそうです",
+    "items": [
+      {
+        "id": "301",
+        "rank": 1,
+        "title": "登録後に完了メッセージを出す",
+        "rationale": "...",
+        "evidence_review_ids": ["88"],
+        "evidence_behavior": "...",
+        "consistency": "consistent",
+        "consistency_note": null,
+        "related_files": ["src/pages/Register.tsx"],
+        "steps": ["..."],
+        "prompt": "...",
+        "effort": "S",
+        "decision": null
+      }
+    ]
+  }
+}
+```
+
+- `review_count`、`file_count`：プロンプトに入れたレビューとファイルの数（`ai_suggestions.input_summary`から）。入力を集め終わるまで（`queued`のあいだ）は`null`
+- `repo_read`：GitHubのリポジトリを読めたか。`false`なら、画面は「リポジトリを読めなかったので、ファイルの指定はありません」と出す（[07_ai.md](07_ai.md)の8章）。入力を集め終わるまでは`null`
+- `failure_reason`：`failed`のときの理由。`"ai_unavailable"`（AIのサービスにつながらなかった）か`"invalid_output"`（直してもらっても出力が壊れていた）。どちらも回数は消費しない。それ以外のときは`null`。`ai_suggestions.error`の中身（調査用）は返さない
+- `items`：`done`のときだけ入る。中身は[07_ai.md](07_ai.md)の4.3の形に、`id`、`rank`（1が最優先）、`decision`を足したもの。並びは`rank`の順
+- `decision`：`null`（まだ決めていない）、`"adopted"`（採用）、`"skipped"`（見送り）。DBの`ai_suggestion_items.decision`の`none`は`null`で返す
+
+### PATCH /suggestion-items/{id}
+
+- 本文：`{ "decision": "adopted" }`。`"adopted"`、`"skipped"`、`null`（決めたのを取り消す）のどれか
+- 決めた日時を`decided_at`に入れる（`null`にしたら消す）
+- レスポンス：更新した1件（`GET /suggestions/{id}`の`items`の1件と同じ形）
 
 ### GET /projects/{slug}/insights
 

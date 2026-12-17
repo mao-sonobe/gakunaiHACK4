@@ -422,8 +422,9 @@ IPアドレスとユーザーエージェントの生の値は保存しません
 | `reminder.days_since_update` | `30` | |
 | `mcp.per_minute` | `30` | MCP（`/api/mcp`）を1人が1分に呼べる回数 |
 
-`jobs`：`name`（主キー）、`last_started_at`、`last_finished_at`、`last_status`、`last_error`。
-`rate_limits`：`bucket VARCHAR(100)`（`ai:project:12`、`login:ip-hash`など）、`window_start DT`、`count INT`。主キー`(bucket, window_start)`。
+`jobs`：`name`（主キー）、`last_started_at`、`last_finished_at`、`last_status`、`last_error`。`last_finished_at`が`last_started_at`より前（またはNULL）なら実行中とみなし、次を始めません。行を`FOR UPDATE`で押さえてから確かめます。処理の途中で落ちたときに永久に止まらないよう、`last_started_at`から決まった時間（`config.php`の`jobs.stale_sec`、既定30分。GitHub同期は長め）が過ぎたら、止まったものとみなして次を始めます。
+
+`rate_limits`：`bucket VARCHAR(100)`（`ai:project:12`、`login:<メールアドレスのハッシュ>`など）、`window_start DT`、`count INT`。主キー`(bucket, window_start)`。
 `audit_logs`：`id`、`actor_id`、`action`、`target_type`、`target_id`、`meta JSON`、`created_at`。
 
 ## 4. マイグレーション
@@ -455,7 +456,7 @@ MySQLのDDL（`CREATE TABLE`など）は1文ごとに自動でコミットされ
 | behavior_events | 約200バイト | 1日1万件×100作品×180日（上限） | 最大約36GB |
 | 付箋のスクリーンショット | 約150KB（JPEG、幅1280pxに縮小） | 3,000枚 | 約450MB |
 
-行動ログは上限まで行くと共用サーバーでは重すぎます。実際はほとんどの作品で1日数百件と見込んでいますが、次の対策を入れます。
+行動ログは上限まで行くと1台のEC2では重すぎます。実際はほとんどの作品で1日数百件と見込んでいますが、次の対策を入れます。
 
 - 1セッションあたりのイベント数を500件までにする
 - スクロールは25%刻みでしか記録しない
