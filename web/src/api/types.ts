@@ -151,6 +151,8 @@ export interface MyReview {
   is_anonymous: boolean;
   submitted_at: string | null;
   editable_until: string | null;
+  /** 画面の案内に使う決まり（GET /reviews/{id}だけ） */
+  rules?: { one_fix_min: number; edit_hours: number };
   /** 作品の上で貼った付箋（ウィジェットから） */
   pins?: WriterPin[];
 }

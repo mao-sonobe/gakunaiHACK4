@@ -43,7 +43,7 @@ export function WidgetReviewButton({ slug }: { slug: string }) {
 
   return (
     <div className="flex flex-col gap-3">
-      <Button onClick={onClick} disabled={start.isPending}>
+      <Button className="min-h-[49px] text-base" onClick={onClick} disabled={start.isPending}>
         {start.isPending ? (
           "作品を開いています"
         ) : (

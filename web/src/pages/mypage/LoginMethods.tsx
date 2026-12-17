@@ -19,7 +19,7 @@ export function LoginMethods() {
   if (usable.length === 0 || !identities) return null;
   return (
     <section className="flex flex-col gap-3" aria-labelledby="login-methods">
-      <h2 id="login-methods" className="text-xl font-bold">
+      <h2 id="login-methods" className="text-xl font-black">
         ログインの方法
       </h2>
       <FormAlert message={externalErrorMessage(params.get("error"))} />
@@ -31,7 +31,7 @@ export function LoginMethods() {
               <ProviderIcon provider={p} />
               <span className="font-bold">{providerLabels[p]}</span>
               {linked ? (
-                <span className="text-sm text-gray-600">{linked.email || "つないでいます"}</span>
+                <span className="text-hint text-gray-600">{linked.email || "つないでいます"}</span>
               ) : (
                 <a href={externalLoginUrl(p, "/mypage")} className="ml-auto link">
                   {providerLabels[p]}をつなぐ

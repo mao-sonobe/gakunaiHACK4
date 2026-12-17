@@ -32,10 +32,10 @@ export function ImproveTab({ slug, repoUrl }: { slug: string; repoUrl: string | 
   return (
     <div className="flex flex-col gap-8">
       <section className="flex flex-col gap-3" aria-labelledby="suggest-heading">
-        <h2 id="suggest-heading" className="text-xl font-bold">
+        <h2 id="suggest-heading" className="text-xl font-black">
           AI改善提案
         </h2>
-        <p className="text-sm text-gray-600">
+        <p className="text-hint text-gray-600">
           読めるレビューと、作品の画面の動きをもとに、直すところの候補を作ります。
           {repoUrl ? "GitHubのコードも読みます。" : "GitHubのURLを登録すると、コードも読みます。"}
         </p>
@@ -71,7 +71,7 @@ export function ImproveTab({ slug, repoUrl }: { slug: string; repoUrl: string | 
                 <Link to={`/projects/${slug}/suggestions/${s.id}`} className="link">
                   {relativeTime(s.created_at)}の改善提案
                 </Link>
-                <span className="ml-2 text-sm text-gray-600">
+                <span className="ml-2 text-hint text-gray-600">
                   {suggestionStatusLabels[s.status]}
                   {s.status === "done" && `（候補${s.items.length}件）`}
                 </span>
@@ -82,10 +82,10 @@ export function ImproveTab({ slug, repoUrl }: { slug: string; repoUrl: string | 
       </section>
 
       <section className="flex flex-col gap-3" aria-labelledby="logs-heading">
-        <h2 id="logs-heading" className="text-xl font-bold">
+        <h2 id="logs-heading" className="text-xl font-black">
           更新ログ
         </h2>
-        <p className="text-sm text-gray-600">
+        <p className="text-hint text-gray-600">
           直したことを書くと、もとになったレビューを書いた人に届きます。
         </p>
         <Link to={`/projects/${slug}/update-logs/new`} className="self-start btn btn-outline">
@@ -102,7 +102,7 @@ export function ImproveTab({ slug, repoUrl }: { slug: string; repoUrl: string | 
             {logs.data.map((log) => (
               <li key={log.id} className="card p-4">
                 <p className="font-bold">{log.title}</p>
-                <p className="text-sm text-gray-600">
+                <p className="text-hint text-gray-600">
                   {relativeTime(log.published_at)}・{log.author.display_name}
                   {log.review_count > 0 && `・対応したレビュー${log.review_count}件`}
                 </p>

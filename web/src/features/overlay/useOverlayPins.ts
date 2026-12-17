@@ -35,5 +35,10 @@ export function useOverlayPins(reviewId: string) {
     mutationFn: (pinId: string) => api.delete(`/reviews/${reviewId}/pins/${pinId}`),
     onSuccess: refresh,
   });
-  return { add, remove };
+  const reorder = useMutation({
+    mutationFn: (ids: string[]) => api.put(`/reviews/${reviewId}/pins/order`, { ids }),
+    // 失敗しても取り直し、サーバーにある順に戻す
+    onSettled: refresh,
+  });
+  return { add, remove, reorder };
 }

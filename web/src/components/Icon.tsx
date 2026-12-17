@@ -1,12 +1,13 @@
-/** 線のアイコン（Lucide、ISCライセンス）。意味は隣の文字で伝え、アイコンは読み上げない */
+/** 線のアイコン（FigmaのC案とLucide、ISCライセンス）。意味は隣の文字で伝え、アイコンは読み上げない */
 const paths = {
-  bell: "M10.3 21a2 2 0 0 0 3.4 0M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9",
-  lock: "M7 11V7a5 5 0 0 1 10 0v4M5 11h14v10H5z",
+  bell: "M10 21a2 2 0 0 0 4 0M18 8A6 6 0 0 0 6 8c0 7-3 7-3 9h18c0-2-3-2-3-9",
+  lock: "M8 10V7a4 4 0 0 1 8 0v3M6 10h12a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2",
   unlock: "M7 11V7a5 5 0 0 1 9.9-1M5 11h14v10H5z",
-  pin: "M12 17v5M9 10.8V4h6v6.8l3 3.2v3H6v-3zM8 4h8",
-  check: "M20 6 9 17l-5-5",
+  pin: "M12 17v5M16 3H8a2 2 0 0 0 0 4l1 5-3 3v2h12v-2l-3-3 1-5a2 2 0 0 0 0-4",
+  check: "m5 12 4 4L19 6",
   chevronDown: "m6 9 6 6 6-6",
-  chevronLeft: "m15 18-6-6 6-6",
+  chevronLeft: "m15 5-7 7 7 7",
+  close: "m6 6 12 12M18 6 6 18",
   external: "M15 3h6v6M10 14 21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6",
   note: "M3 3h18v12l-6 6H3zM15 21v-6h6",
   wrench:
@@ -28,7 +29,7 @@ export function Icon({ name, size = 18 }: { name: IconName; size?: number }) {
       height={size}
       fill="none"
       stroke="currentColor"
-      strokeWidth="2"
+      strokeWidth="1.9"
       strokeLinecap="round"
       strokeLinejoin="round"
       aria-hidden="true"

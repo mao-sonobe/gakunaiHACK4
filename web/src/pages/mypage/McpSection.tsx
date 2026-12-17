@@ -18,7 +18,7 @@ export function McpSection() {
 
   return (
     <section className="flex flex-col gap-3" aria-labelledby="mcp">
-      <h2 id="mcp" className="text-xl font-bold">
+      <h2 id="mcp" className="text-xl font-black">
         Claudeとつなぐ
       </h2>
       <p>
@@ -36,7 +36,7 @@ export function McpSection() {
           {copied ? "コピーしました" : ""}
         </span>
       </div>
-      <p className="text-sm text-gray-600">
+      <p className="text-hint text-gray-600">
         claude.aiやClaude Desktopでは、カスタムコネクターに{url}を足します。
       </p>
       {data && data.length > 0 && (
@@ -44,7 +44,7 @@ export function McpSection() {
           {data.map((c) => (
             <li key={c.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 card p-4">
               <span className="font-bold">{c.name}</span>
-              <span className="text-sm text-gray-600">
+              <span className="text-hint text-gray-600">
                 {c.last_used_at ? `${relativeTime(c.last_used_at)}に使用` : "まだ使っていません"}
               </span>
               <button

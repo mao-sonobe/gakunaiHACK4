@@ -162,14 +162,14 @@ function Overlay({ review, slug }: { review: MyReview; slug: string }) {
           <label className="flex min-h-11 items-center gap-2 text-sm">
             <input
               type="checkbox"
-              className="h-5 w-5 accent-ink"
+              className="check"
               checked={shot.on}
               onChange={() => (shot.on ? shot.stop() : void shot.start())}
             />
             画面の写真も付ける
           </label>
         )}
-        <p role="status" className="min-w-0 text-sm text-gray-600">
+        <p role="status" className="min-w-0 text-hint text-gray-600">
           {add.data === false
             ? "付箋は貼れましたが、写真は送れませんでした"
             : pinning

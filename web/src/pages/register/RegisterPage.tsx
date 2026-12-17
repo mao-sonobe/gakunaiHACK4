@@ -29,7 +29,7 @@ export function RegisterPage() {
 
   return (
     <section className="card mx-auto flex w-full max-w-md flex-col gap-6 p-6 sm:p-8">
-      <h1 className="text-2xl font-extrabold">登録</h1>
+      <h1 className="text-2xl font-black">登録</h1>
       <p>
         大学のメールアドレスで登録すると、すぐに使えます。卒業生の方は、ほかのアドレスで登録すると運営が確認します。
       </p>

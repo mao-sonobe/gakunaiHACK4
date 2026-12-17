@@ -41,7 +41,6 @@ describe("S-01 作品一覧", () => {
     const user = userEvent.setup();
     const card = (await screen.findByRole("link", { name: "おふくろの味" })).closest("li")!;
     expect(within(card).getByText("レビュー4件")).toBeInTheDocument();
-    expect(within(card).getByText("学内ハッカソン")).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "レビュー募集中" }));
     await user.click(await screen.findByRole("checkbox", { name: "React" }));
@@ -204,5 +203,15 @@ describe("S-06 作品の登録", () => {
     const sent = JSON.parse(String(calls.find((c) => c.key === "POST /projects")?.init?.body));
     expect(sent.tag_ids).toEqual(["1"]);
     expect(sent.origin_type).toBe("hackathon");
+  });
+});
+
+describe("S-14 デプロイガイド", () => {
+  it("ログインしていなくても、止まる条件と公式の手順が読める", async () => {
+    mockFetch({ "GET /auth/me": guestMe });
+    renderAt("/guide/deploy");
+    expect(await screen.findByRole("heading", { name: "デプロイガイド" })).toBeInTheDocument();
+    expect(screen.getByText(/15分アクセスがないと休み/)).toBeInTheDocument();
+    expect(screen.getAllByRole("link", { name: "公式の手順を見る" })).toHaveLength(8);
   });
 });

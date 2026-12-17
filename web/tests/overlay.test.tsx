@@ -128,3 +128,36 @@ describe("S-19 上から付箋を貼る", () => {
     expect(pinRatio({ ...pin, page_y: 900, scroll_y: 600 })).toEqual({ x: 0.75, y: 0.5 });
   });
 });
+
+describe("S-09 貼った付箋を整える", () => {
+  it("はがす、1つ上へ移す", async () => {
+    const second: WriterPin = { ...pin, id: "8", comment: "色がよい" };
+    let pins = [pin, second];
+    const calls = mockFetch({
+      "GET /auth/me": loggedIn,
+      "GET /reviews/120": () => ({
+        status: 200,
+        body: { data: { ...draft(pins), rules: { one_fix_min: 20, edit_hours: 24 } } },
+      }),
+      "PUT /reviews/120/pins/order": () => {
+        pins = [second, pin];
+        return { status: 204 };
+      },
+      "DELETE /reviews/120/pins/8": () => {
+        pins = [pin];
+        return { status: 204 };
+      },
+    });
+    renderAt("/reviews/120/edit");
+    expect(await screen.findByText("0字（20字以上）")).toBeInTheDocument();
+    expect(screen.getByText("提出してから24時間は編集できます。")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "付箋2を1つ上へ" }));
+    await waitFor(() => expect(screen.getAllByRole("listitem")[0]).toHaveTextContent("色がよい"));
+    const put = calls.find((c) => c.key === "PUT /reviews/120/pins/order");
+    expect(JSON.parse(String(put?.init?.body))).toEqual({ ids: ["8", "7"] });
+    await userEvent.click(screen.getByRole("button", { name: "付箋1をはがす" }));
+    expect(await screen.findByRole("region", { name: "貼った付箋（1枚）" })).not.toHaveTextContent(
+      "色がよい",
+    );
+  });
+});

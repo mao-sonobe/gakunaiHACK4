@@ -11,7 +11,8 @@ import { originLabels, sortLabels } from "../../lib/labels";
 
 const SORTS = Object.keys(sortLabels) as ProjectSort[];
 const ORIGINS = Object.keys(originLabels) as OriginType[];
-const filterButton = "btn btn-outline rounded-full px-4 text-sm font-normal";
+const filterButton =
+  "inline-flex h-11 items-center gap-2 rounded-[22px] border border-gray-300 bg-white px-3.5 text-sm hover:border-ink sm:h-[41px]";
 const option = "flex min-h-11 items-center gap-2 rounded px-2 text-sm hover:bg-gray-100";
 
 /** S-01 トップ（作品一覧） */
@@ -40,10 +41,10 @@ export function HomePage() {
     update({ tags: tags.includes(slug) ? tags.filter((t) => t !== slug) : [...tags, slug] });
 
   return (
-    <div className="flex flex-col gap-8">
-      <div className="grid items-end gap-6 lg:grid-cols-[1fr_27rem]">
-        <div className="flex flex-col gap-3 lg:pt-12">
-          <h1 className="text-[1.875rem] font-extrabold leading-tight sm:text-hero">
+    <div className="flex flex-col gap-7 sm:pt-[9px]">
+      <div className="grid items-end gap-6 lg:min-h-[169px] lg:grid-cols-[1fr_434px]">
+        <div className="flex flex-col gap-3 lg:pb-[3px]">
+          <h1 className="text-[1.875rem] font-black leading-tight sm:text-hero">
             {["使って、", "伝えて、", "直していく。"].map((t) => (
               <span key={t} className="inline-block">
                 {t}
@@ -57,9 +58,13 @@ export function HomePage() {
         {user ? <UnlockNote /> : !userPending && <GuestNote />}
       </div>
 
-      <section aria-label="作品" className="flex flex-col gap-6">
-        <div className="flex flex-wrap-reverse items-center justify-between gap-x-6 gap-y-3 border-b border-gray-200">
-          <div role="group" aria-label="並び替え" className="flex gap-4 overflow-x-auto sm:gap-7">
+      <section aria-label="作品" className="flex flex-col gap-[29px]">
+        <div className="flex flex-wrap-reverse items-start justify-between gap-x-6 gap-y-3 border-b border-gray-200">
+          <div
+            role="group"
+            aria-label="並び替え"
+            className="-ml-0.5 flex gap-4 overflow-x-auto sm:gap-6"
+          >
             {SORTS.map((s) => (
               <button
                 key={s}
@@ -72,13 +77,13 @@ export function HomePage() {
               </button>
             ))}
           </div>
-          <div className="flex items-center gap-2 pb-2">
+          <div className="flex items-center gap-[9px] pb-[9px]">
             {allTags && allTags.length > 0 && (
               <Dropdown
                 button={
                   <>
                     技術タグ{tags.length > 0 && `（${tags.length}）`}
-                    <Icon name="chevronDown" size={14} />
+                    <Icon name="chevronDown" size={13} />
                   </>
                 }
                 buttonClassName={filterButton}
@@ -89,7 +94,7 @@ export function HomePage() {
                     <label key={t.slug} className={option}>
                       <input
                         type="checkbox"
-                        className="h-4 w-4 accent-ink"
+                        className="check"
                         checked={tags.includes(t.slug)}
                         onChange={() => toggleTag(t.slug)}
                       />
@@ -103,7 +108,7 @@ export function HomePage() {
               button={
                 <>
                   {origin ? originLabels[origin] : "出どころ"}
-                  <Icon name="chevronDown" size={14} />
+                  <Icon name="chevronDown" size={13} />
                 </>
               }
               buttonClassName={filterButton}
@@ -125,7 +130,7 @@ export function HomePage() {
               </fieldset>
             </Dropdown>
             {list && !projects.hasNextPage && (
-              <span className="ml-1 text-sm text-gray-600">{list.length}件</span>
+              <span className="ml-1 text-hint text-gray-600">{list.length}件</span>
             )}
           </div>
         </div>
@@ -153,7 +158,7 @@ export function HomePage() {
               </Button>
             ) : (
               user && (
-                <Link to="/projects/new" className="btn btn-ink">
+                <Link to="/projects/new" className="btn btn-ink px-[21px]">
                   作品を登録する
                 </Link>
               )
@@ -189,8 +194,11 @@ function UnlockNote() {
   const p = data?.find((s) => s.locked_count > 0);
   if (!p) return null;
   return (
-    <aside aria-label="お知らせ" className="flex flex-col gap-4 rounded-lg bg-note-light p-5">
-      <p className="flex gap-3 text-sm">
+    <aside
+      aria-label="お知らせ"
+      className="flex min-h-[169px] flex-col items-start justify-between gap-3 rounded-lg bg-note-light px-5 py-[18px] lg:pr-10"
+    >
+      <p className="flex gap-[9px] text-sm leading-6">
         <span className="pt-1">
           <Icon name="lock" />
         </span>
@@ -199,7 +207,7 @@ function UnlockNote() {
           あります。{p.next_action}
         </span>
       </p>
-      <Link to="/?sort=needs_review" className="btn btn-ink self-start">
+      <Link to="/?sort=needs_review" className="btn btn-ink px-[21px]">
         レビューを書いて読む
       </Link>
     </aside>
@@ -209,8 +217,11 @@ function UnlockNote() {
 /** はじめての人に、しくみを伝える */
 function GuestNote() {
   return (
-    <aside aria-label="しくみ" className="flex flex-col gap-4 rounded-lg bg-note-light p-5">
-      <p className="flex gap-3 text-sm">
+    <aside
+      aria-label="しくみ"
+      className="flex min-h-[169px] flex-col items-start justify-between gap-3 rounded-lg bg-note-light px-5 py-[18px] lg:pr-10"
+    >
+      <p className="flex gap-[9px] text-sm leading-6">
         <span className="pt-1">
           <Icon name="note" />
         </span>
@@ -218,7 +229,7 @@ function GuestNote() {
           ほかの人の作品にレビューを書くと、自分の作品に届いたレビューが読めるようになります。
         </span>
       </p>
-      <Link to="/register" className="btn btn-ink self-start">
+      <Link to="/register" className="btn btn-ink px-[21px]">
         登録して始める
       </Link>
     </aside>

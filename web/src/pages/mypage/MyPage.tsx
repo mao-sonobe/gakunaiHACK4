@@ -11,7 +11,7 @@ import { McpSection } from "./McpSection";
 export function MyPage() {
   return (
     <div className="flex flex-col gap-12">
-      <h1 className="text-2xl font-extrabold">マイページ</h1>
+      <h1 className="text-2xl font-black">マイページ</h1>
       <MyProjects />
       <MyReviews />
       <McpSection />
@@ -24,7 +24,7 @@ function MyProjects() {
   const { data, isPending, error } = useMyUnlockStatus();
   return (
     <section className="flex flex-col gap-4" aria-labelledby="my-projects">
-      <h2 id="my-projects" className="text-xl font-bold">
+      <h2 id="my-projects" className="text-xl font-black">
         自分の作品
       </h2>
       {isPending ? (
@@ -63,7 +63,7 @@ function MyProjects() {
                     </span>
                   </span>
                 ) : (
-                  <span className="text-sm text-gray-600">届いたレビューはすべて読めます</span>
+                  <span className="text-hint text-gray-600">届いたレビューはすべて読めます</span>
                 )}
               </div>
             </li>
@@ -79,7 +79,7 @@ function MyReviews() {
   const stats = data?.stats;
   return (
     <section className="flex flex-col gap-4" aria-labelledby="my-reviews">
-      <h2 id="my-reviews" className="text-xl font-bold">
+      <h2 id="my-reviews" className="text-xl font-black">
         自分が書いたレビュー
       </h2>
       {stats && stats.written > 0 && (
@@ -93,9 +93,9 @@ function MyReviews() {
               key={label}
               className="card flex flex-row-reverse items-baseline justify-end gap-3 p-4"
             >
-              <dt className="text-sm text-gray-600">{label}</dt>
+              <dt className="text-hint text-gray-600">{label}</dt>
               <dd>
-                <span className="text-2xl font-extrabold">{n}</span>件
+                <span className="text-2xl font-black">{n}</span>件
               </dd>
             </div>
           ))}
@@ -119,7 +119,7 @@ function MyReviews() {
               <Link to={`/reviews/${r.id}/edit`} className="font-bold link">
                 {r.project.title}
               </Link>
-              <span className="text-sm text-gray-600">
+              <span className="text-hint text-gray-600">
                 {r.status === "draft"
                   ? "下書き"
                   : r.submitted_at

@@ -25,13 +25,13 @@ const examples = [
 export function WidgetGuidePage() {
   return (
     <article className="flex max-w-3xl flex-col gap-10">
-      <h1 className="text-2xl font-extrabold">ウィジェットの入れ方</h1>
+      <h1 className="text-2xl font-black">ウィジェットの入れ方</h1>
       <p>
         入れなくても、レビューする人は付箋を貼れます。作品に1行足すと、どの画面のどの部品への付箋か、どの画面まで使ったかも分かり、AI改善提案にも使えます。
       </p>
 
       <section className="flex flex-col gap-3">
-        <h2 className="text-xl font-bold">手順</h2>
+        <h2 className="text-xl font-black">手順</h2>
         <ol className="list-decimal pl-6">
           <li>
             作品のダッシュボードから「ウィジェットの設定」を開き、埋め込みコードをコピーします
@@ -40,14 +40,14 @@ export function WidgetGuidePage() {
           <li>デプロイした作品を開きます</li>
           <li>ウィジェットの設定に戻り、「接続済み」になっているか確かめます</li>
         </ol>
-        <p className="text-sm text-gray-600">
+        <p className="text-hint text-gray-600">
           鍵は作品ごとに違います。下の例の{KEY}
           のところは、ウィジェットの設定にあるコードを使ってください。
         </p>
       </section>
 
       <section className="flex flex-col gap-4">
-        <h2 className="text-xl font-bold">置き場所の例</h2>
+        <h2 className="text-xl font-black">置き場所の例</h2>
         {examples.map((e) => (
           <div key={e.kind} className="flex flex-col gap-1">
             <h3 className="font-bold">
@@ -64,7 +64,7 @@ export function WidgetGuidePage() {
       </section>
 
       <section className="flex flex-col gap-3">
-        <h2 className="text-xl font-bold">記録するもの、しないもの</h2>
+        <h2 className="text-xl font-black">記録するもの、しないもの</h2>
         <p>記録するのは、開いた画面のパス、押した場所、スクロールの深さ、画面にいた時間です。</p>
         <p>
           入力欄の中身、キー入力、パスワードの欄、URLのクエリとハッシュは記録しません。個人情報の多い部分には
@@ -79,7 +79,7 @@ export function WidgetGuidePage() {
       </section>
 
       <section className="flex flex-col gap-3">
-        <h2 className="text-xl font-bold">つながらないとき</h2>
+        <h2 className="text-xl font-black">つながらないとき</h2>
         <ul className="list-disc pl-6">
           <li>
             作品を開いたURLが、ウィジェットの設定の「許可するオリジン」に入っているか確かめてください。手元で試すときは

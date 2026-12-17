@@ -27,7 +27,7 @@ export function TextField({ label, error, hint, ...input }: Props) {
         {...input}
       />
       {hint && (
-        <p id={hintId} className="text-sm text-gray-600">
+        <p id={hintId} className="text-hint text-gray-600">
           {hint}
         </p>
       )}

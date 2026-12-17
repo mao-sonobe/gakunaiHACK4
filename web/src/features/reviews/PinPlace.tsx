@@ -20,7 +20,7 @@ export function placeLabel({ x, y }: { x: number; y: number }): string {
 export function PinPlace({ pin, n }: { pin: WriterPin; n: number }) {
   const at = pinRatio(pin);
   if (!pin.screenshot_url) {
-    return at && <span className="block text-sm text-gray-600">{placeLabel(at)}</span>;
+    return at && <span className="block text-hint text-gray-600">{placeLabel(at)}</span>;
   }
   return (
     <span className="relative mt-2 block w-fit max-w-sm">

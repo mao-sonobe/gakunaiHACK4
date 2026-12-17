@@ -17,7 +17,7 @@ export function ConnectPage() {
   if (info.isError) {
     return (
       <section className="card mx-auto flex w-full max-w-md flex-col gap-6 p-6 sm:p-8">
-        <h1 className="text-2xl font-extrabold">つなげませんでした</h1>
+        <h1 className="text-2xl font-black">つなげませんでした</h1>
         <FormAlert message={formMessage(info.error)} />
       </section>
     );
@@ -34,7 +34,7 @@ export function ConnectPage() {
 
   return (
     <section className="card mx-auto flex w-full max-w-md flex-col gap-6 p-6 sm:p-8">
-      <h1 className="text-2xl font-extrabold">{info.data.client_name}とつなぎますか</h1>
+      <h1 className="text-2xl font-black">{info.data.client_name}とつなぎますか</h1>
       <p>{user?.display_name}さんのアカウントで、次のことができるようになります。</p>
       <ul className="flex list-disc flex-col gap-1 pl-6">
         <li>自分の作品と、読めるようになったレビューを読む</li>

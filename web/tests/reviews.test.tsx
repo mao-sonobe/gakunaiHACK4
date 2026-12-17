@@ -77,9 +77,7 @@ describe("S-02 からレビューを始める", () => {
     await userEvent
       .setup()
       .click(await screen.findByRole("link", { name: "フォームでレビューする" }));
-    expect(
-      await screen.findByRole("heading", { name: "おふくろの味へのレビュー" }),
-    ).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "おふくろの味" })).toBeInTheDocument();
     expect(router.state.location.pathname).toBe("/reviews/120/edit");
     expect(calls.filter((c) => c.key === "POST /projects/ofukuro/reviews")).toHaveLength(1);
   });
@@ -144,7 +142,9 @@ describe("S-09 レビューの作成", () => {
     const user = userEvent.setup();
     await user.type(await screen.findByLabelText(/1つ直すなら/), "登録ボタンの反応がない");
     expect(calls.some((c) => c.key === "PATCH /reviews/120")).toBe(false);
-    expect(await screen.findByText("保存しました", {}, { timeout: 3500 })).toBeInTheDocument();
+    expect(
+      await screen.findByText("下書きを保存しました", {}, { timeout: 3500 }),
+    ).toBeInTheDocument();
     const saves = calls.filter((c) => c.key === "PATCH /reviews/120");
     expect(saves).toHaveLength(1);
     expect(body(saves[0].init).one_fix).toBe("登録ボタンの反応がない");

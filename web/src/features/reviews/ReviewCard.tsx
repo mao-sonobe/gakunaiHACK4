@@ -36,7 +36,7 @@ export function ReviewCard({ review: r, onHelpful, onStatus, busy }: Props) {
   const reached = r.behavior?.reached_pages ?? [];
   return (
     <article className="card flex flex-col gap-4 p-5 sm:p-6">
-      <p className="flex flex-wrap gap-x-3 text-sm text-gray-600">
+      <p className="flex flex-wrap gap-x-3 text-hint text-gray-600">
         <span className="font-bold text-ink">{r.reviewer.display_name}</span>
         <span>{relativeTime(r.submitted_at)}</span>
         <span>{deviceLabels[r.device_type]}</span>
@@ -83,7 +83,7 @@ export function ReviewCard({ review: r, onHelpful, onStatus, busy }: Props) {
         </div>
       )}
       {r.behavior && reached.length > 0 && (
-        <p className="text-sm text-gray-600">
+        <p className="text-hint text-gray-600">
           この人が見た画面：{reached.join(" → ")}（{minutes(r.behavior.duration_sec)}）
         </p>
       )}
@@ -122,7 +122,7 @@ export function ReviewCard({ review: r, onHelpful, onStatus, busy }: Props) {
 export function LockedReviewCard({ review: r }: { review: LockedReview }) {
   return (
     <article className="flex flex-col gap-2 rounded-lg border border-dashed border-gray-400 p-5">
-      <p className="flex flex-wrap items-center gap-x-3 text-sm text-gray-600">
+      <p className="flex flex-wrap items-center gap-x-3 text-hint text-gray-600">
         <Icon name="lock" size={16} />
         <span>まだ読めません</span>
         <span>{relativeTime(r.submitted_at)}</span>
