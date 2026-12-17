@@ -64,18 +64,35 @@ export function TryPage() {
   );
 }
 
-/** 付箋を見直す画面へのリンク。付箋の枚数を出す */
+/** 送るボタンの見た目。紙飛行機と、右上に付箋の枚数 */
+export function SendMark({ n }: { n: number }) {
+  return (
+    <>
+      <Icon name="send" size={20} />
+      {n > 0 && (
+        <span className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-note px-1 text-[11px] font-bold leading-none text-ink ring-2 ring-white">
+          {n}
+        </span>
+      )}
+    </>
+  );
+}
+
+export const sendClass =
+  "relative flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-brand text-white hover:bg-brand-dark";
+
+/** 付箋を見直して送る画面（S-09）へのリンク。紙飛行機に付箋の枚数を添える */
 export function ReviewLink({ review, onClick }: { review: MyReview; onClick?: () => void }) {
   const n = review.pins?.length ?? 0;
   return (
     <Link
       to={`/reviews/${review.id}/edit`}
       onClick={onClick}
-      aria-label={`付箋を見直す（${n}枚）`}
-      className="flex h-11 items-center gap-1.5 rounded-full bg-note px-4 font-bold text-ink hover:bg-note-light"
+      aria-label={`付箋${n}枚を見直して送る`}
+      title="見直して送る"
+      className={sendClass}
     >
-      <Icon name="note" size={16} />
-      {n}
+      <SendMark n={n} />
     </Link>
   );
 }

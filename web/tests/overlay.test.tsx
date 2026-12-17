@@ -71,7 +71,7 @@ describe("S-19 上から付箋を貼る", () => {
     });
     await userEvent.type(await screen.findByLabelText("気になったこと"), "文字が小さい");
     await userEvent.click(screen.getByRole("button", { name: "貼る" }));
-    expect(await screen.findByRole("link", { name: "付箋を見直す（1枚）" })).toHaveAttribute(
+    expect(await screen.findByRole("link", { name: "付箋1枚を見直して送る" })).toHaveAttribute(
       "href",
       "/reviews/120/edit",
     );
@@ -127,7 +127,7 @@ describe("S-19 上から付箋を貼る", () => {
     await userEvent.type(path, "/recipes");
     await userEvent.type(screen.getByLabelText("気になったこと"), "ボタンが小さい");
     await userEvent.click(screen.getByRole("button", { name: "貼る" }));
-    await screen.findByRole("link", { name: "付箋を見直す（1枚）" });
+    await screen.findByRole("link", { name: "付箋1枚を見直して送る" });
 
     place();
     expect(await screen.findByLabelText(/^画面/)).toHaveValue("/recipes");

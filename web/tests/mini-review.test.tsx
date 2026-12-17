@@ -156,7 +156,7 @@ describe("S-19 小窓の形（小窓が使えるパソコンのブラウザ）",
       viewport: [400, 225],
     });
 
-    fireEvent.click(mini.getByRole("button", { name: "付箋を見直す（1枚）" }));
+    fireEvent.click(mini.getByRole("button", { name: "付箋1枚を見直して送る" }));
     await waitFor(() => expect(router.state.location.pathname).toBe("/reviews/120/edit"));
     expect(pip.close).toHaveBeenCalled();
   });

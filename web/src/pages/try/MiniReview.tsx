@@ -11,7 +11,7 @@ import { useWorkTab, type Frame } from "../../features/overlay/useWorkTab";
 import { PinList } from "../../features/reviews/PinList";
 import { StickyComposer } from "../../features/reviews/StickyComposer";
 import { formMessage } from "../../lib/errors";
-import { ToolButton } from "./TryPage";
+import { SendMark, sendClass, ToolButton } from "./TryPage";
 
 interface Props {
   review: MyReview;
@@ -313,11 +313,11 @@ function MiniWindow({ win, review, autoOpened, blocked, onBack, onFinish }: Mini
           <button
             type="button"
             onClick={onFinish}
-            aria-label={`付箋を見直す（${pins.length}枚）`}
-            className="flex h-10 items-center gap-1.5 rounded-full bg-note px-4 font-bold hover:bg-note-light"
+            aria-label={`付箋${pins.length}枚を見直して送る`}
+            title="見直して送る"
+            className={sendClass}
           >
-            <Icon name="note" size={16} />
-            {pins.length}
+            <SendMark n={pins.length} />
           </button>
         </div>
       </div>
