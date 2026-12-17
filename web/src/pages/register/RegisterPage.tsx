@@ -62,7 +62,6 @@ export function RegisterPage() {
           value={password}
           onChange={(e) => setPassword(e.target.value)}
           error={errors.password}
-          hint="よく使われるパスワードは使えません"
         />
         <Button type="submit" disabled={register.isPending}>
           {register.isPending ? "登録しています" : "登録する"}

@@ -46,10 +46,9 @@ export function ConnectPage() {
         許可しなくても、作品を出す、使う、レビューを書く、読むことはこれまでどおりできます。使えなくなるのは、
         {info.data.client_name}からレビューや集計を読むことだけです。
       </p>
-      <p className="note text-sm">
-        許可すると、
+      <p className="text-sm text-gray-600">
+        戻り先：
         <strong>{info.data.local ? "このパソコンの中のアプリ" : info.data.redirect_host}</strong>
-        に戻ります。アプリの名前は自分で名乗ったもので、確かめていません。自分で始めた覚えがなければ、やめてください。
       </p>
       <FormAlert message={formMessage(decide.error)} />
       <div className="flex flex-wrap gap-3">
