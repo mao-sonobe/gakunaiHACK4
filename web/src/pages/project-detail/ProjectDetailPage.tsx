@@ -7,6 +7,7 @@ import { Thumbnail } from "../../components/Thumbnail";
 import { UpdateTimeline } from "../../features/improve/UpdateTimeline";
 import { useProject } from "../../features/projects/useProjects";
 import { useVisitorReviews } from "../../features/reviews/useReviews";
+import { frameUrl } from "../../features/overlay/frame";
 import { WidgetReviewButton } from "../../features/widget/WidgetReviewButton";
 import { originLabels } from "../../lib/labels";
 import { relativeTime } from "../../lib/time";
@@ -157,6 +158,26 @@ function ReviewActions({ project: p }: { project: ProjectDetail }) {
     </Link>
   );
 
+  // ウィジェットのない作品は、枠の中に出して上から付箋を貼ってもらう
+  if (!p.widget_connected && frameUrl(p.deploy_url)) {
+    return (
+      <div className="card flex flex-col gap-3 p-5">
+        <Link to={`/projects/${p.slug}/try`} className="btn btn-brand">
+          <Icon name="pin" />
+          使ってレビューする
+        </Link>
+        <p className="text-sm text-gray-600">
+          使いながら、気になった場所に付箋を貼れます。レビューを書くと、自分の作品に届いたレビューが読めるようになります。
+        </p>
+        <Link to={`/projects/${p.slug}/review`} className="btn btn-outline">
+          フォームでレビューする
+        </Link>
+        <div className="flex flex-wrap gap-x-5">
+          <ProjectLinks project={p} />
+        </div>
+      </div>
+    );
+  }
   if (!p.widget_connected) {
     return (
       <div className="card flex flex-col gap-3 p-5">

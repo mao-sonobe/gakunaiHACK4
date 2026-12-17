@@ -1,4 +1,5 @@
 import type { AuthorStatus, LockedReview, UnlockedReview } from "../../api/types";
+import { PinPlace } from "./PinPlace";
 import { Icon } from "../../components/Icon";
 import { PinNumber } from "../../components/Thumbnail";
 import { relativeTime } from "../../lib/time";
@@ -75,13 +76,7 @@ export function ReviewCard({ review: r, onHelpful, onStatus, busy }: Props) {
                     {pin.comment}
                   </span>
                 </span>
-                {pin.screenshot_url && (
-                  <img
-                    src={pin.screenshot_url}
-                    alt={`付箋${i + 1}を貼った画面`}
-                    className="max-w-sm rounded border border-gray-300"
-                  />
-                )}
+                <PinPlace pin={pin} n={i + 1} />
               </li>
             ))}
           </ol>

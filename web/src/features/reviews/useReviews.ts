@@ -11,7 +11,7 @@ import type {
 } from "../../api/types";
 
 const listKey = (slug: string | undefined) => ["reviews", "project", slug];
-const reviewKey = (id: string | undefined) => ["reviews", "one", id];
+export const reviewKey = (id: string | undefined) => ["reviews", "one", id];
 
 /** 作品に届いたレビュー。作者以外が呼ぶと、件数と抜粋だけが返る */
 export function useProjectReviews(slug: string | undefined, enabled = true) {

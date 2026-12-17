@@ -12,6 +12,7 @@ import { ProjectDetailPage } from "../pages/project-detail/ProjectDetailPage";
 import { ProjectFormPage } from "../pages/project-form/ProjectFormPage";
 import { ReviewFormPage } from "../pages/review-form/ReviewFormPage";
 import { ReviewStartPage } from "../pages/review-form/ReviewStartPage";
+import { TryPage } from "../pages/try/TryPage";
 import { SuggestionPage } from "../pages/suggestion/SuggestionPage";
 import { UpdateLogFormPage } from "../pages/update-log-form/UpdateLogFormPage";
 import { RegisterCompletePage } from "../pages/register-complete/RegisterCompletePage";
@@ -21,6 +22,15 @@ import { RequireAuth } from "./RequireAuth";
 
 // 画面一覧は docs/05_screens.md の1章
 export const routes: RouteObject[] = [
+  // 作品を大きく出すため、ヘッダーのない画面にする
+  {
+    path: "/projects/:slug/try",
+    element: (
+      <RequireAuth>
+        <TryPage />
+      </RequireAuth>
+    ),
+  },
   {
     element: <Layout />,
     children: [

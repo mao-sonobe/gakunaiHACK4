@@ -156,7 +156,14 @@ export interface MyReview {
 }
 
 /** 書いた本人に返る付箋 */
-export type WriterPin = Pick<ReviewPin, "id" | "page_path" | "comment" | "screenshot_url">;
+export type WriterPin = Pick<ReviewPin, "id" | "page_path" | "comment" | "screenshot_url"> &
+  Partial<PinPosition>;
+
+/** 貼った場所（画面の左上からのpx）と、そのときの画面の大きさ */
+export type PinPosition = Pick<
+  ReviewPin,
+  "page_x" | "page_y" | "viewport_w" | "viewport_h" | "scroll_x" | "scroll_y"
+>;
 
 /** PATCH /reviews/{id} の本文 */
 export type ReviewInput = Pick<

@@ -54,7 +54,9 @@ async function ensureCsrfToken(): Promise<string> {
 
 async function send<T>(method: string, path: string, body?: unknown): Promise<ApiResult<T>> {
   const headers: Record<string, string> = { Accept: "application/json" };
-  if (body !== undefined) {
+  // 画像を送るとき（FormData）は、区切りの文字列が要るので、Content-Typeをブラウザに任せる
+  const isForm = body instanceof FormData;
+  if (body !== undefined && !isForm) {
     headers["Content-Type"] = "application/json; charset=utf-8";
   }
   if (STATE_CHANGING.has(method)) {
@@ -67,7 +69,7 @@ async function send<T>(method: string, path: string, body?: unknown): Promise<Ap
       method,
       headers,
       credentials: "same-origin",
-      body: body === undefined ? undefined : JSON.stringify(body),
+      body: body === undefined ? undefined : isForm ? body : JSON.stringify(body),
     });
   } catch {
     throw new ApiError(

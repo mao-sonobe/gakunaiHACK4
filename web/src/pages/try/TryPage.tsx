@@ -1,0 +1,291 @@
+import { useEffect, useRef, useState, type FormEvent, type MouseEvent } from "react";
+import { Link, useParams } from "react-router-dom";
+import type { MyReview } from "../../api/types";
+import { Button } from "../../components/Button";
+import { FormAlert } from "../../components/FormAlert";
+import { Icon } from "../../components/Icon";
+import { PinNumber } from "../../components/Thumbnail";
+import { frameUrl } from "../../features/overlay/frame";
+import { useOverlayPins } from "../../features/overlay/useOverlayPins";
+import { useTabShot } from "../../features/overlay/useTabShot";
+import { pinRatio } from "../../features/reviews/PinPlace";
+import { useReview, useStartReview } from "../../features/reviews/useReviews";
+import { formMessage } from "../../lib/errors";
+
+/** S-16 作品を枠の中に出し、上から付箋を貼る。作品にスクリプトを入れていなくても使える */
+export function TryPage() {
+  const { slug = "" } = useParams();
+  const start = useStartReview(slug);
+  const started = useRef(false);
+  useEffect(() => {
+    if (started.current) return;
+    started.current = true;
+    start.mutate();
+  }, [start]);
+  const { data: review, error } = useReview(start.data?.id);
+
+  if (review) return <Overlay review={review} slug={slug} />;
+  const failure = start.error ?? error;
+  return (
+    <main className="flex min-h-screen flex-col items-start gap-4 bg-gray-50 p-6 font-sans leading-body text-ink">
+      {failure ? <FormAlert message={formMessage(failure)} /> : <p>作品を開いています</p>}
+      <Link to={`/projects/${slug}`} className="link">
+        作品のページに戻る
+      </Link>
+    </main>
+  );
+}
+
+interface Spot {
+  x: number;
+  y: number;
+  viewport: [number, number];
+  shot: Blob | null;
+}
+
+/** 付箋の層や番号が写真に入らないよう、消してから画面に反映されるまで待つ時間 */
+const HIDE_MS = 250;
+
+function Overlay({ review, slug }: { review: MyReview; slug: string }) {
+  const pins = review.pins ?? [];
+  const src = frameUrl(review.project?.deploy_url ?? "");
+  const { add, remove } = useOverlayPins(review.id);
+  const shot = useTabShot();
+  const area = useRef<HTMLDivElement>(null);
+  const [pinning, setPinning] = useState(false);
+  const [shooting, setShooting] = useState(false);
+  const [spot, setSpot] = useState<Spot | null>(null);
+
+  const onPlace = async (e: MouseEvent) => {
+    const box = area.current?.getBoundingClientRect();
+    if (!box || shooting) return;
+    // キーボードで押したとき（detailが0）は、場所がないので中央にする
+    const x = e.detail === 0 ? box.width / 2 : e.clientX - box.left;
+    const y = e.detail === 0 ? box.height / 2 : e.clientY - box.top;
+    let image: Blob | null = null;
+    if (shot.on) {
+      setShooting(true);
+      await new Promise((r) => setTimeout(r, HIDE_MS));
+      image = await shot.take(box);
+      setShooting(false);
+    }
+    setSpot({
+      x: Math.round(x),
+      y: Math.round(y),
+      viewport: [Math.round(box.width), Math.round(box.height)],
+      shot: image,
+    });
+  };
+
+  return (
+    <main className="flex h-dvh flex-col bg-gray-50 font-sans leading-body text-ink">
+      <header className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-gray-200 bg-white px-3 py-2">
+        <Link
+          to={`/projects/${slug}`}
+          aria-label="作品のページに戻る"
+          className="flex h-11 w-11 items-center justify-center rounded hover:bg-gray-100"
+        >
+          <Icon name="chevronLeft" />
+        </Link>
+        <h1 className="min-w-0 flex-1 truncate font-bold">{review.project?.title ?? "作品"}</h1>
+        <a
+          href={review.project?.deploy_url}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="link flex min-h-11 items-center gap-1 text-sm"
+        >
+          表示されないときは新しいタブで開く
+          <Icon name="external" size={14} />
+        </a>
+        <Link to={`/reviews/${review.id}/edit`} className="btn btn-outline text-sm">
+          レビューを仕上げる{pins.length > 0 && `（付箋${pins.length}枚）`}
+        </Link>
+      </header>
+
+      <div ref={area} className="relative min-h-0 flex-1 bg-white">
+        {src ? (
+          // sandbox：作品が、この画面ごと別のページへ移ることだけを止める
+          <iframe
+            src={src}
+            title={`${review.project?.title ?? "作品"}の画面`}
+            sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-modals allow-downloads"
+            className="h-full w-full border-0"
+          />
+        ) : (
+          <p className="p-6">この作品はここに出せません。新しいタブで開いてください。</p>
+        )}
+        {pinning && (
+          <div className={shooting ? "invisible" : ""}>
+            <button
+              type="button"
+              aria-label="付箋を貼る場所を選ぶ"
+              onClick={(e) => void onPlace(e)}
+              className="absolute inset-0 cursor-crosshair bg-note/10 ring-4 ring-inset ring-note"
+            />
+            {pins.map((pin, i) => {
+              const at = pinRatio(pin);
+              return (
+                at && (
+                  <span
+                    key={pin.id}
+                    aria-hidden="true"
+                    className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2"
+                    style={{ left: `${at.x * 100}%`, top: `${at.y * 100}%` }}
+                  >
+                    <PinNumber n={i + 1} />
+                  </span>
+                )
+              );
+            })}
+            {spot && (
+              <PinForm
+                key={`${spot.x}-${spot.y}`}
+                spot={spot}
+                n={pins.length + 1}
+                busy={add.isPending}
+                error={formMessage(add.error)}
+                onCancel={() => setSpot(null)}
+                onSave={async (comment) => {
+                  await add.mutateAsync({
+                    comment,
+                    page_xy: [spot.x, spot.y],
+                    viewport: spot.viewport,
+                    shot: spot.shot,
+                  });
+                  setSpot(null);
+                }}
+              />
+            )}
+          </div>
+        )}
+      </div>
+
+      <footer className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-gray-200 bg-white px-3 py-2">
+        <button
+          type="button"
+          aria-pressed={pinning}
+          onClick={() => {
+            setPinning(!pinning);
+            setSpot(null);
+          }}
+          className={`btn ${pinning ? "btn-ink" : "btn-brand"}`}
+        >
+          <Icon name="pin" />
+          {pinning ? "作品の操作に戻る" : "付箋を貼る"}
+        </button>
+        {shot.supported && (
+          <label className="flex min-h-11 items-center gap-2 text-sm">
+            <input
+              type="checkbox"
+              className="h-5 w-5 accent-ink"
+              checked={shot.on}
+              onChange={() => (shot.on ? shot.stop() : void shot.start())}
+            />
+            画面の写真も付ける
+          </label>
+        )}
+        <p role="status" className="min-w-0 text-sm text-gray-600">
+          {add.data === false
+            ? "付箋は貼れましたが、写真は送れませんでした"
+            : pinning
+              ? "気になる場所を押してください"
+              : "作品を使ってみて、気になったら付箋を貼ってください"}
+        </p>
+        {pinning && pins.length > 0 && (
+          <button
+            type="button"
+            disabled={remove.isPending}
+            onClick={() => {
+              const last = pins[pins.length - 1];
+              if (last) remove.mutate(last.id);
+            }}
+            className="min-h-11 text-sm text-danger underline disabled:opacity-50"
+          >
+            最後の付箋をはがす
+          </button>
+        )}
+        <FormAlert message={shot.error ?? formMessage(remove.error)} />
+      </footer>
+    </main>
+  );
+}
+
+interface PinFormProps {
+  spot: Spot;
+  n: number;
+  busy: boolean;
+  error: string | null;
+  onSave: (comment: string) => Promise<void>;
+  onCancel: () => void;
+}
+
+function PinForm({ spot, n, busy, error, onSave, onCancel }: PinFormProps) {
+  const [comment, setComment] = useState("");
+  const [preview, setPreview] = useState<string | null>(null);
+  useEffect(() => {
+    if (!spot.shot) return;
+    const url = URL.createObjectURL(spot.shot);
+    setPreview(url);
+    return () => URL.revokeObjectURL(url);
+  }, [spot.shot]);
+
+  const onSubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    try {
+      await onSave(comment);
+    } catch {
+      // エラーは error から出す
+    }
+  };
+  // 下の方を押したときは、枠からはみ出さないよう上に出す
+  const below = spot.y < spot.viewport[1] / 2;
+  return (
+    <>
+      <span
+        aria-hidden="true"
+        className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2"
+        style={{ left: spot.x, top: spot.y }}
+      >
+        <PinNumber n={n} />
+      </span>
+      <form
+        onSubmit={(e) => void onSubmit(e)}
+        onKeyDown={(e) => e.key === "Escape" && onCancel()}
+        className="absolute flex w-72 max-w-[calc(100%-1rem)] flex-col gap-3 rounded bg-note-light p-4 shadow-lg"
+        style={{
+          left: `clamp(0.5rem, ${spot.x}px, max(0.5rem, calc(100% - 18.5rem)))`,
+          ...(below ? { top: spot.y + 20 } : { bottom: spot.viewport[1] - spot.y + 20 }),
+        }}
+      >
+        <label className="flex flex-col gap-1 font-bold">
+          気になったこと
+          <textarea
+            autoFocus
+            required
+            maxLength={500}
+            rows={3}
+            value={comment}
+            onChange={(e) => setComment(e.target.value)}
+            className="field font-normal"
+          />
+        </label>
+        {preview && (
+          <img
+            src={preview}
+            alt="いっしょに送る写真"
+            className="max-h-28 self-start rounded border border-gray-300"
+          />
+        )}
+        <FormAlert message={error} />
+        <div className="flex gap-2">
+          <Button type="submit" disabled={busy || comment.trim() === ""} className="flex-1 text-sm">
+            {busy ? "貼っています" : "貼る"}
+          </Button>
+          <Button type="button" variant="secondary" onClick={onCancel} className="text-sm">
+            やめる
+          </Button>
+        </div>
+      </form>
+    </>
+  );
+}
