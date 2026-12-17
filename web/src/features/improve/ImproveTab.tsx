@@ -4,6 +4,7 @@ import { Button } from "../../components/Button";
 import { FormAlert } from "../../components/FormAlert";
 import { formMessage } from "../../lib/errors";
 import { relativeTime } from "../../lib/time";
+import { OwnClaude } from "./OwnClaude";
 import { useRequestSuggestion, useSuggestions, useUpdateLogs } from "./useImprove";
 
 export const suggestionStatusLabels = {
@@ -79,6 +80,7 @@ export function ImproveTab({ slug, repoUrl }: { slug: string; repoUrl: string | 
             ))}
           </ul>
         )}
+        <OwnClaude slug={slug} />
       </section>
 
       <section className="flex flex-col gap-3" aria-labelledby="logs-heading">

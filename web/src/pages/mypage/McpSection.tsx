@@ -1,5 +1,4 @@
-import { useState } from "react";
-import { Button } from "../../components/Button";
+import { McpConnectSteps } from "../../features/me/McpConnectSteps";
 import { useDisconnectMcp, useMcpConnections } from "../../features/me/useMcp";
 import { relativeTime } from "../../lib/time";
 
@@ -7,38 +6,14 @@ import { relativeTime } from "../../lib/time";
 export function McpSection() {
   const { data } = useMcpConnections();
   const disconnect = useDisconnectMcp();
-  const [copied, setCopied] = useState(false);
-  const url = `${window.location.origin}/api/mcp`;
-  const command = `claude mcp add --transport http gakunai-feedback ${url}`;
-
-  const copy = async () => {
-    await navigator.clipboard.writeText(command);
-    setCopied(true);
-  };
 
   return (
     <section className="flex flex-col gap-3" aria-labelledby="mcp">
       <h2 id="mcp" className="text-xl font-black">
         Claudeとつなぐ
       </h2>
-      <p>
-        届いたレビューを、自分のClaudeに読ませて直せます。Claude
-        Codeなら、次の1行を端末で動かし、Claudeの中で/mcpを開くとブラウザが開きます。ログインして許可すると、つながります。
-      </p>
-      <div className="flex flex-wrap items-center gap-2">
-        <code className="max-w-full overflow-x-auto whitespace-nowrap rounded bg-ink px-4 py-3 text-sm text-white">
-          {command}
-        </code>
-        <Button type="button" variant="secondary" onClick={copy}>
-          コピー
-        </Button>
-        <span aria-live="polite" className="text-sm">
-          {copied ? "コピーしました" : ""}
-        </span>
-      </div>
-      <p className="text-hint text-gray-600">
-        claude.aiやClaude Desktopでは、カスタムコネクターに{url}を足します。
-      </p>
+      <p>届いたレビューを、自分のClaudeに読ませて直せます。</p>
+      <McpConnectSteps />
       {data && data.length > 0 && (
         <ul className="flex flex-col gap-2" aria-label="つないでいるアプリ">
           {data.map((c) => (
