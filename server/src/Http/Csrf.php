@@ -22,7 +22,7 @@ final class Csrf
         return $this->session[self::KEY];
     }
 
-    /** ウィジェット（/widget/*）はCookieを使わないので対象外 */
+    /** Cookieを使わない入口（ウィジェット、MCP）は対象外 */
     public function verify(Request $request): void
     {
         if (!$request->isStateChanging() || !$request->usesSession()) {

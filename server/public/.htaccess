@@ -5,6 +5,9 @@ Options -Indexes
   Header always set Referrer-Policy "strict-origin-when-cross-origin"
 </IfModule>
 RewriteEngine On
+# Authorizationヘッダー（MCPのトークン）をPHPに渡す。Apacheは既定で渡さない
+RewriteCond %{HTTP:Authorization} .
+RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
 RewriteRule ^api(/.*)?$ index.php [L,QSA]
 RewriteCond %{REQUEST_FILENAME} -f
 RewriteRule ^ - [L]

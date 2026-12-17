@@ -20,7 +20,7 @@ final class MigrateAndSeedTest extends DbTestCase
     {
         $root = self::root();
         $migrations = new MigrationRepository($this->pdo);
-        self::assertSame(['0001_init.sql', '0002_review_pin_scroll.sql', '0004_repo_snapshots_is_public_null.sql', '0005_notifications_email_failed_at.sql'], $migrations->migrate($root . '/migrations'));
+        self::assertSame(['0001_init.sql', '0002_review_pin_scroll.sql', '0003_mcp_tokens.sql', '0004_repo_snapshots_is_public_null.sql', '0005_notifications_email_failed_at.sql'], $migrations->migrate($root . '/migrations'));
         self::assertSame([], $migrations->migrate($root . '/migrations'));
         self::assertSame('0005_notifications_email_failed_at', (new SystemRepository($this->pdo))->schemaVersion());
 

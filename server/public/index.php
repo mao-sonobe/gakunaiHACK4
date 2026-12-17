@@ -11,6 +11,7 @@ use Fbp\Controller\NotificationController;
 use Fbp\Controller\AdminController;
 use Fbp\Controller\ReportController;
 use Fbp\Controller\FeedbackController;
+use Fbp\Controller\McpController;
 use Fbp\Controller\WidgetController;
 use Fbp\Controller\FileController;
 use Fbp\GitHub\HttpGitHubClient;
@@ -31,6 +32,7 @@ use Fbp\Repository\UnlockRepository;
 use Fbp\Repository\NotificationRepository;
 use Fbp\Repository\ReportRepository;
 use Fbp\Repository\FeedbackRepository;
+use Fbp\Repository\McpTokenRepository;
 use Fbp\Repository\WidgetRepository;
 use Fbp\Repository\BehaviorRepository;
 use Fbp\Repository\SettingsRepository;
@@ -47,6 +49,8 @@ use Fbp\Service\UnlockService;
 use Fbp\Service\NotificationService;
 use Fbp\Service\ReportService;
 use Fbp\Service\FeedbackService;
+use Fbp\Service\McpServer;
+use Fbp\Service\McpTokenService;
 use Fbp\Service\WidgetService;
 use Fbp\Service\BehaviorService;
 use Fbp\Service\ReviewService;
@@ -188,6 +192,15 @@ try {
         new BehaviorService(new BehaviorRepository($pdo), $config, $clock),
     ), $auth);
     $fileController = new FileController($reviewService, $auth, $uploadDir);
+    $mcpTokens = new McpTokenRepository($pdo);
+    $mcpController = new McpController(
+        new McpServer($projectRepository, $reviewRepository, new ReviewPresenter($reviewRepository, $unlockService, new BehaviorRepository($pdo)), new BehaviorRepository($pdo), $mcpTokens),
+        new McpTokenService($mcpTokens, $config, $clock),
+        $auth,
+        new RateLimiter(new RateLimitRepository($pdo), $clock),
+        $settingsRepository,
+        $config,
+    );
     $router = new Router();
     $router->add('GET', '/health', [$system, 'health']);
     $router->add('GET', '/auth/me', [$authController, 'me']);
@@ -216,6 +229,11 @@ try {
     $router->add('DELETE', '/reviews/{id}/helpful', [$feedbackController, 'removeHelpful']);
     $router->add('PATCH', '/reviews/{id}/author-status', [$feedbackController, 'authorStatus']);
     $router->add('GET', '/me/reviews', [$feedbackController, 'myReviews']);
+    $router->add('POST', '/mcp', [$mcpController, 'handle']);
+    $router->add('GET', '/mcp', [$mcpController, 'noStream']);
+    $router->add('POST', '/me/mcp-tokens', [$mcpController, 'issueToken']);
+    $router->add('GET', '/me/mcp-tokens', [$mcpController, 'tokens']);
+    $router->add('DELETE', '/me/mcp-tokens/{id}', [$mcpController, 'revokeToken']);
     $router->add('GET', '/admin/reports', [$adminController, 'reports']);
     $router->add('PATCH', '/admin/reports/{id}', [$adminController, 'resolveReport']);
     $router->add('PATCH', '/admin/reviews/{id}', [$adminController, 'reviewStatus']);

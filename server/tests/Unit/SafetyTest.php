@@ -47,6 +47,8 @@ final class SafetyTest extends TestCase
     {
         self::assertFalse((new Request('GET', '/health'))->usesSession());
         self::assertFalse((new Request('POST', '/widget/session'))->usesSession());
+        self::assertFalse((new Request('POST', '/mcp'))->usesSession());
+        self::assertTrue((new Request('GET', '/me/mcp-tokens'))->usesSession());
         self::assertTrue((new Request('GET', '/auth/me'))->usesSession());
     }
 

@@ -39,6 +39,13 @@ final class Request
                 $headers[strtolower(str_replace('_', '-', substr($k, 5)))] = (string)$v;
             }
         }
+        // Apacheの設定によってはAuthorizationがREDIRECT_ 付きで来るか、まったく来ない
+        if (!isset($headers['authorization'])) {
+            $auth = $_SERVER['REDIRECT_HTTP_AUTHORIZATION'] ?? (function_exists('getallheaders') ? (array_change_key_case((array)getallheaders())['authorization'] ?? null) : null);
+            if (is_string($auth) && $auth !== '') {
+                $headers['authorization'] = $auth;
+            }
+        }
         if (isset($_SERVER['CONTENT_TYPE'])) {
             $headers['content-type'] = (string)$_SERVER['CONTENT_TYPE'];
         }
@@ -98,10 +105,10 @@ final class Request
         return $this->params[$name] ?? '';
     }
 
-    /** Cookieのセッションを使うか。動作確認とウィジェット（/widget/*）は使わないので、セッションのファイルも作らない */
+    /** Cookieのセッションを使うか。動作確認、ウィジェット（/widget/*）、MCP（/mcp、Authorization: Bearerで確かめる）は使わないので、セッションのファイルも作らない */
     public function usesSession(): bool
     {
-        return $this->path !== '/health' && !str_starts_with($this->path, '/widget/');
+        return !in_array($this->path, ['/health', '/mcp'], true) && !str_starts_with($this->path, '/widget/');
     }
 
     public function isStateChanging(): bool
