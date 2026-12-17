@@ -15,6 +15,7 @@ use Fbp\Support\Config;
 final class ClaudeClient
 {
     private const URL = 'https://api.anthropic.com/v1/messages';
+    private const COUNT_URL = 'https://api.anthropic.com/v1/messages/count_tokens';
     // リクエストの形はこの版に合わせて書いている。版を変えるときは、送る項目も見直す
     private const API_VERSION = '2026-10-21';
     // AIが安全のために依頼を断ったとき、サーバー側で別のモデルに任せ直す機能
@@ -58,37 +59,15 @@ final class ClaudeClient
             'system' => $system,
             'messages' => $messages,
         ];
-        $headers = [
-            'Content-Type' => 'application/json',
-            'x-api-key' => $this->apiKey,
-            'anthropic-version' => self::API_VERSION,
-        ];
+        $headers = $this->headers();
         if ($this->serverFallback) {
             // 断られた理由に合わせて、任せ直す先のモデルをAPIが選ぶ
             $request['fallbacks'] = 'default';
             $headers['anthropic-beta'] = self::FALLBACK_BETA;
         }
 
-        try {
-            $result = $this->transport->post(
-                self::URL,
-                $headers,
-                json_encode($request, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR),
-                $this->timeoutSeconds,
-            );
-        } catch (TransportException $e) {
-            throw new ClaudeUnavailableException($e->getMessage(), 0, $e);
-        }
-
-        $status = $result['status'];
-        $body = json_decode($result['body'], true);
-        if ($status === 429 || $status >= 500) {
-            throw new ClaudeUnavailableException("Claude APIが混んでいます（HTTP {$status}）" . $this->errorDetail($body));
-        }
-        if ($status !== 200) {
-            throw new ClaudeRequestFailedException("Claude APIが依頼を受け付けませんでした（HTTP {$status}）" . $this->errorDetail($body));
-        }
-        if (!is_array($body) || !isset($body['content']) || !is_array($body['content'])) {
+        $body = $this->post(self::URL, $headers, $request);
+        if (!isset($body['content']) || !is_array($body['content'])) {
             throw new ClaudeRequestFailedException('Claude APIの返事を読めませんでした');
         }
 
@@ -107,6 +86,72 @@ final class ClaudeClient
             (int) ($body['usage']['input_tokens'] ?? 0),
             (int) ($body['usage']['output_tokens'] ?? 0),
         );
+    }
+
+    /**
+     * 送ったときの入力トークン数を数える（料金はかからない）。費用を見積もるときに使う
+     *
+     * @param list<array{role: string, content: string|list<array<string, mixed>>}> $messages
+     * @throws ClaudeUnavailableException
+     * @throws ClaudeRequestFailedException
+     */
+    public function countTokens(string $model, string $system, array $messages): int
+    {
+        $body = $this->post(self::COUNT_URL, $this->headers(), [
+            'model' => $model,
+            'system' => $system,
+            'messages' => $messages,
+        ]);
+        if (!is_int($body['input_tokens'] ?? null)) {
+            throw new ClaudeRequestFailedException('Claude APIの返事を読めませんでした');
+        }
+        return $body['input_tokens'];
+    }
+
+    /** @return array<string, string> */
+    private function headers(): array
+    {
+        return [
+            'Content-Type' => 'application/json',
+            'x-api-key' => $this->apiKey,
+            'anthropic-version' => self::API_VERSION,
+        ];
+    }
+
+    /**
+     * 送って、200の返事の中身を返す
+     *
+     * @param array<string, string> $headers
+     * @param array<string, mixed> $request
+     * @return array<string, mixed>
+     * @throws ClaudeUnavailableException
+     * @throws ClaudeRequestFailedException
+     */
+    private function post(string $url, array $headers, array $request): array
+    {
+        try {
+            $result = $this->transport->post(
+                $url,
+                $headers,
+                json_encode($request, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR),
+                $this->timeoutSeconds,
+            );
+        } catch (TransportException $e) {
+            throw new ClaudeUnavailableException($e->getMessage(), 0, $e);
+        }
+
+        $status = $result['status'];
+        $body = json_decode($result['body'], true);
+        if ($status === 429 || $status >= 500) {
+            throw new ClaudeUnavailableException("Claude APIが混んでいます（HTTP {$status}）" . $this->errorDetail($body));
+        }
+        if ($status !== 200) {
+            throw new ClaudeRequestFailedException("Claude APIが依頼を受け付けませんでした（HTTP {$status}）" . $this->errorDetail($body));
+        }
+        if (!is_array($body)) {
+            throw new ClaudeRequestFailedException('Claude APIの返事を読めませんでした');
+        }
+        return $body;
     }
 
     /**
