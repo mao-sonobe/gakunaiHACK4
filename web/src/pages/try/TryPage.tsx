@@ -162,7 +162,7 @@ function Overlay({ review, slug }: { review: MyReview; slug: string }) {
           className={`btn ${pinning ? "btn-ink" : "btn-brand"}`}
         >
           <Icon name="pin" />
-          {pinning ? "作品の操作に戻る" : "付箋を貼る"}
+          {pinning ? "操作に戻る" : "付箋を貼る"}
         </button>
         {shot.supported && (
           <label className="flex min-h-11 items-center gap-2 text-sm">

@@ -42,8 +42,12 @@ export function useTabShot() {
         audio: false,
         preferCurrentTab: true,
       } as DisplayMediaStreamOptions);
-    } catch {
-      return; // 取りやめた。写真なしで付箋を貼れる
+    } catch (e) {
+      // 自分で取りやめたとき（NotAllowedError）は、何も言わずに写真なしで続ける
+      if (!(e instanceof DOMException && e.name === "NotAllowedError")) {
+        setError("写真を撮る準備ができませんでした。写真なしでも付箋は貼れます");
+      }
+      return;
     }
     const track = stream.getVideoTracks()[0] as TabTrack | undefined;
     if (track?.getCaptureHandle?.()?.handle !== handle) {
