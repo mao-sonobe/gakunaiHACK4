@@ -1,0 +1,41 @@
+import { createBrowserRouter, type RouteObject } from "react-router-dom";
+import { HomePage } from "../pages/home/HomePage";
+import { LoginPage } from "../pages/login/LoginPage";
+import { NotFoundPage } from "../pages/not-found/NotFoundPage";
+import { ProjectDetailPage } from "../pages/project-detail/ProjectDetailPage";
+import { ProjectFormPage } from "../pages/project-form/ProjectFormPage";
+import { RegisterPage } from "../pages/register/RegisterPage";
+import { Layout } from "./Layout";
+import { RequireAuth } from "./RequireAuth";
+
+// 画面一覧は docs/05_screens.md の1章
+export const routes: RouteObject[] = [
+  {
+    element: <Layout />,
+    children: [
+      { path: "/", element: <HomePage /> },
+      { path: "/login", element: <LoginPage /> },
+      { path: "/register", element: <RegisterPage /> },
+      {
+        path: "/projects/new",
+        element: (
+          <RequireAuth>
+            <ProjectFormPage />
+          </RequireAuth>
+        ),
+      },
+      { path: "/projects/:slug", element: <ProjectDetailPage /> },
+      {
+        path: "/projects/:slug/edit",
+        element: (
+          <RequireAuth>
+            <ProjectFormPage />
+          </RequireAuth>
+        ),
+      },
+      { path: "*", element: <NotFoundPage /> },
+    ],
+  },
+];
+
+export const router = createBrowserRouter(routes);
