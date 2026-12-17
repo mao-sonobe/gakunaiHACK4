@@ -143,6 +143,16 @@
 - 大学のドメイン（`config.php`の`campus_email_domains`）なら`affiliation=campus`、それ以外は`pending`
 - 成功：201。確認メールを送り、ログイン状態にする
 
+### POST /auth/password/forgot、POST /auth/password/reset
+
+S-05の画面が使う形です。
+
+- `POST /auth/password/forgot`：`{ "email": "..." }`。登録がなくても、GoogleやGitHubだけで登録した人でも、同じ200を返す（登録があるかを外に知らせない）。登録があれば、`/password/reset?token=<トークン>`へのリンクをメールで送る。トークンは1時間使える（[09_security_privacy.md](09_security_privacy.md)）。回数の上限は`settings`から読む
+- `POST /auth/password/reset`：`{ "token": "...", "password": "..." }`
+  - 成功：200。トークンを使用済みにし、その人のほかのログイン中のセッションを切る
+  - パスワードが規則に合わない：422、`fields.password`
+  - トークンが見つからない、期限切れ、使用済み：422、`fields.token`（画面は「メールを送り直す」を出す）
+
 ### GET /projects
 
 クエリ：

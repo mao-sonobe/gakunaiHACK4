@@ -19,7 +19,15 @@ import { UpdateLogFormPage } from "../pages/update-log-form/UpdateLogFormPage";
 import { RegisterCompletePage } from "../pages/register-complete/RegisterCompletePage";
 import { RegisterPage } from "../pages/register/RegisterPage";
 import { FocusLayout } from "./FocusLayout";
+import { AdminDashboardPage } from "../pages/admin/AdminDashboardPage";
+import { AdminProjectsPage } from "../pages/admin/AdminProjectsPage";
+import { AdminReportsPage } from "../pages/admin/AdminReportsPage";
+import { AdminSettingsPage } from "../pages/admin/AdminSettingsPage";
+import { AdminUsersPage } from "../pages/admin/AdminUsersPage";
+import { ForgotPasswordPage } from "../pages/password/ForgotPasswordPage";
+import { ResetPasswordPage } from "../pages/password/ResetPasswordPage";
 import { Layout } from "./Layout";
+import { RequireAdmin } from "./RequireAdmin";
 import { RequireAuth } from "./RequireAuth";
 
 // 画面一覧は docs/05_screens.md の1章
@@ -53,6 +61,8 @@ export const routes: RouteObject[] = [
       { path: "/guide/deploy", element: <DeployGuidePage /> },
       { path: "/login", element: <LoginPage /> },
       { path: "/register", element: <RegisterPage /> },
+      { path: "/password/forgot", element: <ForgotPasswordPage /> },
+      { path: "/password/reset", element: <ResetPasswordPage /> },
       { path: "/register/complete", element: <RegisterCompletePage /> },
       {
         path: "/connect",
@@ -136,6 +146,46 @@ export const routes: RouteObject[] = [
         ),
       },
       { path: "/guide/widget", element: <WidgetGuidePage /> },
+      {
+        path: "/admin",
+        element: (
+          <RequireAdmin>
+            <AdminDashboardPage />
+          </RequireAdmin>
+        ),
+      },
+      {
+        path: "/admin/reports",
+        element: (
+          <RequireAdmin>
+            <AdminReportsPage />
+          </RequireAdmin>
+        ),
+      },
+      {
+        path: "/admin/users",
+        element: (
+          <RequireAdmin>
+            <AdminUsersPage />
+          </RequireAdmin>
+        ),
+      },
+      {
+        path: "/admin/projects",
+        element: (
+          <RequireAdmin>
+            <AdminProjectsPage />
+          </RequireAdmin>
+        ),
+      },
+      {
+        path: "/admin/settings",
+        element: (
+          <RequireAdmin>
+            <AdminSettingsPage />
+          </RequireAdmin>
+        ),
+      },
       { path: "*", element: <NotFoundPage /> },
     ],
   },
