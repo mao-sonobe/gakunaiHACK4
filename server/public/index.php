@@ -7,6 +7,7 @@ use Fbp\Controller\AuthController;
 use Fbp\Controller\MemberController;
 use Fbp\Controller\RepoController;
 use Fbp\Controller\ReviewController;
+use Fbp\Controller\PreviewPinController;
 use Fbp\Controller\MyController;
 use Fbp\Controller\NotificationController;
 use Fbp\Controller\AdminController;
@@ -63,6 +64,7 @@ use Fbp\Service\McpServer;
 use Fbp\Service\McpTokenService;
 use Fbp\Service\WidgetSettingsService;
 use Fbp\Service\WidgetService;
+use Fbp\Service\PreviewPinService;
 use Fbp\Service\BehaviorService;
 use Fbp\Service\ReviewService;
 use Fbp\Service\ReviewPresenter;
@@ -176,6 +178,7 @@ try {
         $notificationService,
     );
     $reviewController = new ReviewController($reviewService, $auth);
+    $previewPinController = new PreviewPinController(new PreviewPinService($reviewRepository, new WidgetRepository($pdo), $projectRepository, $config), $auth);
     $notificationController = new NotificationController($notificationService, $auth);
     $myController = new MyController($projectService, $reviewService, $notificationService, $auth);
     $reportService = new ReportService(
@@ -252,6 +255,8 @@ try {
     $router->add('PATCH', '/reviews/{id}', [$reviewController, 'update']);
     $router->add('POST', '/reviews/{id}/submit', [$reviewController, 'submit']);
     $router->add('DELETE', '/reviews/{id}', [$reviewController, 'delete']);
+    $router->add('POST', '/reviews/{id}/pins', [$previewPinController, 'create']);
+    $router->add('DELETE', '/reviews/{id}/pins/{pinId}', [$previewPinController, 'delete']);
     $router->add('GET', '/me/unlock-status', [$reviewController, 'unlockStatus']);
     $router->add('GET', '/me/projects', [$myController, 'projects']);
     $router->add('GET', '/recommendations/review-targets', [$myController, 'reviewTargets']);

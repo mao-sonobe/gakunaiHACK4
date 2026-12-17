@@ -38,7 +38,7 @@
 | SQLインジェクション | すべてPDOのプリペアドステートメント。`PDO::ATTR_EMULATE_PREPARES = false` |
 | XSS | APIはJSONだけを返す。画面はReactが文字をエスケープする。Markdownは`DOMPurify`で消毒してから表示。`dangerouslySetInnerHTML`はMarkdown表示の1か所だけ |
 | CSRF | 状態を変えるAPIは`X-CSRF-Token`ヘッダーを確認。Cookieは`SameSite=Lax` |
-| クリックジャッキング | `X-Frame-Options: DENY`、`Content-Security-Policy: frame-ancestors 'none'`（プラットフォームの画面） |
+| クリックジャッキング | `X-Frame-Options: DENY`、`Content-Security-Policy: frame-ancestors 'none'`（プラットフォームの画面）。S-19で作品を表示する`iframe`は`sandbox`付きで、`frame-src`は`https:`と手元の開発用だけ |
 | オープンリダイレクト | ログイン後の戻り先は、設置パスの中の相対パスだけ許す |
 | 総当たり | ログインの回数制限（[08_business_rules.md](08_business_rules.md)） |
 | ファイルアップロード | 拡張子ではなく中身（`finfo`）で画像か確かめる。GDまたはImagickで読み直して保存し直す（メタデータとスクリプトを落とす）。保存先は公開ディレクトリの外で、PHPを通して返す |
@@ -52,7 +52,7 @@ Header always set Strict-Transport-Security "max-age=31536000"
 Header always set X-Content-Type-Options "nosniff"
 Header always set Referrer-Policy "strict-origin-when-cross-origin"
 Header always set X-Frame-Options "DENY"
-Header always set Content-Security-Policy "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
+Header always set Content-Security-Policy "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self'; frame-src https: http://localhost:* http://127.0.0.1:*; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
 ```
 
 `widget.js`と`/api/widget/*`には、上の`X-Frame-Options`とCSPを付けません（他のサイトから読み込まれるため）。

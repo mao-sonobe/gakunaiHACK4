@@ -114,9 +114,9 @@ final class WidgetRepository
     /** @param array<string, mixed> $p */
     public function createPin(array $p): int
     {
-        $this->pdo->prepare('INSERT INTO review_pins (review_id, page_url, page_path, selector, el_x_ratio, el_y_ratio, page_x, page_y,
-            viewport_w, viewport_h, scroll_x, scroll_y, comment, sort_order) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
-            ->execute([$p['review_id'], $p['page_url'], $p['page_path'], $p['selector'], $p['el_x_ratio'], $p['el_y_ratio'],
+        $this->pdo->prepare('INSERT INTO review_pins (review_id, source, page_url, page_path, selector, el_x_ratio, el_y_ratio, page_x, page_y,
+            viewport_w, viewport_h, scroll_x, scroll_y, comment, sort_order) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+            ->execute([$p['review_id'], $p['source'] ?? 'widget', $p['page_url'], $p['page_path'], $p['selector'], $p['el_x_ratio'], $p['el_y_ratio'],
                 $p['page_x'], $p['page_y'], $p['viewport_w'], $p['viewport_h'], $p['scroll_x'], $p['scroll_y'], $p['comment'], $p['sort_order']]);
         return (int)$this->pdo->lastInsertId();
     }

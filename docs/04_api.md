@@ -276,6 +276,21 @@
   5. `projects.review_count`を1増やす
 - 提出後、AIでの分類（`category`）は非同期で行います（失敗しても提出は成功のまま）
 
+### POST /reviews/{id}/pins、DELETE /reviews/{id}/pins/{pinId}
+
+S-19のプレビューの上に付箋を貼る、外す（[06_widget.md](06_widget.md)の10章）。ログインした本人の下書きだけ。ほかの人のレビューは404、提出済みは409。
+
+```json
+{ "comment": "保存ボタンが見つからない", "page_path": "/recipes/new", "xy": [120, 80], "viewport": [1024, 640] }
+```
+
+- `comment`は1〜500字（`limits.pin_comment_max`）、1つのレビューの付箋はウィジェットのものと合わせて30枚まで（`limits.pins_per_review`）
+- `page_path`は`/`で始まるパス（空なら`/`）。`//`で始まるもの、空白や制御文字を含むものは422。クエリとハッシュは捨てる
+- `xy`は枠の中の位置（0以上）、`viewport`はそのときの枠の大きさ（1以上）。どちらも数の2つ組
+- `page_url`はデプロイ先のオリジンと`page_path`をつないで保存する
+- 成功：201と`{ "id": "301" }`。外すのは204。外せるのはどちらの付箋でも本人の下書きのものだけ
+- `GET /reviews/{id}`と作者向けの付箋には`source`、`xy`、`viewport`も返す
+
 ### POST /projects/{slug}/update-logs
 
 ```json

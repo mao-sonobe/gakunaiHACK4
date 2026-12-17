@@ -234,14 +234,15 @@ erDiagram
 | --- | --- | --- |
 | id | BIGINT U | |
 | review_id | BIGINT U | |
+| source | ENUM('widget','preview') | どこで貼ったか。`preview`はS-19のプレビューの上（[06_widget.md](06_widget.md)の10章）。0008で追加 |
 | page_url | VARCHAR(1000) | 付箋を貼った画面のURL（クエリのトークンは除く） |
 | page_path | VARCHAR(500) | パスだけ。集計用 |
-| selector | VARCHAR(1000) | 要素のCSSセレクター |
+| selector | VARCHAR(1000) | 要素のCSSセレクター。`preview`では空 |
 | el_x_ratio | DECIMAL(6,5) | 要素の中の位置（0〜1） |
 | el_y_ratio | DECIMAL(6,5) | |
-| page_x | INT | ページ全体での位置（px） |
+| page_x | INT | ページ全体での位置（px）。`preview`では枠の中の位置 |
 | page_y | INT | |
-| viewport_w | SMALLINT U | 画面の幅 |
+| viewport_w | SMALLINT U | 画面の幅。`preview`では枠の幅 |
 | viewport_h | SMALLINT U | |
 | scroll_x | INT | 貼ったときのスクロール位置（px）。0002で追加 |
 | scroll_y | INT | |
