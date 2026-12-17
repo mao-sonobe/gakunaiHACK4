@@ -198,11 +198,9 @@ function MiniWindow({ win, review, work, blocked, onFinish }: MiniWindowProps) {
   // 選ぶ画面は小窓から出す（プラットフォームのタブから出すと、作品のタブの裏に隠れる）。
   // どのタブを共有するかはブラウザが決めているので、レビュアーに選んでもらう（ページからは選べない）
   const begin = () => {
+    // opener は切らない。切ると、ほかのサイトのタブをこちらから閉じられなくなる
     const w = p ? win.open(p.deploy_url, "_blank") : null;
-    if (w) {
-      w.opener = null;
-      workTab.current = w;
-    }
+    if (w) workTab.current = w;
     setOpened(true);
     void tab.start(win);
   };

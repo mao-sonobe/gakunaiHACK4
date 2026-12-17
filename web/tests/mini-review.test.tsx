@@ -252,7 +252,6 @@ describe("S-19 小窓の形（小窓が使えるパソコンのブラウザ）",
     await userEvent.click(await screen.findByRole("button", { name: "レビューする" }));
     await waitFor(() => expect(router.state.location.pathname).toBe("/projects/ofukuro/try"));
     expect(window.open).toHaveBeenCalledWith("http://ofukuro.example.app", "_blank");
-    expect(work.opener).toBeNull();
     const mini = within(pip.document.body);
     expect(await mini.findByRole("button", { name: /作品の画面/ })).toBeInTheDocument();
     expect(getDisplayMedia).toHaveBeenCalledTimes(1);
