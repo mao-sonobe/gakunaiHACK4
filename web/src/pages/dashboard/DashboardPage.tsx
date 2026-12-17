@@ -79,7 +79,7 @@ function ReviewsTab({ slug }: { slug: string }) {
 
   return (
     <section className="flex flex-col gap-3" aria-labelledby="reviews-heading">
-      <h2 id="reviews-heading" className="text-xl font-bold">
+      <h2 id="reviews-heading" className="text-xl font-black">
         レビュー
       </h2>
       {reviews.isPending ? (

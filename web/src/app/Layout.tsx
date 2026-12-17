@@ -11,7 +11,7 @@ export function Layout() {
         本文へ移動
       </a>
       <Header />
-      <main id="main" className="mx-auto max-w-page px-4 pb-24 pt-8 sm:pt-10">
+      <main id="main" className="mx-auto max-w-page px-4 pb-24 pt-8">
         <Outlet />
       </main>
     </div>

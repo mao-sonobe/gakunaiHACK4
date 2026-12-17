@@ -2,8 +2,8 @@
 export function FieldNote({ required, children }: { required?: boolean; children: string }) {
   return (
     <span
-      className={`ml-2 inline-block rounded-[4px] px-1.5 py-0.5 align-middle text-xs font-bold ${
-        required ? "bg-ink text-white" : "bg-gray-100 text-gray-700"
+      className={`ml-3 inline-flex h-[21px] items-center px-1.5 align-middle text-[11px] font-bold ${
+        required ? "rounded-[4px] bg-ink text-white" : "rounded-full bg-gray-100 text-gray-700"
       }`}
     >
       {children}

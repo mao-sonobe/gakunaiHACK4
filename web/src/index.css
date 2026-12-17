@@ -6,12 +6,15 @@ html {
   font-size: 16px;
 }
 
+/* Figmaの本文はMedium。補足（text-hint、text-xs）だけRegular */
+body {
+  font-weight: 500;
+  -webkit-font-smoothing: antialiased;
+}
+
 h1,
 h2,
 h3 {
-  font-feature-settings: "palt";
-  letter-spacing: 0.02em;
-  text-wrap: balance;
   word-break: auto-phrase;
 }
 
@@ -21,16 +24,23 @@ h3 {
 }
 
 @layer components {
+  /* チェックボックス。印はFigmaにないので、墨の地に白いチェックにする */
+  .check {
+    @apply h-5 w-5 shrink-0 cursor-pointer appearance-none rounded-[2px] border border-gray-400 bg-white bg-center bg-no-repeat checked:border-ink checked:bg-ink;
+  }
+  .check:checked {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 12 4 4L19 6'/%3E%3C/svg%3E");
+  }
   /* 白いカード。作品、レビュー、一覧の1件に使う */
   .card {
     @apply rounded-lg border border-gray-200 bg-white;
   }
   /* 付箋。届いた声に使う */
   .note {
-    @apply rounded bg-note-pale px-4 py-3;
+    @apply rounded-lg bg-note-pale px-3.5 py-3;
   }
   .btn {
-    @apply inline-flex min-h-11 items-center justify-center gap-2 rounded px-5 py-2 text-center font-bold transition-colors disabled:cursor-not-allowed disabled:opacity-50;
+    @apply inline-flex min-h-[46px] items-center justify-center gap-2 rounded px-4 py-2 text-center text-md font-bold transition-colors disabled:cursor-not-allowed disabled:opacity-50;
   }
   .btn-ink {
     @apply bg-ink text-white hover:bg-ink-soft;
@@ -42,20 +52,20 @@ h3 {
     @apply border border-gray-300 bg-white text-ink hover:border-ink;
   }
   .link {
-    @apply text-brand underline underline-offset-4 hover:text-brand-dark;
+    @apply text-link underline underline-offset-4 hover:text-brand-dark;
   }
   .field {
-    @apply min-h-11 w-full rounded border border-gray-400 bg-white px-3.5 py-2.5;
+    @apply min-h-11 w-full rounded border border-gray-300 bg-white px-3.5 py-2.5 text-md font-medium placeholder:text-[#727272];
   }
   .field[aria-invalid="true"] {
     @apply border-danger;
   }
   .pill {
-    @apply inline-flex items-center rounded-full bg-gray-100 px-2.5 py-0.5 text-xs text-gray-700;
+    @apply inline-flex items-center h-[27px] rounded-full bg-gray-100 px-[9px] text-xs font-normal text-gray-700;
   }
   /* 下線のタブ */
   .tab {
-    @apply -mb-px min-h-11 whitespace-nowrap border-b-[3px] border-transparent px-1.5 text-gray-600 hover:text-ink;
+    @apply mb-0.5 min-h-11 whitespace-nowrap border-b-[3px] border-transparent px-1.5 text-md text-gray-600 hover:text-ink;
   }
   .tab[aria-pressed="true"],
   .tab[aria-selected="true"] {

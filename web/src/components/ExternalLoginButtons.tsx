@@ -26,7 +26,7 @@ export function ExternalLoginButtons({
           {providerLabels[p]}で{action}
         </a>
       ))}
-      <p className="flex items-center gap-3 text-sm text-gray-600 before:h-px before:flex-1 before:bg-gray-200 after:h-px after:flex-1 after:bg-gray-200">
+      <p className="flex items-center gap-3 text-hint text-gray-600 before:h-px before:flex-1 before:bg-gray-200 after:h-px after:flex-1 after:bg-gray-200">
         またはメールアドレスで
       </p>
     </div>

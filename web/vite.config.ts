@@ -8,6 +8,8 @@ export default defineConfig({
   build: {
     outDir: "../server/public",
     emptyOutDir: false,
+    // 小さい書体のファイルをCSSに埋め込むと、CSP（default-src 'self'）で止まる
+    assetsInlineLimit: 0,
   },
   server: {
     port: 5173,

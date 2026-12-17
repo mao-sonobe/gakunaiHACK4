@@ -66,7 +66,7 @@ export function UpdateLogFormPage() {
     const n = create.data.notified;
     return (
       <div className="flex flex-col gap-4">
-        <h1 className="text-2xl font-extrabold">更新ログを投稿しました</h1>
+        <h1 className="text-2xl font-black">更新ログを投稿しました</h1>
         <p role="status">
           {n > 0
             ? `${n}人のレビュアーに通知しました。`
@@ -82,7 +82,7 @@ export function UpdateLogFormPage() {
   return (
     <div className="flex flex-col gap-6">
       <header className="flex flex-col gap-1">
-        <h1 className="text-2xl font-extrabold">更新ログを書く</h1>
+        <h1 className="text-2xl font-black">更新ログを書く</h1>
         {back}
       </header>
       <form
@@ -117,7 +117,7 @@ export function UpdateLogFormPage() {
         />
         <fieldset className="flex flex-col gap-2">
           <legend className="font-bold">対応したレビュー</legend>
-          <p className="text-sm text-gray-600">
+          <p className="text-hint text-gray-600">
             選んだレビューは「対応した」になり、書いた人に通知が届きます。
           </p>
           {reviews.isPending ? (
@@ -135,7 +135,7 @@ export function UpdateLogFormPage() {
                 />
                 <span>
                   {r.one_fix}
-                  <span className="ml-2 text-sm text-gray-600">{r.reviewer.display_name}</span>
+                  <span className="ml-2 text-hint text-gray-600">{r.reviewer.display_name}</span>
                 </span>
               </label>
             ))

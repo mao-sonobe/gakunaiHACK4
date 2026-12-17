@@ -23,7 +23,7 @@ export function SuggestionPage() {
   return (
     <div className="flex flex-col gap-6">
       <header className="flex flex-col gap-1">
-        <h1 className="text-2xl font-extrabold">AI改善提案</h1>
+        <h1 className="text-2xl font-black">AI改善提案</h1>
         <Link to={`/projects/${slug}/dashboard?tab=improve`} className="link">
           ダッシュボードに戻る
         </Link>
@@ -51,7 +51,7 @@ export function SuggestionPage() {
         <>
           {s.overall && <p className="rounded-lg bg-note-light p-5">{s.overall}</p>}
           {s.repo_read === false && (
-            <p className="text-sm text-gray-600">
+            <p className="text-hint text-gray-600">
               リポジトリを読めなかったので、ファイルの指定はありません。
             </p>
           )}
@@ -70,7 +70,7 @@ export function SuggestionPage() {
                 </li>
               ))}
           </ol>
-          <p className="text-sm text-gray-600">
+          <p className="text-hint text-gray-600">
             提案は参考です。直す内容は自分で確かめてから決めてください。
           </p>
         </>
@@ -132,7 +132,7 @@ function ItemCard({
         </p>
       ) : (
         (item.evidence_behavior || item.consistency_note) && (
-          <p className="text-sm text-gray-600">
+          <p className="text-hint text-gray-600">
             行動データ：{item.evidence_behavior ?? item.consistency_note}
           </p>
         )
@@ -179,7 +179,7 @@ function ItemCard({
         <Button type="button" variant="secondary" onClick={() => void copy()} className="mt-2">
           コピーする
         </Button>
-        <span aria-live="polite" className="ml-2 text-sm text-gray-600">
+        <span aria-live="polite" className="ml-2 text-hint text-gray-600">
           {copied ? "コピーしました" : ""}
         </span>
       </details>
@@ -203,7 +203,7 @@ function ItemCard({
           見送る
         </Button>
         {item.decision && (
-          <span className="text-sm text-gray-600">
+          <span className="text-hint text-gray-600">
             {item.decision === "adopted" ? "採用しました" : "見送りました"}
           </span>
         )}

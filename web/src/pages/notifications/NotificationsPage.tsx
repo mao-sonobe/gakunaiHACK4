@@ -13,7 +13,7 @@ export function NotificationsPage() {
   return (
     <div className="flex flex-col gap-4">
       <header className="flex flex-wrap items-center justify-between gap-4">
-        <h1 className="text-2xl font-extrabold">通知</h1>
+        <h1 className="text-2xl font-black">通知</h1>
         {data && data.unread > 0 && (
           <Button
             type="button"

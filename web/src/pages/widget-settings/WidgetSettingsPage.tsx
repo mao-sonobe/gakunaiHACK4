@@ -108,7 +108,7 @@ export function WidgetSettingsPage() {
   return (
     <div className="flex flex-col gap-8">
       <header className="flex flex-col gap-1">
-        <h1 className="text-2xl font-extrabold">{project.data.title}のウィジェットの設定</h1>
+        <h1 className="text-2xl font-black">{project.data.title}のウィジェットの設定</h1>
         <p>
           作品に1行入れると、レビューする人が作品の画面に付箋を貼れるようになります。どの画面を見たかも記録します（入力した内容やキー入力は記録しません）。
         </p>
@@ -123,7 +123,7 @@ export function WidgetSettingsPage() {
       </header>
 
       <section className="card flex flex-col gap-4 p-5 sm:p-6" aria-labelledby="w-status">
-        <h2 id="w-status" className="text-xl font-bold">
+        <h2 id="w-status" className="text-xl font-black">
           つながっているか
         </h2>
         <p
@@ -147,7 +147,7 @@ export function WidgetSettingsPage() {
       </section>
 
       <section className="card flex flex-col gap-4 p-5 sm:p-6" aria-labelledby="w-embed">
-        <h2 id="w-embed" className="text-xl font-bold">
+        <h2 id="w-embed" className="text-xl font-black">
           埋め込みコード
         </h2>
         <label htmlFor="embed-code" className="text-sm text-gray-700">
@@ -182,7 +182,7 @@ export function WidgetSettingsPage() {
             </tbody>
           </table>
         </div>
-        <p className="text-sm text-gray-600">
+        <p className="text-hint text-gray-600">
           Streamlitの作品には入れられません。その場合は、フォームでレビューしてもらえます。
         </p>
         <Link to="/guide/widget" className="link">
@@ -191,10 +191,10 @@ export function WidgetSettingsPage() {
       </section>
 
       <section className="card flex flex-col gap-4 p-5 sm:p-6" aria-labelledby="w-origins">
-        <h2 id="w-origins" className="text-xl font-bold">
+        <h2 id="w-origins" className="text-xl font-black">
           許可するオリジン
         </h2>
-        <p className="text-sm text-gray-600">
+        <p className="text-hint text-gray-600">
           ここにあるURLから開いた作品だけが、付箋や記録を送れます。デプロイ先は登録のときに入っています。手元で試すときは
           http://localhost:5173 のように足してください。
         </p>
@@ -243,13 +243,13 @@ export function WidgetSettingsPage() {
       </section>
 
       <section className="card flex flex-col gap-4 p-5 sm:p-6" aria-labelledby="w-tracking">
-        <h2 id="w-tracking" className="text-xl font-bold">
+        <h2 id="w-tracking" className="text-xl font-black">
           行動ログ
         </h2>
         <label className="flex min-h-11 items-center gap-3">
           <input
             type="checkbox"
-            className="h-5 w-5 accent-ink"
+            className="check"
             role="switch"
             checked={s.tracking_enabled}
             aria-checked={s.tracking_enabled}
@@ -258,16 +258,16 @@ export function WidgetSettingsPage() {
           />
           どの画面を見たかを記録する
         </label>
-        <p className="text-sm text-gray-600">
+        <p className="text-hint text-gray-600">
           切っても付箋は貼れます。AI改善提案と、この人が見た画面の表示に使います。
         </p>
       </section>
 
       <section className="card flex flex-col gap-4 p-5 sm:p-6" aria-labelledby="w-key">
-        <h2 id="w-key" className="text-xl font-bold">
+        <h2 id="w-key" className="text-xl font-black">
           鍵の作り直し
         </h2>
-        <p className="text-sm text-gray-600">
+        <p className="text-hint text-gray-600">
           埋め込みコードを、関係のないサイトに貼られてしまったときに使います。
         </p>
         <div>

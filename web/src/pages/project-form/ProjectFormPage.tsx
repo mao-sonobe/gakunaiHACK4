@@ -92,7 +92,7 @@ export function ProjectFormPage() {
 
   return (
     <section className="mx-auto flex max-w-2xl flex-col gap-6">
-      <h1 className="text-2xl font-extrabold">{editing ? "作品を編集する" : "作品を登録する"}</h1>
+      <h1 className="text-2xl font-black">{editing ? "作品を編集する" : "作品を登録する"}</h1>
       <form onSubmit={onSubmit} className="card flex flex-col gap-7 p-5 sm:p-8" noValidate>
         <FormAlert message={alert} />
         <TextField
@@ -161,7 +161,7 @@ export function ProjectFormPage() {
               >
                 <input
                   type="checkbox"
-                  className="h-4 w-4 accent-ink"
+                  className="check"
                   checked={v.tag_ids.includes(t.id)}
                   onChange={() => toggleTag(t.id)}
                 />

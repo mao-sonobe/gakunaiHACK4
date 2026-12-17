@@ -6,9 +6,25 @@ import { useLogout, useMe } from "../features/auth/useAuth";
 import { useNotifications } from "../features/me/useMe";
 
 const navClass = ({ isActive }: { isActive: boolean }) =>
-  `flex min-h-11 items-center text-sm hover:text-brand ${isActive ? "font-bold" : ""}`;
+  `flex min-h-11 items-center text-sm hover:text-link ${isActive ? "font-bold" : ""}`;
 const menuItem =
   "flex min-h-11 w-full items-center rounded px-3 text-left text-sm hover:bg-gray-100";
+
+/** 左上の付箋の印と名前 */
+export function ServiceName() {
+  return (
+    <Link
+      to="/"
+      className="flex min-h-11 items-center gap-2 whitespace-nowrap font-black sm:text-[19px]"
+    >
+      <span
+        aria-hidden="true"
+        className="h-[23px] w-[23px] -rotate-[7deg] rounded-[4px] bg-note shadow-[1px_0_0_theme(colors.ink.DEFAULT)]"
+      />
+      学内フィードバック
+    </Link>
+  );
+}
 
 /** 共通のヘッダー（docs/05_screens.md の3章） */
 export function Header() {
@@ -27,17 +43,14 @@ export function Header() {
 
   return (
     <header className="border-b border-gray-200">
-      <div className="mx-auto flex max-w-page items-center gap-3 px-4 py-3 sm:gap-6">
-        <Link to="/" className="flex min-h-11 items-center gap-2 font-bold sm:text-lg">
-          <span
-            aria-hidden="true"
-            className="h-6 w-6 -rotate-6 rounded-[4px] border-b-2 border-r-2 border-ink bg-note"
-          />
-          学内フィードバック
-        </Link>
-        <nav aria-label="メイン" className="hidden items-center gap-6 md:flex">
+      <div className="mx-auto flex h-[67px] max-w-page items-center gap-3 px-4 sm:gap-5">
+        <ServiceName />
+        <nav aria-label="メイン" className="hidden items-center gap-7 md:flex">
           <NavLink to="/" end className={navClass}>
             作品一覧
+          </NavLink>
+          <NavLink to="/guide/deploy" className={navClass}>
+            デプロイガイド
           </NavLink>
           {user && (
             <NavLink to="/mypage" className={navClass}>
@@ -45,8 +58,11 @@ export function Header() {
             </NavLink>
           )}
         </nav>
-        <div className="ml-auto flex items-center gap-2 sm:gap-4">
-          <Link to="/?sort=needs_review" className="btn btn-ink hidden text-sm md:inline-flex">
+        <div className="ml-auto flex items-center gap-2">
+          <Link
+            to="/?sort=needs_review"
+            className="btn btn-ink hidden min-h-[41px] w-[139px] px-2 py-0 text-sm md:inline-flex"
+          >
             レビューを書く
           </Link>
           {user ? (
@@ -58,7 +74,7 @@ export function Header() {
                 <span className="sr-only">通知</span>
                 <Icon name="bell" size={22} />
                 {unread > 0 && (
-                  <span className="absolute right-0 top-0 min-w-5 rounded-full bg-accent px-1 text-center text-xs font-bold leading-5 text-white">
+                  <span className="absolute right-[3px] top-1.5 min-w-[18px] rounded-full bg-accent px-1 text-center text-[10px] font-bold leading-[17px] text-white">
                     {unread}
                     <span className="sr-only">件の未読</span>
                   </span>
@@ -74,6 +90,9 @@ export function Header() {
                 <div className="flex w-56 flex-col">
                   <Link to="/" className={`${menuItem} md:hidden`}>
                     作品一覧
+                  </Link>
+                  <Link to="/guide/deploy" className={`${menuItem} md:hidden`}>
+                    デプロイガイド
                   </Link>
                   <Link to="/?sort=needs_review" className={`${menuItem} md:hidden`}>
                     レビューを書く
@@ -100,7 +119,7 @@ export function Header() {
               <NavLink to="/login" className={navClass}>
                 ログイン
               </NavLink>
-              <Link to="/register" className="btn btn-outline px-4 text-sm">
+              <Link to="/register" className="btn btn-outline min-h-[41px] px-4 py-0 text-sm">
                 登録
               </Link>
             </>

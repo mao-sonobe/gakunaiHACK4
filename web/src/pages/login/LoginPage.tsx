@@ -35,7 +35,7 @@ export function LoginPage() {
 
   return (
     <section className="card mx-auto flex w-full max-w-md flex-col gap-6 p-6 sm:p-8">
-      <h1 className="text-2xl font-extrabold">ログイン</h1>
+      <h1 className="text-2xl font-black">ログイン</h1>
       <FormAlert message={externalErrorMessage(params.get("error"))} />
       <ExternalLoginButtons returnTo={from} />
       <form onSubmit={onSubmit} className="flex flex-col gap-4" noValidate>
