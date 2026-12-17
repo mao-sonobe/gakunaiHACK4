@@ -135,14 +135,8 @@ final class ProjectService
         return $this->presentMany($this->projects->forMember((int)$user['id']));
     }
 
-    /** レビューを待っている作品（GET /recommendations/review-targets） @param array<string, mixed> $user @return list<array<string, mixed>> */
-    public function reviewTargets(array $user, int $limit): array
-    {
-        return $this->presentMany($this->projects->reviewTargets((int)$user['id'], $limit));
-    }
-
-    /** @param list<array<string, mixed>> $rows @return list<array<string, mixed>> */
-    private function presentMany(array $rows): array
+    /** 作品一覧の1件の形にする。おすすめ（RecommendationService）でも同じ形で返す @param list<array<string, mixed>> $rows @return list<array<string, mixed>> */
+    public function presentMany(array $rows): array
     {
         $ids = array_map(static fn (array $p) => (int)$p['id'], $rows);
         $tags = $this->projects->tagsFor($ids);

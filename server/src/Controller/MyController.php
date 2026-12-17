@@ -32,9 +32,4 @@ final class MyController
             'unread_review_count' => $unread[$p['slug']] ?? 0,
         ], $this->projects->mine($user)));
     }
-
-    public function reviewTargets(Request $request): Response
-    {
-        return Response::data($this->projects->reviewTargets($this->auth->requireCurrentUser(), (int)($request->query['limit'] ?? 6)));
-    }
 }

@@ -103,6 +103,7 @@
 | DELETE | `/me/mcp-connections/{id}` | 要 | つながりを切る |
 | POST | `/mcp` | 個人用トークンかOAuth | MCP（[07_ai.md](07_ai.md)の9章）。Cookieは見ない |
 | GET | `/recommendations/review-targets` | 要 | レビューを待っている作品 |
+| POST | `/recommendations/{id}/click` | 要 | おすすめを押したことを記録 |
 | GET | `/projects/{slug}/update-logs` | 任意 | 更新ログ一覧 |
 | POST | `/projects/{slug}/update-logs` | 作者 | 更新ログの投稿 |
 | GET | `/projects/{slug}/insights` | 作者 | 行動ログの集計 |
@@ -296,6 +297,29 @@
 - 提出後、AIでの分類（`category`）は非同期で行います（失敗しても提出は成功のまま）
 - レスポンスは、書いた本人向けのレビュー（`ReviewPresenter::forWriter`）です。`editable_until`（編集できる期限）を含みます
 - 提出完了の画面（S-09）で、自分の作品がどうなったかを出すときは、画面が提出の前と後で`GET /me/unlock-status`を呼び、作品ごとの`locked_count`を比べます。提出のレスポンスには入れません
+
+### GET /recommendations/review-targets
+
+S-01の帯とS-09の提出後に出す、レビューを待っている作品です。点数の出し方は[10_analytics.md](10_analytics.md)の5章です。
+
+```json
+{ "data": [ { "id": "12", "slug": "ofukuro", "title": "おふくろの味", "...": "GET /projects の1件と同じ", "recommendation": { "id": "345", "score": 0.8123, "tech": 1.0, "few_reviews": 0.5, "recency": 0.4615 } } ] }
+```
+
+- `placement`：出す場所。`top`（S-01の帯、既定）か`after_submit`（S-09の提出後）。おすすめの記録に使います
+- `limit`：件数。既定は3件、上限は10件（`config.php`の`limits.recommend_targets_default`と`limits.recommend_targets_max`）
+- 除外するもの：自分がメンバーの作品、自分が提出済み（非表示になったものも含む）の作品、非公開、削除済み。下書きだけの作品は除外しない（書きかけを思い出してもらうため）
+- 点数を計算する候補は、新しく登録された順に200件まで（`limits.recommend_candidates_max`）
+- `recommendation`は点数とその内訳（技術の近さ、レビューの少なさ、新しさ。どれも0〜1）。画面で「得意な技術が近い」のような理由を出すときに使えます
+- 返した作品は、おすすめを出した記録として`recommendations`に残します（[03_database.md](03_database.md)の3.20）。`recommendation.id`はその行のIDです
+
+### POST /recommendations/{id}/click
+
+おすすめの作品を押したときに、画面から送ります。作品の画面に移る前に送り、返事は待たなくてかまいません。
+
+- 本文はなし。返事は204
+- 自分に出したおすすめでなければ404
+- 2回目からは何も変えません（初めて押した日時を残す）
 
 ### POST /projects/{slug}/update-logs
 

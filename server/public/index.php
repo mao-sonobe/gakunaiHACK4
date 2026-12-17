@@ -22,6 +22,7 @@ use Fbp\Controller\WidgetController;
 use Fbp\Controller\FileController;
 use Fbp\GitHub\HttpGitHubClient;
 use Fbp\Controller\ProjectController;
+use Fbp\Controller\RecommendationController;
 use Fbp\Controller\SystemController;
 use Fbp\Http\App;
 use Fbp\Http\Csrf;
@@ -34,6 +35,7 @@ use Fbp\OAuth\ProviderFactory;
 use Fbp\OAuth\StreamHttpClient;
 use Fbp\Repository\InviteRepository;
 use Fbp\Repository\ProjectRepository;
+use Fbp\Repository\RecommendationRepository;
 use Fbp\Repository\RepoSnapshotRepository;
 use Fbp\Repository\RateLimitRepository;
 use Fbp\Repository\UnlockRepository;
@@ -56,6 +58,7 @@ use Fbp\Service\MemberService;
 use Fbp\Service\RepoSyncService;
 use Fbp\Service\PasswordPolicy;
 use Fbp\Service\ProjectService;
+use Fbp\Service\Recommendation\RecommendationService;
 use Fbp\Service\RateLimiter;
 use Fbp\Service\UnlockService;
 use Fbp\Service\NotificationService;
@@ -233,6 +236,10 @@ try {
     );
     $insightsController = new InsightsController(new InsightsService($projectRepository, new BehaviorRepository($pdo), $config, $clock), $auth);
     $widgetSettingsController = new WidgetSettingsController(new WidgetSettingsService($projectRepository, new WidgetRepository($pdo), $config), $auth);
+    $recommendationController = new RecommendationController(
+        new RecommendationService(new RecommendationRepository($pdo), $projectService, $settingsRepository, $config, $clock),
+        $auth,
+    );
     $router = new Router();
     $router->add('GET', '/health', [$system, 'health']);
     $router->add('GET', '/auth/me', [$authController, 'me']);
@@ -261,7 +268,6 @@ try {
     $router->add('DELETE', '/reviews/{id}', [$reviewController, 'delete']);
     $router->add('GET', '/me/unlock-status', [$reviewController, 'unlockStatus']);
     $router->add('GET', '/me/projects', [$myController, 'projects']);
-    $router->add('GET', '/recommendations/review-targets', [$myController, 'reviewTargets']);
     $router->add('POST', '/reviews/{id}/reports', [$reportController, 'create']);
     $router->add('GET', '/projects/{slug}/update-logs', [$feedbackController, 'updateLogs']);
     $router->add('POST', '/projects/{slug}/update-logs', [$feedbackController, 'postUpdateLog']);
@@ -315,6 +321,8 @@ try {
     $router->add('POST', '/widget/pins', [$widgetController, 'createPin']);
     $router->add('DELETE', '/widget/pins/{id}', [$widgetController, 'deletePin']);
     $router->add('POST', '/widget/pins/{id}/screenshot', [$widgetController, 'screenshot']);
+    $router->add('GET', '/recommendations/review-targets', [$recommendationController, 'reviewTargets']);
+    $router->add('POST', '/recommendations/{id}/click', [$recommendationController, 'click']);
     $router->add('DELETE', '/projects/{slug}/members/{userId}', [$memberController, 'remove']);
 
     (new App($router, $csrf, $logger, $maxBody))->handle($request)->send();

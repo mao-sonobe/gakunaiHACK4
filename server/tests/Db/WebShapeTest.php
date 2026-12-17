@@ -17,7 +17,7 @@ final class WebShapeTest extends ReviewTestCase
         self::assertSame(['', '', '', ''], [$d['one_fix'], $d['stuck_point'], $d['good_point'], $d['free_text']]);
     }
 
-    public function testレビューを待っている作品は自分の作品ともう書いた作品を除く(): void
+    public function test自分の作品はメンバーになっている作品だけ(): void
     {
         $me = $this->user('Me');
         $this->project('mine', [$me]);
@@ -25,7 +25,6 @@ final class WebShapeTest extends ReviewTestCase
         $this->project('todo', [$this->user('C')]);
         $this->review('done', $me);
         $repo = new ProjectRepository($this->pdo);
-        self::assertSame(['todo'], array_column($repo->reviewTargets((int)$me['id'], 10), 'slug'));
         self::assertSame(['mine'], array_column($repo->forMember((int)$me['id']), 'slug'));
     }
 }
