@@ -103,6 +103,11 @@ export function Header() {
                   <Link to="/projects/new" className={menuItem}>
                     作品を登録
                   </Link>
+                  {user.role === "admin" && (
+                    <Link to="/admin" className={menuItem}>
+                      運営の画面
+                    </Link>
+                  )}
                   <button
                     type="button"
                     className={menuItem}

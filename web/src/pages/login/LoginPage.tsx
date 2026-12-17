@@ -61,6 +61,9 @@ export function LoginPage() {
         <Button type="submit" disabled={login.isPending}>
           {login.isPending ? "ログインしています" : "ログイン"}
         </Button>
+        <Link to="/password/forgot" className="link self-start text-sm">
+          パスワードを忘れたとき
+        </Link>
       </form>
       <p>
         はじめての方は
