@@ -15,6 +15,7 @@ final class MailerFactory
         // 書いていないとき、手元（http）ではファイルに書き出し、本番では送れないと返す（届かないのに成功に見せない）
         $driver = $config->get('mail.driver') ?? ((bool)$config->get('app.secure_cookie', true) ? 'none' : 'file');
         return match ($driver) {
+            'smtp' => new SmtpMailer((array)$config->require('mail.smtp')),
             'file' => new FileMailer($root . '/storage/mail', $clock),
             default => new UnavailableMailer(),
         };

@@ -6,11 +6,14 @@ namespace Fbp\Tests\Db;
 
 use DateTimeImmutable;
 use Fbp\Repository\BehaviorRepository;
+use Fbp\Mail\FileMailer;
+use Fbp\Repository\NotificationRepository;
 use Fbp\Repository\ProjectRepository;
 use Fbp\Repository\ReviewRepository;
 use Fbp\Repository\SettingsRepository;
 use Fbp\Repository\UnlockRepository;
 use Fbp\Repository\UserRepository;
+use Fbp\Service\NotificationService;
 use Fbp\Service\ReviewPresenter;
 use Fbp\Service\ReviewService;
 use Fbp\Service\UnlockService;
@@ -36,6 +39,7 @@ abstract class ReviewTestCase extends DbTestCase
             $settings,
             new Config([]),
             new Clock(new DateTimeImmutable($this->now)),
+            new NotificationService(new NotificationRepository($this->pdo), new FileMailer(sys_get_temp_dir(), new Clock()), new Config([]), new Clock(new DateTimeImmutable($this->now))),
         );
     }
 

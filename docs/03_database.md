@@ -397,6 +397,7 @@ IPアドレスとユーザーエージェントの生の値は保存しません
 | payload | JSON | 表示に使う値（作品名、リンク先など） |
 | read_at | DT(3) NULL | |
 | emailed_at | DT(3) NULL | |
+| email_failed_at | DT(3) NULL | メールを送れなかった時刻。時間をおいてもう一度試す |
 
 `INDEX(user_id, read_at, created_at)`
 

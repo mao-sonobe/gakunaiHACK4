@@ -71,8 +71,35 @@ return [
         'repo_sync_max' => 1,
         'repo_sync_window_sec' => 300,
     ],
-    // メール：'file'はstorage/mail/に書き出す（開発用）。SMTPは#31で足す。書かないと、本番では「メールを送れません」になる
-    'mail' => ['driver' => 'file'],
+    // メール：開発は 'file'（storage/mail/ に書き出す）、本番は 'smtp'。書かないと、本番（secure_cookieがtrue）では「メールを送れません」になる
+    'mail' => [
+        'driver' => 'file',
+        'smtp' => [
+            'host' => 'smtp.example.com',
+            'port' => 587,
+            'user' => '',
+            'password' => '',
+            'secure' => 'tls',
+            'from' => 'no-reply@example.com',
+            'from_name' => '学内フィードバック',
+        ],
+    ],
+    // 通知メールは、同じ人・同じ種類で、この秒数に1通まで
+    'notifications' => [
+        'email_min_interval_sec' => 3600,
+        // これより古い通知はメールで送らない（受け取りを再開した人に、昔の分をまとめて送らない。送れないままの分もここであきらめる）
+        'email_max_age_days' => 7,
+        // 送れなかった通知を、次に試すまでの秒数
+        'email_retry_sec' => 3600,
+    ],
+    // 定期処理の間隔と、終わらない実行を止まったとみなすまでの時間（秒）
+    'jobs' => [
+        'stale_sec' => 1800,
+        'notify_email_interval_sec' => 300,
+        'repo_sync_interval_sec' => 86400,
+        // GitHub同期は作品が増えると長くかかるので、二重に動かないよう長めにする
+        'repo_sync_stale_sec' => 6 * 3600,
+    ],
     // 大学のメールのドメイン（docs/04_api.mdのPOST /auth/register）
     'campus_email_domains' => ['stu.example.ac.jp'],
 ];

@@ -26,6 +26,7 @@ final class ReviewService
         private SettingsRepository $settings,
         private Config $config,
         private Clock $clock,
+        private NotificationService $notifications,
     ) {
     }
 
@@ -111,14 +112,23 @@ final class ReviewService
             );
             $this->reviews->incrementReviewCount($projectId);
             $submitted = $this->reviews->findById($id) ?? $r;
-            $this->unlock->afterSubmit($submitted, $user, $gotCredit, $reviewerProjects);
-            // 作品のメンバー全員に「レビューが届いた」（docs/08_business_rules.mdの4章。メールは #31で）
-            foreach ($this->reviews->memberIds($projectId) as $memberId) {
-                $this->reviews->notify($memberId, 'review.received', [
-                    'project_slug' => $project['slug'],
-                    'project_title' => $project['title'],
-                    'review_id' => (string)$id,
-                ]);
+            $unlocked = $this->unlock->afterSubmit($submitted, $user, $gotCredit, $reviewerProjects);
+            // 作品のメンバー全員に「レビューが届いた」（docs/08_business_rules.mdの4章）
+            $this->notifications->notify($this->reviews->memberIds($projectId), 'review.received', [
+                'project_slug' => $project['slug'],
+                'project_title' => $project['title'],
+                'review_id' => (string)$id,
+            ]);
+            // 1対1方式で解放されたら、その作品のメンバーに知らせる（メールなし）
+            foreach ($unlocked as $pid => $count) {
+                $p = $this->projects->findById($pid);
+                if ($p !== null) {
+                    $this->notifications->notify($this->reviews->memberIds($pid), 'review.unlocked', [
+                        'project_slug' => $p['slug'],
+                        'project_title' => $p['title'],
+                        'count' => $count,
+                    ]);
+                }
             }
         });
         return $this->presenter->forWriter($this->reviews->findById($id) ?? throw HttpException::notFound());

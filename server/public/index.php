@@ -7,6 +7,7 @@ use Fbp\Controller\AuthController;
 use Fbp\Controller\MemberController;
 use Fbp\Controller\RepoController;
 use Fbp\Controller\ReviewController;
+use Fbp\Controller\NotificationController;
 use Fbp\Controller\WidgetController;
 use Fbp\Controller\FileController;
 use Fbp\GitHub\HttpGitHubClient;
@@ -24,6 +25,7 @@ use Fbp\Repository\ProjectRepository;
 use Fbp\Repository\RepoSnapshotRepository;
 use Fbp\Repository\RateLimitRepository;
 use Fbp\Repository\UnlockRepository;
+use Fbp\Repository\NotificationRepository;
 use Fbp\Repository\WidgetRepository;
 use Fbp\Repository\BehaviorRepository;
 use Fbp\Repository\SettingsRepository;
@@ -37,6 +39,7 @@ use Fbp\Service\PasswordPolicy;
 use Fbp\Service\ProjectService;
 use Fbp\Service\RateLimiter;
 use Fbp\Service\UnlockService;
+use Fbp\Service\NotificationService;
 use Fbp\Service\WidgetService;
 use Fbp\Service\BehaviorService;
 use Fbp\Service\ReviewService;
@@ -113,12 +116,15 @@ try {
     $system = new SystemController(new SystemRepository($pdo));
     $authController = new AuthController($auth, $csrf);
     $projectRepository = new ProjectRepository($pdo);
+    // 開発ではstorage/mail/ に書き出し、本番はSMTP（config.phpのmail.driver）
+    $mailer = MailerFactory::make($config, $root, $clock);
+    $notificationService = new NotificationService(new NotificationRepository($pdo), $mailer, $config, $clock);
     $github = new HttpGitHubClient((string)$config->get('github.token', ''));
     $projectController = new ProjectController(new ProjectService($projectRepository, $config, $github), $auth);
     $settingsRepository = new SettingsRepository($pdo);
     $unlockService = new UnlockService(new UnlockRepository($pdo), $settingsRepository);
     $memberController = new MemberController(
-        new MemberService($projectRepository, new InviteRepository($pdo), MailerFactory::make($config, $root, $clock), $config, $clock, new RateLimiter(new RateLimitRepository($pdo), $clock), $unlockService),
+        new MemberService($projectRepository, new InviteRepository($pdo), $mailer, $config, $clock, new RateLimiter(new RateLimitRepository($pdo), $clock), $unlockService),
         $auth,
     );
     $repoController = new RepoController(
@@ -136,8 +142,10 @@ try {
         $settingsRepository,
         $config,
         $clock,
+        $notificationService,
     );
     $reviewController = new ReviewController($reviewService, $auth);
+    $notificationController = new NotificationController($notificationService, $auth);
     $uploadDir = $root . '/storage/uploads';
     $widgetController = new WidgetController(new WidgetService(
         new WidgetRepository($pdo),
@@ -172,6 +180,9 @@ try {
     $router->add('POST', '/reviews/{id}/submit', [$reviewController, 'submit']);
     $router->add('DELETE', '/reviews/{id}', [$reviewController, 'delete']);
     $router->add('GET', '/me/unlock-status', [$reviewController, 'unlockStatus']);
+    $router->add('GET', '/notifications', [$notificationController, 'index']);
+    $router->add('POST', '/notifications/read', [$notificationController, 'read']);
+    $router->add('PATCH', '/me', [$notificationController, 'updateMe']);
     $router->add('POST', '/projects/{slug}/review-sessions', [$widgetController, 'startSession']);
     $router->add('GET', '/files/pins/{name}', [$fileController, 'pin']);
     foreach (['/widget/session', '/widget/events', '/widget/pins', '/widget/pins/{id}', '/widget/pins/{id}/screenshot'] as $path) {
