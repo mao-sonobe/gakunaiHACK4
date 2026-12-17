@@ -3,6 +3,7 @@ import { ApiError } from "../../api/client";
 import { Button } from "../../components/Button";
 import { FormAlert } from "../../components/FormAlert";
 import { formMessage } from "../../lib/errors";
+import { useProjectReviews } from "../reviews/useReviews";
 import { relativeTime } from "../../lib/time";
 import { useRequestSuggestion, useSuggestions, useUpdateLogs } from "./useImprove";
 
@@ -19,6 +20,12 @@ export function ImproveTab({ slug, repoUrl }: { slug: string; repoUrl: string | 
   const suggestions = useSuggestions(slug, true);
   const request = useRequestSuggestion(slug);
   const logs = useUpdateLogs(slug);
+  // 改善提案に入るのは読めるレビューだけ。まだ読めない（モザイクの）レビューは入らない
+  const reviews = useProjectReviews(slug);
+  const all = reviews.data?.reviews ?? [];
+  const readable = all.filter((r) => !r.locked).length;
+  const locked = all.length - readable;
+  const noReadable = reviews.isSuccess && readable === 0;
   const remaining = suggestions.data?.remainingToday ?? null;
   const limitReason = suggestions.data?.limitReason ?? null;
   // サーバーにまだ改善提案のAPIがないとき（404）は、ボタンを止めて準備中と出す
@@ -39,11 +46,24 @@ export function ImproveTab({ slug, repoUrl }: { slug: string; repoUrl: string | 
           読めるレビューと、作品の画面の動きをもとに、直すところの候補を作ります。
           {repoUrl ? "GitHubのコードも読みます。" : "GitHubのURLを登録すると、コードも読みます。"}
         </p>
+        {reviews.isSuccess && (
+          <p className="text-sm" role="status">
+            {noReadable
+              ? "読めるレビューがまだないので、改善提案は作れません。ほかの作品にレビューを書くと、届いたレビューが読めるようになります。"
+              : `読めるレビュー${readable}件をもとに作ります。${locked > 0 ? `まだ読めない${locked}件は入りません。` : ""}`}
+          </p>
+        )}
         <div className="flex flex-wrap items-center gap-3">
           <Button
             type="button"
             onClick={onRequest}
-            disabled={request.isPending || remaining === 0 || limitReason !== null || unavailable}
+            disabled={
+              request.isPending ||
+              remaining === 0 ||
+              limitReason !== null ||
+              unavailable ||
+              noReadable
+            }
           >
             改善提案を作る
           </Button>
