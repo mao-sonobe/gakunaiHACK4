@@ -58,6 +58,8 @@ return [
         'update_log_url_max' => 500,
         'update_log_body_max' => 5000,
         'mcp_tokens_per_user' => 5,
+        'origins_per_project' => 10,
+        'widget_body_max_bytes' => 65536,
         // DBの列（VARCHAR(50)）に合わせる
         'mcp_token_name_max' => 50,
         // 作品の文字数は、DBの列の長さ（docs/03_database.mdの3.3）と同じ。大きくするときは、マイグレーションで列も広げる

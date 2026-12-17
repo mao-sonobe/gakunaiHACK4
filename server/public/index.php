@@ -12,6 +12,7 @@ use Fbp\Controller\AdminController;
 use Fbp\Controller\ReportController;
 use Fbp\Controller\FeedbackController;
 use Fbp\Controller\McpController;
+use Fbp\Controller\WidgetSettingsController;
 use Fbp\Controller\WidgetController;
 use Fbp\Controller\FileController;
 use Fbp\GitHub\HttpGitHubClient;
@@ -51,6 +52,7 @@ use Fbp\Service\ReportService;
 use Fbp\Service\FeedbackService;
 use Fbp\Service\McpServer;
 use Fbp\Service\McpTokenService;
+use Fbp\Service\WidgetSettingsService;
 use Fbp\Service\WidgetService;
 use Fbp\Service\BehaviorService;
 use Fbp\Service\ReviewService;
@@ -74,7 +76,8 @@ try {
     $config = Config::load($root . '/config/config.php');
 
     $basePath = rtrim((string)$config->get('app.base_path', ''), '/');
-    $request = Request::fromGlobals($basePath . '/api');
+    $maxBody = $config->int('limits.widget_body_max_bytes');
+    $request = Request::fromGlobals($basePath . '/api', $maxBody);
 
     // 最後の操作から14日（docs/09_security_privacy.mdの2章）
     $sessionLifetime = $config->int('limits.session_lifetime_sec');
@@ -201,6 +204,7 @@ try {
         $settingsRepository,
         $config,
     );
+    $widgetSettingsController = new WidgetSettingsController(new WidgetSettingsService($projectRepository, new WidgetRepository($pdo), $config), $auth);
     $router = new Router();
     $router->add('GET', '/health', [$system, 'health']);
     $router->add('GET', '/auth/me', [$authController, 'me']);
@@ -241,6 +245,10 @@ try {
     $router->add('POST', '/notifications/read', [$notificationController, 'read']);
     $router->add('PATCH', '/me', [$notificationController, 'updateMe']);
     $router->add('POST', '/projects/{slug}/review-sessions', [$widgetController, 'startSession']);
+    $router->add('GET', '/projects/{slug}/widget', [$widgetSettingsController, 'show']);
+    $router->add('PATCH', '/projects/{slug}/widget', [$widgetSettingsController, 'update']);
+    $router->add('PUT', '/projects/{slug}/origins', [$widgetSettingsController, 'origins']);
+    $router->add('POST', '/projects/{slug}/widget-key', [$widgetSettingsController, 'regenerateKey']);
     $router->add('GET', '/files/pins/{name}', [$fileController, 'pin']);
     foreach (['/widget/session', '/widget/events', '/widget/pins', '/widget/pins/{id}', '/widget/pins/{id}/screenshot'] as $path) {
         $router->add('OPTIONS', $path, [$widgetController, 'preflight']);
@@ -252,7 +260,7 @@ try {
     $router->add('POST', '/widget/pins/{id}/screenshot', [$widgetController, 'screenshot']);
     $router->add('DELETE', '/projects/{slug}/members/{userId}', [$memberController, 'remove']);
 
-    (new App($router, $csrf, $logger))->handle($request)->send();
+    (new App($router, $csrf, $logger, $maxBody))->handle($request)->send();
 } catch (Throwable $e) {
     // 設定の読み込みやDBの接続で失敗しても、JSONのserver_errorを返す（詳細はログにだけ出す）
     $logger->error('bootstrap_failed', ['error' => $e::class, 'message' => $e->getMessage()]);

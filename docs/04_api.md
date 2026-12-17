@@ -390,6 +390,19 @@
 - レビュー中の呼び出しは、`Authorization: Bearer <レビュー用トークン>`を付ける
 - 受け付けは1オリジンにつき毎分120リクエストまで
 
+### GET・PATCH /projects/{slug}/widget、PUT /projects/{slug}/origins、POST /projects/{slug}/widget-key
+
+S-07（ウィジェットの設定）で使います。作品のメンバーだけ。
+
+```json
+{ "data": { "widget_key": "c0a8...", "embed_code": "<script async src=\"https://<platform>/widget.js\" data-fbp-key=\"c0a8...\"></script>", "connected": true, "connected_at": "...", "last_received_at": "...", "origins": ["https://ofukuro.vercel.app", "http://localhost:5173"], "tracking_enabled": true } }
+```
+
+- `PUT /projects/{slug}/origins`：`{ "origins": [...] }`で、許可するオリジンをまるごと置き換える。`https://`とホスト（とポート）だけ。`http://`は`localhost`と`127.0.0.1`だけ（テスト用）。パス、クエリ、ユーザー名、`*`は使えない。1〜10個
+- `PATCH /projects/{slug}/widget`：`{ "tracking_enabled": false }`で行動ログを取らない
+- `POST /projects/{slug}/widget-key`：鍵を作り直す。古い鍵からの送信はすぐ受け付けなくなるので、作者は埋め込みコードを書き換えてデプロイし直す
+- `/widget/*`と`/mcp`は、本文が64KBを超えたら413。64KBの次の1バイトまでしか読まないので、大きな本文でもメモリを使わない（画像は`multipart`で1MBまで）
+
 ### POST /widget/session
 
 ```json

@@ -36,6 +36,42 @@ final class WidgetRepository
         return (bool)$st->fetchColumn();
     }
 
+    /** @param list<string> $origins */
+    public function replaceOrigins(int $projectId, array $origins): void
+    {
+        $this->pdo->beginTransaction();
+        try {
+            $this->pdo->prepare('DELETE FROM project_origins WHERE project_id = ?')->execute([$projectId]);
+            $st = $this->pdo->prepare('INSERT INTO project_origins (project_id, origin) VALUES (?, ?)');
+            foreach ($origins as $o) {
+                $st->execute([$projectId, $o]);
+            }
+            $this->pdo->commit();
+        } catch (\Throwable $e) {
+            $this->pdo->rollBack();
+            throw $e;
+        }
+    }
+
+    public function setKey(int $projectId, string $key): void
+    {
+        $this->pdo->prepare('UPDATE projects SET widget_key = ? WHERE id = ?')->execute([$key, $projectId]);
+    }
+
+    public function setTracking(int $projectId, bool $on): void
+    {
+        $this->pdo->prepare('UPDATE projects SET tracking_enabled = ? WHERE id = ?')->execute([$on ? 1 : 0, $projectId]);
+    }
+
+    /** 最後にウィジェットから受け取った時刻（行動ログの最終受信） */
+    public function lastReceivedAt(int $projectId): ?string
+    {
+        $st = $this->pdo->prepare('SELECT MAX(last_seen_at) FROM behavior_sessions WHERE project_id = ?');
+        $st->execute([$projectId]);
+        $v = $st->fetchColumn();
+        return $v === false || $v === null ? null : (string)$v;
+    }
+
     public function markConnected(int $projectId, string $at): void
     {
         $this->pdo->prepare('UPDATE projects SET widget_connected_at = ? WHERE id = ? AND widget_connected_at IS NULL')->execute([$at, $projectId]);
