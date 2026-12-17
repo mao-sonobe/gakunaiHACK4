@@ -233,6 +233,25 @@
 { "data": { "review_id": "120", "open_url": "https://ofukuro.vercel.app/?fbp_t=Zx...", "expires_at": "..." } }
 ```
 
+### POST /reviews/{id}/reports
+
+```json
+{ "reason": "abuse", "detail": "言葉がきつい" }
+```
+
+- `reason`：`abuse`（悪口・攻撃）、`spam`、`personal_info`（個人情報）、`other`。`detail`は500字まで
+- 通報できるのは、そのレビューの本文を読める人（その作品の作者で解放済み、または運営）だけ。読めないレビューは中身を判断できないので404。自分のレビューは403
+- 同じ人が同じレビューを、運営の対応前にもう一度通報したら409
+- 運営全員に`admin.report`を通知する（メールあり）
+
+### GET /admin/reports、PATCH /admin/reports/{id}、PATCH /admin/reviews/{id}
+
+- `GET /admin/reports?status=open`（既定）または`resolved`。通報と、レビューの本文（匿名でも書いた人の名前を含む）を返す
+- `PATCH /admin/reports/{id}`：`{ "resolution": "hidden" }`でレビューを非表示、`"kept"`でそのまま残す。そのレビューへの未対応の通報をまとめて閉じる。対応済みの通報には409を返す（あとから状態を変えるときは`PATCH /admin/reviews/{id}`）
+- `PATCH /admin/reviews/{id}`：`{ "status": "submitted" }`で非表示を戻す、`"hidden"`で通報なしに非表示にする
+- 非表示のレビューは作者の一覧に出ず、クレジットにも数えない。`projects.review_count`も1減らす（戻すと1増やす）。すでに解放されたものは解放のまま（[08_business_rules.md](08_business_rules.md)の1.6）
+- 運営の操作は`audit_logs`に残す
+
 ### POST /reviews/{id}/submit
 
 - `one_fix`が20字以上、`stuck_point`と`good_point`のどちらかが1字以上

@@ -101,6 +101,16 @@ final class ReviewRepository
             ->execute([$submittedAt, $editableUntil, $countsForCredit ? 1 : 0, $id]);
     }
 
+    public function setStatus(int $id, string $status): void
+    {
+        $this->pdo->prepare('UPDATE reviews SET status = ? WHERE id = ?')->execute([$status, $id]);
+    }
+
+    public function adjustReviewCount(int $projectId, int $delta): void
+    {
+        $this->pdo->prepare('UPDATE projects SET review_count = GREATEST(0, CAST(review_count AS SIGNED) + ?) WHERE id = ?')->execute([$delta, $projectId]);
+    }
+
     public function incrementReviewCount(int $projectId): void
     {
         $this->pdo->prepare('UPDATE projects SET review_count = review_count + 1 WHERE id = ?')->execute([$projectId]);
@@ -172,6 +182,13 @@ final class ReviewRepository
             WHERE h.review_id IN ({$in})");
         $st->execute([$projectId, ...$reviewIds]);
         return array_fill_keys(array_map('intval', $st->fetchAll(PDO::FETCH_COLUMN)), true);
+    }
+
+    public function reviewerName(int $userId): string
+    {
+        $st = $this->pdo->prepare('SELECT display_name FROM users WHERE id = ?');
+        $st->execute([$userId]);
+        return (string)$st->fetchColumn();
     }
 
     /** @return array<string, mixed>|null */

@@ -92,6 +92,31 @@ final class ReviewPresenter
         return ['data' => $data, 'meta' => ['count' => count($rows)]];
     }
 
+    /**
+     * 運営向け：通報の確認のため、解放の状態によらず本文と、匿名でも書いた人を返す（FR-RV-12「運営には見える」）。
+     * 運営以外が呼んだら止める
+     * @param array<string, mixed> $r @param array<string, mixed> $viewer @return array<string, mixed>
+     */
+    public function forAdmin(array $r, array $viewer): array
+    {
+        if (($viewer['role'] ?? '') !== 'admin') {
+            throw new \Fbp\Http\HttpException(403, 'forbidden', 'この操作をする権限がありません');
+        }
+        return [
+            'id' => (string)$r['id'],
+            'status' => $r['status'],
+            'reviewer' => ['id' => (string)$r['reviewer_id'], 'display_name' => $this->reviews->reviewerName((int)$r['reviewer_id'])],
+            'is_anonymous' => (bool)$r['is_anonymous'],
+            'submitted_at' => Time::iso($r['submitted_at']),
+            'one_fix' => $r['one_fix'],
+            'stuck_point' => $r['stuck_point'],
+            'good_point' => $r['good_point'],
+            'free_text' => $r['free_text'],
+            'pins' => array_map(static fn ($p) => ['id' => (string)$p['id'], 'page_path' => $p['page_path'], 'comment' => $p['comment']],
+                $this->reviews->pinsFor([(int)$r['id']])[(int)$r['id']] ?? []),
+        ];
+    }
+
     /** 書いた本人向け（下書きの編集画面など） @param array<string, mixed> $r @return array<string, mixed> */
     public function forWriter(array $r): array
     {
