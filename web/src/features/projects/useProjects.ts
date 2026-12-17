@@ -1,6 +1,7 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, toQuery } from "../../api/client";
 import type {
+  OriginType,
   ProjectDetail,
   ProjectInput,
   ProjectSort,
@@ -11,18 +12,27 @@ import type {
 export interface ProjectListQuery {
   sort: ProjectSort;
   tags: string[];
+  origin: OriginType | null;
 }
 
-export function useProjects({ sort, tags }: ProjectListQuery) {
-  return useQuery({
-    queryKey: ["projects", "list", sort, [...tags].sort()],
-    queryFn: async () => {
+export function useProjects({ sort, tags, origin }: ProjectListQuery) {
+  return useInfiniteQuery({
+    queryKey: ["projects", "list", sort, [...tags].sort(), origin],
+    queryFn: async ({ pageParam }) => {
       // サーバーはタグをカンマ区切りで受け取る（tag=react,php）
       const res = await api.get<ProjectSummary[]>(
-        `/projects${toQuery({ sort, tag: tags.length > 0 ? tags.join(",") : undefined })}`,
+        `/projects${toQuery({
+          sort,
+          tag: tags.length > 0 ? tags.join(",") : undefined,
+          origin: origin ?? undefined,
+          cursor: pageParam ?? undefined,
+        })}`,
       );
-      return res.data;
+      const next = res.meta?.next_cursor;
+      return { items: res.data, next: typeof next === "string" ? next : null };
     },
+    initialPageParam: null as string | null,
+    getNextPageParam: (last) => last.next,
   });
 }
 

@@ -3,6 +3,7 @@ import { Link, useParams } from "react-router-dom";
 import { ApiError } from "../../api/client";
 import { Button } from "../../components/Button";
 import { FormAlert } from "../../components/FormAlert";
+import { Icon } from "../../components/Icon";
 import { useProject } from "../../features/projects/useProjects";
 import { useWidgetActions, useWidgetSettings } from "../../features/widget/useWidget";
 import { fieldErrors, formMessage } from "../../lib/errors";
@@ -107,25 +108,29 @@ export function WidgetSettingsPage() {
   return (
     <div className="flex flex-col gap-8">
       <header className="flex flex-col gap-1">
-        <h1 className="text-2xl font-bold">{project.data.title}のウィジェットの設定</h1>
+        <h1 className="text-2xl font-extrabold">{project.data.title}のウィジェットの設定</h1>
         <p>
           作品に1行入れると、レビューする人が作品の画面に付箋を貼れるようになります。どの画面を見たかも記録します（入力した内容やキー入力は記録しません）。
         </p>
         <div className="flex gap-4">
-          <Link to={`/projects/${slug}/dashboard`} className="text-brand underline">
+          <Link to={`/projects/${slug}/dashboard`} className="link">
             ダッシュボードに戻る
           </Link>
-          <Link to={`/projects/${slug}`} className="text-brand underline">
+          <Link to={`/projects/${slug}`} className="link">
             作品のページを見る
           </Link>
         </div>
       </header>
 
-      <section className="flex flex-col gap-2" aria-labelledby="w-status">
+      <section className="card flex flex-col gap-4 p-5 sm:p-6" aria-labelledby="w-status">
         <h2 id="w-status" className="text-xl font-bold">
           つながっているか
         </h2>
-        <p aria-live="polite" className={s.connected ? "text-green-700" : ""}>
+        <p
+          aria-live="polite"
+          className={`flex items-center gap-2 ${s.connected ? "font-bold text-green-700" : ""}`}
+        >
+          {s.connected && <Icon name="check" />}
           {s.connected
             ? `接続済み（最終受信：${lastSeen ? relativeTime(lastSeen) : "不明"}）`
             : "まだ通信がありません。埋め込みコードを入れてデプロイし、作品を開いてみてください。"}
@@ -141,7 +146,7 @@ export function WidgetSettingsPage() {
         </div>
       </section>
 
-      <section className="flex flex-col gap-2" aria-labelledby="w-embed">
+      <section className="card flex flex-col gap-4 p-5 sm:p-6" aria-labelledby="w-embed">
         <h2 id="w-embed" className="text-xl font-bold">
           埋め込みコード
         </h2>
@@ -154,7 +159,7 @@ export function WidgetSettingsPage() {
           rows={3}
           value={s.embed_code}
           onFocus={(e) => e.currentTarget.select()}
-          className="rounded border border-gray-300 bg-gray-50 p-2 font-mono text-sm"
+          className="rounded bg-ink p-4 font-mono text-sm text-white"
         />
         <div className="flex items-center gap-3">
           <Button onClick={copy}>コードをコピーする</Button>
@@ -162,28 +167,30 @@ export function WidgetSettingsPage() {
             {copied ? "コピーしました" : ""}
           </span>
         </div>
-        <table className="mt-2 text-sm">
-          <caption className="text-left font-bold">置き場所</caption>
-          <tbody>
-            {places.map((p) => (
-              <tr key={p.kind} className="border-t border-gray-200">
-                <th scope="row" className="py-1 pr-4 text-left font-normal">
-                  {p.kind}
-                </th>
-                <td className="py-1 font-mono">{p.where}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[30rem] text-sm">
+            <caption className="text-left font-bold">置き場所</caption>
+            <tbody>
+              {places.map((p) => (
+                <tr key={p.kind} className="border-t border-gray-200">
+                  <th scope="row" className="py-2 pr-4 text-left font-normal">
+                    {p.kind}
+                  </th>
+                  <td className="py-2 font-mono">{p.where}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
         <p className="text-sm text-gray-600">
           Streamlitの作品には入れられません。その場合は、フォームでレビューしてもらえます。
         </p>
-        <Link to="/guide/widget" className="text-brand underline">
+        <Link to="/guide/widget" className="link">
           くわしい入れ方とコードの例
         </Link>
       </section>
 
-      <section className="flex flex-col gap-2" aria-labelledby="w-origins">
+      <section className="card flex flex-col gap-4 p-5 sm:p-6" aria-labelledby="w-origins">
         <h2 id="w-origins" className="text-xl font-bold">
           許可するオリジン
         </h2>
@@ -194,13 +201,13 @@ export function WidgetSettingsPage() {
         <ul className="flex flex-col gap-1">
           {s.origins.map((o) => (
             <li key={o} className="flex items-center gap-3">
-              <span className="font-mono">{o}</span>
+              <span className="min-w-0 break-all font-mono text-sm">{o}</span>
               <button
                 type="button"
                 onClick={() => removeOrigin(o)}
                 disabled={s.origins.length <= 1 || actions.setOrigins.isPending}
                 aria-label={`${o}を外す`}
-                className="text-sm text-danger underline disabled:opacity-50"
+                className="min-h-11 shrink-0 text-sm text-danger underline disabled:opacity-50"
               >
                 外す
               </button>
@@ -208,7 +215,9 @@ export function WidgetSettingsPage() {
           ))}
         </ul>
         <form onSubmit={addOrigin} className="flex flex-col gap-1" noValidate>
-          <label htmlFor="new-origin">足すオリジン</label>
+          <label htmlFor="new-origin" className="font-bold">
+            足すオリジン
+          </label>
           <div className="flex gap-2">
             <input
               id="new-origin"
@@ -218,7 +227,7 @@ export function WidgetSettingsPage() {
               placeholder="http://localhost:5173"
               aria-invalid={Boolean(originError ?? serverOriginError)}
               aria-describedby="new-origin-error"
-              className="flex-1 rounded border border-gray-300 px-3 py-2"
+              className="field min-w-0 flex-1"
             />
             <Button type="submit" disabled={actions.setOrigins.isPending}>
               足す
@@ -233,13 +242,14 @@ export function WidgetSettingsPage() {
         )}
       </section>
 
-      <section className="flex flex-col gap-2" aria-labelledby="w-tracking">
+      <section className="card flex flex-col gap-4 p-5 sm:p-6" aria-labelledby="w-tracking">
         <h2 id="w-tracking" className="text-xl font-bold">
           行動ログ
         </h2>
-        <label className="flex items-center gap-2">
+        <label className="flex min-h-11 items-center gap-3">
           <input
             type="checkbox"
+            className="h-5 w-5 accent-ink"
             role="switch"
             checked={s.tracking_enabled}
             aria-checked={s.tracking_enabled}
@@ -253,7 +263,7 @@ export function WidgetSettingsPage() {
         </p>
       </section>
 
-      <section className="flex flex-col gap-2" aria-labelledby="w-key">
+      <section className="card flex flex-col gap-4 p-5 sm:p-6" aria-labelledby="w-key">
         <h2 id="w-key" className="text-xl font-bold">
           鍵の作り直し
         </h2>

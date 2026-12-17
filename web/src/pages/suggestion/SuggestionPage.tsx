@@ -23,8 +23,8 @@ export function SuggestionPage() {
   return (
     <div className="flex flex-col gap-6">
       <header className="flex flex-col gap-1">
-        <h1 className="text-2xl font-bold">AI改善提案</h1>
-        <Link to={`/projects/${slug}/dashboard?tab=improve`} className="text-brand underline">
+        <h1 className="text-2xl font-extrabold">AI改善提案</h1>
+        <Link to={`/projects/${slug}/dashboard?tab=improve`} className="link">
           ダッシュボードに戻る
         </Link>
       </header>
@@ -49,7 +49,7 @@ export function SuggestionPage() {
 
       {s.status === "done" && (
         <>
-          {s.overall && <p className="rounded bg-brand-light p-4">{s.overall}</p>}
+          {s.overall && <p className="rounded-lg bg-note-light p-5">{s.overall}</p>}
           {s.repo_read === false && (
             <p className="text-sm text-gray-600">
               リポジトリを読めなかったので、ファイルの指定はありません。
@@ -104,12 +104,10 @@ function ItemCard({
   };
 
   return (
-    <article className="flex flex-col gap-3 rounded border border-gray-300 bg-white p-4">
+    <article className="flex flex-col gap-4 card p-5 sm:p-6">
       <h2 className="text-lg font-bold">
         {rank}. {item.title}
-        <span className="ml-2 rounded bg-gray-100 px-2 text-sm font-normal">
-          {effortLabels[item.effort]}
-        </span>
+        <span className="pill ml-2 align-middle font-normal">{effortLabels[item.effort]}</span>
       </h2>
       <p className="whitespace-pre-wrap">{item.rationale}</p>
 
@@ -119,10 +117,7 @@ function ItemCard({
           {item.evidence_review_ids.map((rid, i) => (
             <span key={rid}>
               {i > 0 && "、"}
-              <Link
-                to={`/projects/${slug}/dashboard#review-${rid}`}
-                className="text-brand underline"
-              >
+              <Link to={`/projects/${slug}/dashboard#review-${rid}`} className="link">
                 #{rid}
               </Link>
             </span>
@@ -154,7 +149,7 @@ function ItemCard({
                     href={`${repoUrl.replace(/\/$/, "")}/blob/HEAD/${f}`}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="text-brand underline"
+                    className="link"
                   >
                     <code>{f}</code>
                   </a>

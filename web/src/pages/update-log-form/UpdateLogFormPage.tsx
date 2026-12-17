@@ -57,7 +57,7 @@ export function UpdateLogFormPage() {
   };
 
   const back = (
-    <Link to={`/projects/${slug}/dashboard?tab=improve`} className="text-brand underline">
+    <Link to={`/projects/${slug}/dashboard?tab=improve`} className="link">
       ダッシュボードに戻る
     </Link>
   );
@@ -66,7 +66,7 @@ export function UpdateLogFormPage() {
     const n = create.data.notified;
     return (
       <div className="flex flex-col gap-4">
-        <h1 className="text-2xl font-bold">更新ログを投稿しました</h1>
+        <h1 className="text-2xl font-extrabold">更新ログを投稿しました</h1>
         <p role="status">
           {n > 0
             ? `${n}人のレビュアーに通知しました。`
@@ -82,10 +82,14 @@ export function UpdateLogFormPage() {
   return (
     <div className="flex flex-col gap-6">
       <header className="flex flex-col gap-1">
-        <h1 className="text-2xl font-bold">更新ログを書く</h1>
+        <h1 className="text-2xl font-extrabold">更新ログを書く</h1>
         {back}
       </header>
-      <form onSubmit={onSubmit} noValidate className="flex flex-col gap-4">
+      <form
+        onSubmit={onSubmit}
+        noValidate
+        className="card flex max-w-3xl flex-col gap-7 p-5 sm:p-8"
+      >
         <FormAlert message={formMessage(create.error)} />
         <TextField
           label="タイトル"
@@ -112,7 +116,7 @@ export function UpdateLogFormPage() {
           onChange={(e) => setValues({ ...values, change_url: e.target.value })}
         />
         <fieldset className="flex flex-col gap-2">
-          <legend className="font-medium">対応したレビュー</legend>
+          <legend className="font-bold">対応したレビュー</legend>
           <p className="text-sm text-gray-600">
             選んだレビューは「対応した」になり、書いた人に通知が届きます。
           </p>
@@ -122,10 +126,10 @@ export function UpdateLogFormPage() {
             <p className="text-sm">選べるレビューはありません。</p>
           ) : (
             candidates.map((r) => (
-              <label key={r.id} className="flex items-start gap-2">
+              <label key={r.id} className="flex items-start gap-3 rounded p-2 hover:bg-gray-50">
                 <input
                   type="checkbox"
-                  className="mt-1"
+                  className="mt-1 h-5 w-5 shrink-0 accent-ink"
                   checked={values.review_ids.includes(r.id)}
                   onChange={(e) => toggle(r.id, e.target.checked)}
                 />

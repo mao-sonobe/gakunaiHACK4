@@ -34,8 +34,8 @@ export function LoginPage() {
   };
 
   return (
-    <section className="mx-auto flex max-w-md flex-col gap-6">
-      <h1 className="text-2xl font-bold">ログイン</h1>
+    <section className="card mx-auto flex w-full max-w-md flex-col gap-6 p-6 sm:p-8">
+      <h1 className="text-2xl font-extrabold">ログイン</h1>
       <FormAlert message={externalErrorMessage(params.get("error"))} />
       <ExternalLoginButtons returnTo={from} />
       <form onSubmit={onSubmit} className="flex flex-col gap-4" noValidate>
@@ -64,7 +64,7 @@ export function LoginPage() {
       </form>
       <p>
         はじめての方は
-        <Link to="/register" state={{ from }} className="text-brand underline">
+        <Link to="/register" state={{ from }} className="link">
           登録
         </Link>
         してください。

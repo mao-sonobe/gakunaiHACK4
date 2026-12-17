@@ -73,7 +73,7 @@ describe("S-02 からレビューを始める", () => {
     // 作者以外には、良かったところの冒頭だけを見せる（空のものは出さない）
     const teasers = await screen.findByRole("list", { name: "良かったところ（冒頭）" });
     expect(within(teasers).getAllByRole("listitem")).toHaveLength(1);
-    expect(within(teasers).getByText("良かったところ：色が見やすい")).toBeInTheDocument();
+    expect(within(teasers).getByText("色が見やすい")).toBeInTheDocument();
     await userEvent
       .setup()
       .click(await screen.findByRole("link", { name: "フォームでレビューする" }));

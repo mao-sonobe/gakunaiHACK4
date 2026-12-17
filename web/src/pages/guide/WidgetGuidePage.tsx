@@ -24,13 +24,13 @@ const examples = [
 /** S-15 ウィジェットの入れ方 */
 export function WidgetGuidePage() {
   return (
-    <article className="flex max-w-prose flex-col gap-6">
-      <h1 className="text-2xl font-bold">ウィジェットの入れ方</h1>
+    <article className="flex max-w-3xl flex-col gap-10">
+      <h1 className="text-2xl font-extrabold">ウィジェットの入れ方</h1>
       <p>
         作品に1行足すと、レビューする人が作品の画面に付箋を貼れるようになります。どの画面を見たかも分かるので、AI改善提案にも使えます。
       </p>
 
-      <section className="flex flex-col gap-2">
+      <section className="flex flex-col gap-3">
         <h2 className="text-xl font-bold">手順</h2>
         <ol className="list-decimal pl-6">
           <li>
@@ -53,7 +53,7 @@ export function WidgetGuidePage() {
             <h3 className="font-bold">
               {e.kind}：<span className="font-mono font-normal">{e.file}</span>
             </h3>
-            <pre className="overflow-x-auto rounded bg-gray-900 p-3 text-sm text-white">
+            <pre className="overflow-x-auto rounded bg-ink p-4 text-sm text-white">
               <code>{e.code}</code>
             </pre>
           </div>
@@ -63,7 +63,7 @@ export function WidgetGuidePage() {
         </p>
       </section>
 
-      <section className="flex flex-col gap-2">
+      <section className="flex flex-col gap-3">
         <h2 className="text-xl font-bold">記録するもの、しないもの</h2>
         <p>記録するのは、開いた画面のパス、押した場所、スクロールの深さ、画面にいた時間です。</p>
         <p>
@@ -78,7 +78,7 @@ export function WidgetGuidePage() {
         </p>
       </section>
 
-      <section className="flex flex-col gap-2">
+      <section className="flex flex-col gap-3">
         <h2 className="text-xl font-bold">つながらないとき</h2>
         <ul className="list-disc pl-6">
           <li>
@@ -90,7 +90,7 @@ export function WidgetGuidePage() {
         </ul>
       </section>
 
-      <Link to="/" className="text-brand underline">
+      <Link to="/" className="link">
         作品一覧に戻る
       </Link>
     </article>

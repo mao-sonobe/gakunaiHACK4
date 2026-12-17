@@ -149,7 +149,7 @@ describe("S-07 ウィジェットの設定", () => {
   });
 });
 
-describe("作品の上でレビューする", () => {
+describe("使ってレビューする", () => {
   const detailHandlers = {
     "GET /projects/ofukuro": () => ({ status: 200, body: { data: project } }),
     "GET /projects/ofukuro/reviews": () => ({
@@ -177,7 +177,7 @@ describe("作品の上でレビューする", () => {
     });
     renderAt("/projects/ofukuro");
     const user = userEvent.setup();
-    await user.click(await screen.findByRole("button", { name: "作品の上でレビューする" }));
+    await user.click(await screen.findByRole("button", { name: "使ってレビューする" }));
     await waitFor(() => expect(tab.location.href).toBe("https://ofukuro.example.app/?fbp_t=abc"));
     expect(open).toHaveBeenCalledWith("", "_blank");
     expect(tab.opener).toBeNull();
@@ -205,7 +205,7 @@ describe("作品の上でレビューする", () => {
     });
     renderAt("/projects/ofukuro");
     const user = userEvent.setup();
-    await user.click(await screen.findByRole("button", { name: "作品の上でレビューする" }));
+    await user.click(await screen.findByRole("button", { name: "使ってレビューする" }));
     expect(await screen.findByRole("link", { name: "作品を開く" })).toHaveAttribute(
       "href",
       "https://ofukuro.example.app/?fbp_t=abc",
@@ -229,7 +229,7 @@ describe("作品の上でレビューする", () => {
     });
     renderAt("/projects/ofukuro");
     const user = userEvent.setup();
-    await user.click(await screen.findByRole("button", { name: "作品の上でレビューする" }));
+    await user.click(await screen.findByRole("button", { name: "使ってレビューする" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("自分の作品にはレビューできません");
     expect(tab.close).toHaveBeenCalled();
   });
@@ -239,7 +239,7 @@ describe("作品の上でレビューする", () => {
     mockFetch({ "GET /auth/me": guestMe, ...detailHandlers });
     const router = renderAt("/projects/ofukuro");
     const user = userEvent.setup();
-    await user.click(await screen.findByRole("button", { name: "作品の上でレビューする" }));
+    await user.click(await screen.findByRole("button", { name: "使ってレビューする" }));
     await waitFor(() => expect(router.state.location.pathname).toBe("/login"));
     expect(open).not.toHaveBeenCalled();
   });
@@ -255,7 +255,7 @@ describe("作品の上でレビューする", () => {
     });
     renderAt("/projects/ofukuro");
     expect(await screen.findByRole("link", { name: "フォームでレビューする" })).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "作品の上でレビューする" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "使ってレビューする" })).toBeNull();
   });
 });
 
@@ -291,9 +291,9 @@ describe("S-09 作品の上で貼った付箋", () => {
       }),
     });
     renderAt("/reviews/120/edit");
-    const list = await screen.findByRole("region", { name: "作品に貼った付箋（2枚）" });
-    expect(list).toHaveTextContent("1．/いいねを押しても変わらない");
-    expect(list).toHaveTextContent("2．/recipes戻るボタンがない");
+    const list = await screen.findByRole("region", { name: "貼った付箋（2枚）" });
+    expect(list).toHaveTextContent("1/いいねを押しても変わらない");
+    expect(list).toHaveTextContent("2/recipes戻るボタンがない");
     expect(screen.getByRole("img", { name: "付箋1を貼った画面" })).toHaveAttribute(
       "src",
       "/api/files/pins/1.jpg",

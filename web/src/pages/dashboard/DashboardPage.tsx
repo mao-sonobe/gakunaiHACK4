@@ -28,12 +28,11 @@ export function DashboardPage() {
   return (
     <div className="flex flex-col gap-6">
       <header className="flex flex-col gap-1">
-        <h1 className="text-2xl font-bold">{project.data.title}のダッシュボード</h1>
-        <div className="flex gap-4">
-          <Link to={`/projects/${slug}`} className="text-brand underline">
+        <div className="flex flex-wrap gap-x-5">
+          <Link to={`/projects/${slug}`} className="link">
             作品のページを見る
           </Link>
-          <Link to={`/projects/${slug}/widget`} className="text-brand underline">
+          <Link to={`/projects/${slug}/widget`} className="link">
             ウィジェットの設定
           </Link>
         </div>
@@ -42,7 +41,7 @@ export function DashboardPage() {
       <div
         role="tablist"
         aria-label="ダッシュボード"
-        className="flex gap-2 border-b border-gray-300"
+        className="flex gap-7 border-b border-gray-200"
       >
         {tabs.map((t) => (
           <button
@@ -53,9 +52,7 @@ export function DashboardPage() {
             aria-selected={tab === t.id}
             aria-controls={`panel-${t.id}`}
             onClick={() => setParams(t.id === "reviews" ? {} : { tab: t.id }, { replace: true })}
-            className={`-mb-px border-b-2 px-4 py-2 ${
-              tab === t.id ? "border-brand font-bold text-brand" : "border-transparent"
-            }`}
+            className="tab"
           >
             {t.label}
           </button>
@@ -93,7 +90,9 @@ function ReviewsTab({ slug }: { slug: string }) {
         </p>
       ) : (
         <>
-          <div className="flex flex-wrap items-center gap-4 rounded bg-brand-light p-4">
+          <div
+            className={`flex flex-wrap items-center gap-4 justify-between rounded-lg p-5 ${(unlock?.locked_count ?? 0) > 0 ? "bg-note-light" : "bg-gray-100"}`}
+          >
             <p>
               読めるレビュー{readable}件／届いたレビュー{list.length}件
               {unlock?.next_action && (
@@ -104,10 +103,7 @@ function ReviewsTab({ slug }: { slug: string }) {
               )}
             </p>
             {(unlock?.locked_count ?? 0) > 0 && (
-              <Link
-                to="/?sort=needs_review"
-                className="rounded bg-brand px-4 py-2 text-white hover:bg-brand-dark"
-              >
+              <Link to="/?sort=needs_review" className="btn btn-ink">
                 レビューを書く
               </Link>
             )}

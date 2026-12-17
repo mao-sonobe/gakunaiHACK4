@@ -16,8 +16,8 @@ export function ConnectPage() {
   if (info.isPending) return <p>読み込んでいます</p>;
   if (info.isError) {
     return (
-      <section className="mx-auto flex max-w-md flex-col gap-4">
-        <h1 className="text-2xl font-bold">つなげませんでした</h1>
+      <section className="card mx-auto flex w-full max-w-md flex-col gap-6 p-6 sm:p-8">
+        <h1 className="text-2xl font-extrabold">つなげませんでした</h1>
         <FormAlert message={formMessage(info.error)} />
       </section>
     );
@@ -33,8 +33,8 @@ export function ConnectPage() {
   const busy = decide.isPending || decide.isSuccess;
 
   return (
-    <section className="mx-auto flex max-w-md flex-col gap-6">
-      <h1 className="text-2xl font-bold">{info.data.client_name}とつなぎますか</h1>
+    <section className="card mx-auto flex w-full max-w-md flex-col gap-6 p-6 sm:p-8">
+      <h1 className="text-2xl font-extrabold">{info.data.client_name}とつなぎますか</h1>
       <p>{user?.display_name}さんのアカウントで、次のことができるようになります。</p>
       <ul className="flex list-disc flex-col gap-1 pl-6">
         <li>自分の作品と、読めるようになったレビューを読む</li>
@@ -42,7 +42,7 @@ export function ConnectPage() {
         <li>レビューを待っている作品を探す</li>
       </ul>
       <p>レビューを書いたり、作品を変えたりはできません。あとからマイページで切れます。</p>
-      <p className="rounded border border-gray-300 bg-white p-3 text-sm">
+      <p className="note text-sm">
         許可すると、
         <strong>{info.data.local ? "このパソコンの中のアプリ" : info.data.redirect_host}</strong>
         に戻ります。アプリの名前は自分で名乗ったもので、確かめていません。自分で始めた覚えがなければ、やめてください。

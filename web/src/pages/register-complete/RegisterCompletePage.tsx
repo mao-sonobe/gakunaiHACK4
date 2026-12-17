@@ -17,11 +17,11 @@ export function RegisterCompletePage() {
   if (isPending) return <p>読み込んでいます</p>;
   if (!data) {
     return (
-      <section className="mx-auto flex max-w-md flex-col gap-4">
-        <h1 className="text-2xl font-bold">登録の確認</h1>
+      <section className="card mx-auto flex w-full max-w-md flex-col gap-6 p-6 sm:p-8">
+        <h1 className="text-2xl font-extrabold">登録の確認</h1>
         <p>登録の途中の情報がありません。時間がたつと消えます。</p>
         <p>
-          <Link to="/login" className="text-brand underline">
+          <Link to="/login" className="link">
             ログインからやり直す
           </Link>
         </p>
@@ -48,8 +48,8 @@ function Form({ pending }: { pending: PendingSignup }) {
   };
 
   return (
-    <section className="mx-auto flex max-w-md flex-col gap-6">
-      <h1 className="text-2xl font-bold">あと1つだけ確認します</h1>
+    <section className="card mx-auto flex w-full max-w-md flex-col gap-6 p-6 sm:p-8">
+      <h1 className="text-2xl font-extrabold">あと1つだけ確認します</h1>
       <p>
         {providerLabels[pending.provider]}の{pending.email}で登録します。
       </p>

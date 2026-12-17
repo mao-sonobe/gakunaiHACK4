@@ -1,4 +1,5 @@
 import { Link } from "react-router-dom";
+import { Icon } from "../../components/Icon";
 import { Button } from "../../components/Button";
 import { notificationIcon } from "../../features/me/notificationText";
 import { useMarkRead, useNotifications } from "../../features/me/useMe";
@@ -11,8 +12,8 @@ export function NotificationsPage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <header className="flex flex-wrap items-center gap-4">
-        <h1 className="text-2xl font-bold">通知</h1>
+      <header className="flex flex-wrap items-center justify-between gap-4">
+        <h1 className="text-2xl font-extrabold">通知</h1>
         {data && data.unread > 0 && (
           <Button
             type="button"
@@ -33,7 +34,7 @@ export function NotificationsPage() {
       ) : data.items.length === 0 ? (
         <p>まだ通知はありません。</p>
       ) : (
-        <ul className="flex flex-col divide-y divide-gray-200 rounded border border-gray-300 bg-white">
+        <ul className="flex flex-col card divide-y divide-gray-200 overflow-hidden">
           {data.items.map((n) => {
             const unread = !n.read;
             return (
@@ -41,9 +42,13 @@ export function NotificationsPage() {
                 <Link
                   to={n.link}
                   onClick={() => unread && markRead.mutate([n.id])}
-                  className={`flex gap-3 p-3 hover:bg-brand-light ${unread ? "font-bold" : ""}`}
+                  className={`flex gap-4 p-4 hover:bg-gray-50 ${unread ? "font-bold" : ""}`}
                 >
-                  <span aria-hidden="true">{notificationIcon(n.type)}</span>
+                  <span
+                    className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${unread ? "bg-note" : "bg-gray-100"}`}
+                  >
+                    <Icon name={notificationIcon(n.type)} size={18} />
+                  </span>
                   <span className="flex flex-col">
                     <span>
                       {unread && <span className="sr-only">未読：</span>}

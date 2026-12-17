@@ -28,12 +28,12 @@ export function RegisterPage() {
   };
 
   return (
-    <section className="mx-auto flex max-w-md flex-col gap-6">
-      <h1 className="text-2xl font-bold">登録</h1>
+    <section className="card mx-auto flex w-full max-w-md flex-col gap-6 p-6 sm:p-8">
+      <h1 className="text-2xl font-extrabold">登録</h1>
       <p>
         大学のメールアドレスで登録すると、すぐに使えます。卒業生の方は、ほかのアドレスで登録すると運営が確認します。
       </p>
-      <ExternalLoginButtons returnTo={from} />
+      <ExternalLoginButtons returnTo={from} action="登録" />
       <form onSubmit={onSubmit} className="flex flex-col gap-4" noValidate>
         <FormAlert message={formMessage(register.error)} />
         <TextField
@@ -70,7 +70,7 @@ export function RegisterPage() {
       </form>
       <p>
         登録済みの方は
-        <Link to="/login" state={{ from }} className="text-brand underline">
+        <Link to="/login" state={{ from }} className="link">
           ログイン
         </Link>
         してください。
