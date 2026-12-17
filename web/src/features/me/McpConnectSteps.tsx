@@ -8,7 +8,7 @@ const isLocalHost = (host: string) =>
 type Terminal = { name: string; command: (url: string) => string; after: string };
 
 /** URLを貼るだけでつなげるAI。どれも貼ったあと、ブラウザで許可の画面（S-12b）が開く */
-const apps: {
+export const mcpApps: {
   id: string;
   name: string;
   where: string;
@@ -54,13 +54,13 @@ const apps: {
 /** AIとつなぐ手順。最初にAIを選び、そのAIでできることと貼り方を出す。マイページと、ダッシュボードの改善タブで使う（docs/07_ai.md の9.6、9.7） */
 export function McpConnectSteps() {
   const [selected, setSelected] = useState<string | null>(null);
-  const app = apps.find((a) => a.id === selected) ?? null;
+  const app = mcpApps.find((a) => a.id === selected) ?? null;
   const url = `${window.location.origin}/api/mcp`;
 
   return (
     <div className="flex flex-col gap-4">
       <div role="group" aria-label="つなぐAI" className="flex flex-wrap gap-2">
-        {apps.map((a) => (
+        {mcpApps.map((a) => (
           <button
             key={a.id}
             type="button"

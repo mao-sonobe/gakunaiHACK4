@@ -9,6 +9,7 @@
 | S-03 | ログイン | `/login` | ゲスト |
 | S-04 | 登録 | `/register` | ゲスト |
 | S-04b | 登録の確認（GoogleとGitHubで初めて入った人） | `/register/complete` | ゲスト |
+| S-04c | どのAIをよく使いますか（登録のすぐあと） | `/welcome/ai` | メンバー |
 | S-05 | パスワード再設定 | `/password/forgot`、`/password/reset` | ゲスト |
 | S-06 | 作品の登録・編集 | `/projects/new`、`/projects/:slug/edit` | メンバー、作者 |
 | S-07 | ウィジェットの設定 | `/projects/:slug/widget` | 作者 |
@@ -36,6 +37,9 @@ flowchart TD
   TOP[S-01 トップ] --> DETAIL[S-02 作品詳細]
   TOP --> LOGIN[S-03 ログイン]
   LOGIN --> REG[S-04 登録]
+  REG --> WELCOME[S-04c どのAIをよく使いますか]
+  WELCOME -->|AIにURLを貼る| CONNECT[S-12b MCPの許可]
+  WELCOME -->|つながない| TOP
   TOP --> NEW[S-06 作品の登録]
   NEW --> WIDGET[S-07 ウィジェット設定]
   WIDGET --> GUIDEW[S-15 ウィジェットの入れ方]
@@ -269,6 +273,14 @@ flowchart TD
 ### S-04b 登録の確認
 
 - GoogleやGitHubの名前は本名のことが多いので、レビューに出る表示名をここで決めてもらう（受け取った名前を初めから入れておく）
+- 決めたらS-04cへ進む。S-04（メールで登録）も、登録できたらS-04cへ進む
+
+### S-04c どのAIをよく使いますか
+
+- 登録のすぐあとに1回だけ出す。AIとつなぐ途中（`/connect`から来た人）には出さず、そのまま戻す
+- Claude、ChatGPT、Geminiのボタンを縦に並べ、一番下に「つながない」。つながないなら、そのまま元の行き先へ進む
+- AIを押すと「○○とつなぐ」（`/welcome/ai/:id`）へ進む。出すのは、そのAIのどこに貼るかの1行、URLと「URLをコピー」、「次へ進む」だけ。できることなどの説明はS-12bに任せる
+- AIに貼ると、AIからS-12bが開く。選んだAIは保存しない
 
 ### S-12b MCPの許可
 
