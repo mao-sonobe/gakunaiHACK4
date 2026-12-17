@@ -228,6 +228,15 @@ function Aside({ review }: { review: MyReview }) {
               作品を開く（新しいタブ）
               <Icon name="external" size={14} />
             </a>
+            {review.status === "draft" && (
+              <Link
+                to={`/reviews/${review.id}/preview`}
+                className="link flex min-h-11 items-center gap-1 text-sm"
+              >
+                <Icon name="pin" size={14} />
+                この画面で使いながら付箋を貼る
+              </Link>
+            )}
           </p>
         </div>
       )}

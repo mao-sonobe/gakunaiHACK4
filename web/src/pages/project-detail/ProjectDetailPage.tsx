@@ -149,11 +149,19 @@ function OwnerActions({ project: p }: { project: ProjectDetail }) {
 
 function ReviewActions({ project: p }: { project: ProjectDetail }) {
   const form = (
+    <Link to={`/projects/${p.slug}/review`} className="btn btn-outline">
+      フォームでレビューする
+    </Link>
+  );
+
+  // ウィジェットを入れていない作品でも、プラットフォームの画面の中で使いながら付箋を貼れる（S-19）
+  const preview = (
     <Link
-      to={`/projects/${p.slug}/review`}
+      to={`/projects/${p.slug}/review?mode=preview`}
       className={`btn ${p.widget_connected ? "btn-outline" : "btn-brand"}`}
     >
-      フォームでレビューする
+      <Icon name="pin" />
+      この画面で使ってレビューする
     </Link>
   );
 
@@ -161,6 +169,10 @@ function ReviewActions({ project: p }: { project: ProjectDetail }) {
     return (
       <div className="card flex flex-col gap-3 p-5">
         <ProjectLinks project={p} main />
+        {preview}
+        <p className="text-sm text-gray-600">
+          作品をこの画面の中に表示して、使いながら気になった場所に付箋を貼れます。
+        </p>
         {form}
         <p className="text-sm text-gray-600">
           作品を使ってみてから書いてください。レビューを書くと、自分の作品に届いたレビューが読めるようになります。
@@ -174,6 +186,7 @@ function ReviewActions({ project: p }: { project: ProjectDetail }) {
       <p className="text-sm text-gray-600">
         作品が新しいタブで開きます。使いながら、気になった場所に付箋を貼れます。
       </p>
+      {preview}
       {form}
       <div className="flex flex-wrap gap-x-5">
         <ProjectLinks project={p} />

@@ -16,6 +16,7 @@ import { SuggestionPage } from "../pages/suggestion/SuggestionPage";
 import { UpdateLogFormPage } from "../pages/update-log-form/UpdateLogFormPage";
 import { RegisterCompletePage } from "../pages/register-complete/RegisterCompletePage";
 import { RegisterPage } from "../pages/register/RegisterPage";
+import { PreviewReviewPage } from "../pages/review-preview/PreviewReviewPage";
 import { Layout } from "./Layout";
 import { RequireAuth } from "./RequireAuth";
 
@@ -82,6 +83,14 @@ export const routes: RouteObject[] = [
         element: (
           <RequireAuth>
             <ReviewFormPage />
+          </RequireAuth>
+        ),
+      },
+      {
+        path: "/reviews/:id/preview",
+        element: (
+          <RequireAuth>
+            <PreviewReviewPage />
           </RequireAuth>
         ),
       },

@@ -91,6 +91,7 @@ export interface ReviewPin {
   viewport_h: number;
   scroll_x?: number;
   scroll_y?: number;
+  source?: PinSource;
 }
 
 /** 作者が読めるレビュー */
@@ -156,7 +157,23 @@ export interface MyReview {
 }
 
 /** 書いた本人に返る付箋 */
-export type WriterPin = Pick<ReviewPin, "id" | "page_path" | "comment" | "screenshot_url">;
+export type WriterPin = Pick<ReviewPin, "id" | "page_path" | "comment" | "screenshot_url"> & {
+  /** widget：作品に入れたウィジェットから、preview：S-19 のプレビューの上から */
+  source?: PinSource;
+  /** プレビューの枠の中の位置と、そのときの枠の大きさ */
+  xy?: [number, number];
+  viewport?: [number, number];
+};
+
+export type PinSource = "widget" | "preview";
+
+/** POST /reviews/{id}/pins の本文 */
+export interface PreviewPinInput {
+  comment: string;
+  page_path: string;
+  xy: [number, number];
+  viewport: [number, number];
+}
 
 /** PATCH /reviews/{id} の本文 */
 export type ReviewInput = Pick<

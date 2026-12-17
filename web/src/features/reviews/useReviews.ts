@@ -4,6 +4,7 @@ import type {
   AuthorStatus,
   MyReview,
   ProjectReview,
+  PreviewPinInput,
   ProjectSummary,
   ReviewInput,
   UnlockMeta,
@@ -100,4 +101,20 @@ export function useReviewFeedback(slug: string) {
     onSuccess: refresh,
   });
   return { helpful, status };
+}
+
+/** S-19 のプレビューの上に付箋を貼る、外す。終わったら下書きを取り直して付箋の一覧を新しくする */
+export function usePreviewPins(reviewId: string) {
+  const qc = useQueryClient();
+  const refresh = () => qc.invalidateQueries({ queryKey: reviewKey(reviewId) });
+  const add = useMutation({
+    mutationFn: async (input: PreviewPinInput) =>
+      (await api.post<{ id: string }>(`/reviews/${reviewId}/pins`, input)).data,
+    onSuccess: refresh,
+  });
+  const remove = useMutation({
+    mutationFn: async (pinId: string) => api.delete(`/reviews/${reviewId}/pins/${pinId}`),
+    onSuccess: refresh,
+  });
+  return { add, remove };
 }
