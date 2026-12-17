@@ -333,3 +333,128 @@ export interface Insights {
     cells: [number, number, number][];
   } | null;
 }
+
+// 運営（docs/04_api.md の /admin/*）
+
+/** 割合。分母が0のときは null */
+export type Rate = number | null;
+
+export interface SurvivalStep {
+  day: number;
+  at_risk: number;
+  stopped: number;
+  survival: number;
+}
+
+export interface SurvivalGroup {
+  projects: number;
+  stopped: number;
+  at_30_days: Rate;
+  steps: SurvivalStep[];
+}
+
+/** GET /admin/dashboard の data */
+export interface AdminDashboard {
+  computed_at: string;
+  small_sample: boolean;
+  metrics: {
+    projects: { count: number; by_origin: Record<string, number> };
+    reviews: { count: number; reviewers: number; median_per_project: number | null };
+    updated_after_review: {
+      confirmed: number;
+      broad: number;
+      received_review: number;
+      broad_rate: Rate;
+    };
+    days_to_update: { median: number | null; updated: number; not_yet: number };
+    active_after_month: { active: number; eligible: number; rate: Rate };
+  };
+  platform: {
+    reviewer_share: { reviewers: number; members: number; period_days: number; rate: Rate };
+    zero_review_projects: { count: number; days: number };
+    helpful: { unlocked: number; helpful: number; rate: Rate };
+  };
+  post_unlock: {
+    mode: string;
+    teams: number;
+    total: { written: number; after_unlock: number; rate: Rate };
+    settled: { teams: number; written: number; after_unlock: number; rate: Rate };
+  };
+  survival: {
+    inactive_days: number;
+    all: SurvivalGroup;
+    with_reviews: SurvivalGroup;
+    without_reviews: SurvivalGroup;
+  };
+}
+
+export type ReportReason = "abuse" | "spam" | "personal_info" | "other";
+
+/** GET /admin/reports の1件 */
+export interface AdminReport {
+  id: string;
+  reason: ReportReason;
+  detail: string | null;
+  created_at: string;
+  reporter: { id: string; display_name: string };
+  resolved_at: string | null;
+  resolution: "hidden" | "kept" | null;
+  report_count: number;
+  project: { slug: string; title: string } | null;
+  review: {
+    id: string;
+    status: "draft" | "submitted" | "hidden";
+    reviewer: { id: string; display_name: string };
+    is_anonymous: boolean;
+    submitted_at: string | null;
+    one_fix: string;
+    stuck_point: string;
+    good_point: string;
+    free_text: string;
+    pins: { id: string; page_path: string; comment: string }[];
+  } | null;
+}
+
+/** GET /admin/users の1件 */
+export interface AdminUser {
+  id: string;
+  email: string;
+  display_name: string;
+  role: Role;
+  affiliation: Affiliation;
+  email_verified: boolean;
+  project_count: number;
+  review_count: number;
+  last_login_at: string | null;
+  created_at: string;
+}
+
+/** GET /admin/projects の1件 */
+export interface AdminProject {
+  id: string;
+  slug: string;
+  title: string;
+  visibility: "public" | "private";
+  review_count: number;
+  widget_connected: boolean;
+  members: string;
+  last_activity_at: string | null;
+  created_at: string;
+}
+
+/** GET /admin/settings の1件 */
+export interface AdminSetting {
+  key: string;
+  value: number | boolean | string | null;
+  type: "int" | "bool" | "enum";
+  label: string;
+  min?: number;
+  max?: number;
+  options?: string[];
+}
+
+export interface PageMeta {
+  total: number;
+  page: number;
+  per_page: number;
+}
