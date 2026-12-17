@@ -150,6 +150,8 @@ return [
         'repo_sync_interval_sec' => 86400,
         // GitHub同期は作品が増えると長くかかるので、二重に動かないよう長めにする
         'repo_sync_stale_sec' => 6 * 3600,
+        // 止まりそうな作品への通知（docs/08_business_rules.mdの4.1）
+        'project_reminder_interval_sec' => 86400,
     ],
     // 大学のメールのドメイン（docs/04_api.mdのPOST /auth/register）
     'campus_email_domains' => ['stu.example.ac.jp'],
