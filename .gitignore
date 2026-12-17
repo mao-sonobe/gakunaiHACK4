@@ -29,6 +29,7 @@ server/storage/sessions/*
 # 分析
 analysis/data/
 analysis/.ipynb_checkpoints/
+analysis/.venv/
 *.csv
 *.sql.gz
 
