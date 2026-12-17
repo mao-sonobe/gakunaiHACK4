@@ -19,6 +19,8 @@ window.__FBP_SHOT__ = async ({ scroll_xy: [x, y], viewport: [width, height] }) =
     windowHeight: innerHeight,
     logging: false,
     useCORS: true,
+    // 作品の画像1枚の読み込みは2秒まで。読めない画像は飛ばして撮る
+    imageTimeout: 2000,
     scale: Math.min(1, 1280 / width),
     ignoreElements: (el) => el.tagName === "FBP-WIDGET",
     onclone: (doc) => {

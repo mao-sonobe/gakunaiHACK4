@@ -1,7 +1,7 @@
-// widget-shot.jsを遅れて読み込んで撮る。3秒を超えたら諦める（docs/06_widget.mdの6.1）
+// widget-shot.jsを遅れて読み込んで撮る。10秒を超えたら諦める（docs/06_widget.mdの6.1）
 import type { ShotArea } from "../shot/entry";
 
-const TIMEOUT_MS = 3000;
+const TIMEOUT_MS = 10000;
 let loading: Promise<void> | null = null;
 
 function loadShot(base: string): Promise<void> {

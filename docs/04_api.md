@@ -354,7 +354,7 @@
 ### POST /widget/session
 
 ```json
-{ "widget_key": "c0a8...", "session_uid": "7f1c...", "page_path": "/", "viewport": [390, 844], "device_type": "mobile", "consent": "granted" }
+{ "widget_key": "c0a8...", "review_token": "Zx...", "session_uid": "7f1c...", "page_path": "/", "viewport": [390, 844], "device_type": "mobile", "consent": "granted" }
 ```
 
 レスポンス：
@@ -395,8 +395,14 @@
   "el_ratio": [0.4, 0.6],
   "page_xy": [120, 640],
   "viewport": [390, 844],
+  "scroll_xy": [0, 300],
   "comment": "ここを押しても反応がない"
 }
 ```
 
-レスポンス：201と`{ "id": "301" }`。スクリーンショットは`POST /widget/pins/301/screenshot`に`multipart/form-data`（`image/jpeg`、1MB以下）で別に送ります。
+レスポンス：201と`{ "id": "301" }`。スクリーンショットは`POST /widget/pins/301/screenshot`に`multipart/form-data`（`image/jpeg`、1MB以下）で別に送ります。フォームには`widget_key`と`review_token`も入れます。
+
+- `review_token`は、`POST /projects/{slug}/review-sessions`で出したトークン。ウィジェットからの呼び出しは、すべてこれと`widget_key`とOriginで確かめます
+- `scroll_xy`は貼ったときのスクロール位置。スクリーンショット（見えている範囲）の上に付箋の丸を重ねるのに使います
+- `/widget/*`は、作品に登録されたオリジンにだけCORSのヘッダーを返します。エラーのときも付けるので、ウィジェットは理由を読めます
+- 付箋の画像は`GET /api/files/pins/{id}.jpg`で返します。見られるのは、書いた本人と、そのレビューが解放されている作品の作者だけです

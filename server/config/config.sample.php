@@ -41,6 +41,15 @@ return [
         'display_name_max' => 50,
         'review_submit_per_day' => 20,
         'review_text_max' => 2000,
+        'review_token_ttl_sec' => 900,
+        'review_session_hours' => 3,
+        'pins_per_review' => 30,
+        'pin_comment_max' => 500,
+        'screenshot_max_bytes' => 1024 * 1024,
+        'screenshot_max_width' => 1280,
+        // 画像を開くと1画素で4バイト使う。800万画素なら約32MB
+        'screenshot_max_pixels' => 8000000,
+        'widget_per_minute' => 120,
         // 作品の文字数は、DBの列の長さ（docs/03_database.mdの3.3）と同じ。大きくするときは、マイグレーションで列も広げる
         'project_title_max' => 80,
         'project_summary_max' => 140,

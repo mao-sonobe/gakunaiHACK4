@@ -150,6 +150,27 @@ final class ReviewService
         return $out;
     }
 
+    /**
+     * 付箋の画像を見てよいか。書いた本人か、作品の作者でそのレビューが解放されているときだけ（未解放の中身を画像から読ませない）
+     * @param array<string, mixed>|null $user
+     */
+    public function pinScreenshotPath(int $pinId, ?array $user): string
+    {
+        $pin = $this->reviews->findPinWithReview($pinId);
+        if ($pin === null || $user === null || $pin['screenshot_path'] === null) {
+            throw HttpException::notFound();
+        }
+        $review = $this->reviews->findById((int)$pin['review_id']) ?? throw HttpException::notFound();
+        if ((int)$review['reviewer_id'] === (int)$user['id'] && $review['status'] !== 'hidden') {
+            return (string)$pin['screenshot_path'];
+        }
+        if ($this->projects->memberRole((int)$review['project_id'], (int)$user['id']) === null
+            || !$this->unlock->canRead($review, $this->unlock->state((int)$review['project_id']))) {
+            throw HttpException::notFound();
+        }
+        return (string)$pin['screenshot_path'];
+    }
+
     /** @param array<string, mixed> $user @return array<string, mixed> */
     private function reviewableProject(string $slug, array $user): array
     {

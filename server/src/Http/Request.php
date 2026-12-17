@@ -19,6 +19,10 @@ final class Request
         public readonly array $query = [],
         public readonly array $headers = [],
         public readonly string $body = '',
+        /** @var array<string, mixed> multipartのフォーム（$_POST） */
+        public readonly array $form = [],
+        /** @var array<string, mixed> アップロード（$_FILES） */
+        public readonly array $files = [],
     ) {
     }
 
@@ -44,6 +48,8 @@ final class Request
             self::parseQuery((string)($_SERVER['QUERY_STRING'] ?? '')),
             $headers,
             (string)file_get_contents('php://input'),
+            $_POST,
+            $_FILES,
         );
     }
 

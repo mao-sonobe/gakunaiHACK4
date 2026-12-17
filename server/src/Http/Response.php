@@ -35,6 +35,12 @@ final class Response
         );
     }
 
+    /** @param array<string, string> $headers */
+    public function withHeaders(array $headers): self
+    {
+        return $headers === [] ? $this : new self($this->status, $this->body, $headers + $this->headers);
+    }
+
     public static function noContent(): self
     {
         return new self(204);

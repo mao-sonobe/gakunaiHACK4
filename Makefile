@@ -1,7 +1,7 @@
 # よく使うコマンド（CLAUDE.md）。PHPはコンテナの中で動かす
 APP = docker compose exec -T app
 
-.PHONY: up down install migrate seed test build
+.PHONY: up down install migrate seed seed-dev-widget test build
 
 up:
 	docker compose up -d
@@ -17,6 +17,10 @@ migrate:
 
 seed:
 	$(APP) php bin/seed.php
+
+# ウィジェットを手元で試すためのサンプル作品（widget/examples、:5174）
+seed-dev-widget:
+	$(APP) php bin/seed-dev-widget.php
 
 test:
 	$(APP) env FBP_TEST_DB=1 vendor/bin/phpunit
