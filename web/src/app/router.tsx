@@ -1,6 +1,7 @@
 import { createBrowserRouter, type RouteObject } from "react-router-dom";
 import { HomePage } from "../pages/home/HomePage";
 import { LoginPage } from "../pages/login/LoginPage";
+import { ConnectPage } from "../pages/connect/ConnectPage";
 import { DashboardPage } from "../pages/dashboard/DashboardPage";
 import { WidgetSettingsPage } from "../pages/widget-settings/WidgetSettingsPage";
 import { WidgetGuidePage } from "../pages/guide/WidgetGuidePage";
@@ -13,6 +14,7 @@ import { ReviewFormPage } from "../pages/review-form/ReviewFormPage";
 import { ReviewStartPage } from "../pages/review-form/ReviewStartPage";
 import { SuggestionPage } from "../pages/suggestion/SuggestionPage";
 import { UpdateLogFormPage } from "../pages/update-log-form/UpdateLogFormPage";
+import { RegisterCompletePage } from "../pages/register-complete/RegisterCompletePage";
 import { RegisterPage } from "../pages/register/RegisterPage";
 import { Layout } from "./Layout";
 import { RequireAuth } from "./RequireAuth";
@@ -25,6 +27,15 @@ export const routes: RouteObject[] = [
       { path: "/", element: <HomePage /> },
       { path: "/login", element: <LoginPage /> },
       { path: "/register", element: <RegisterPage /> },
+      { path: "/register/complete", element: <RegisterCompletePage /> },
+      {
+        path: "/connect",
+        element: (
+          <RequireAuth>
+            <ConnectPage />
+          </RequireAuth>
+        ),
+      },
       {
         path: "/projects/new",
         element: (
