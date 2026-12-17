@@ -2,26 +2,32 @@ import { useEffect, useRef, useState, type MouseEvent } from "react";
 import { createPortal } from "react-dom";
 import { Link, useNavigate } from "react-router-dom";
 import type { MyReview } from "../../api/types";
-import { Button } from "../../components/Button";
 import { FormAlert } from "../../components/FormAlert";
 import { Icon } from "../../components/Icon";
-import { PushPin } from "../../components/StickyPaper";
+import { PlaceMark } from "../../components/StickyPaper";
 import { openMiniWindow } from "../../features/overlay/miniWindow";
 import { useOverlayPins } from "../../features/overlay/useOverlayPins";
 import { useWorkTab, type Frame } from "../../features/overlay/useWorkTab";
 import { PinList } from "../../features/reviews/PinList";
 import { StickyComposer } from "../../features/reviews/StickyComposer";
 import { formMessage } from "../../lib/errors";
+import { ToolButton } from "./TryPage";
+
+interface Props {
+  review: MyReview;
+  slug: string;
+  /** 「レビューする」を押した画面で開いておいた小窓 */
+  pip: Window | null;
+}
 
 /**
- * S-19 小窓の形（パソコンのChromeとEdge）。作品はふつうのタブで開き、
- * レビューの小窓を上に浮かべて付箋を書く。作品のタブを共有すれば、その画面の上に貼れる（docs/06_widget.md の1.1）
+ * S-19 小窓の形（枠に出せない作品。Document Picture-in-Pictureが使えるパソコンのブラウザ）。
+ * 作品はふつうのタブで開き、レビューの小窓を上に浮かべて付箋を書く（docs/06_widget.md の1.1）
  */
-export function MiniReview({ review, slug }: { review: MyReview; slug: string }) {
-  const [pip, setPip] = useState<Window | null>(null);
+export function MiniReview({ review, slug, pip: opened }: Props) {
+  const [pip, setPip] = useState<Window | null>(opened);
   const [error, setError] = useState<string | null>(null);
   const navigate = useNavigate();
-  const pins = review.pins ?? [];
   const title = review.project?.title ?? "作品";
 
   useEffect(() => {
@@ -43,45 +49,22 @@ export function MiniReview({ review, slug }: { review: MyReview; slug: string })
   };
 
   return (
-    <main className="mx-auto flex min-h-screen max-w-2xl flex-col gap-5 px-5 py-10 font-sans leading-body text-ink">
-      <Link to={`/projects/${slug}`} className="link flex items-center gap-1 self-start text-sm">
+    <main className="mx-auto flex min-h-screen max-w-2xl flex-col items-start gap-5 px-5 py-10 font-sans leading-body text-ink">
+      <Link to={`/projects/${slug}`} className="link flex items-center gap-1 text-sm">
         <Icon name="chevronLeft" size={16} />
-        作品のページに戻る
+        {title}
       </Link>
-      <h1 className="text-2xl font-black">{title}を使ってレビューする</h1>
       {pip ? (
-        <p role="status" className="card p-5">
-          小窓でレビューしています。作品のタブで使いながら、気になったら小窓で付箋を書いてください。
+        <p role="status" className="text-xl font-black">
+          小窓でレビューしています
         </p>
       ) : (
-        <>
-          <ol className="card flex list-decimal flex-col gap-2 p-5 pl-10">
-            <li>「小窓でレビューを始める」を押すと、レビューの小窓がほかの画面の上に浮かびます</li>
-            <li>小窓から作品を新しいタブで開き、ふつうに使います</li>
-            <li>気になったら、小窓で付箋を書きます</li>
-          </ol>
-          <p className="text-hint text-gray-600">
-            作品のタブを共有すると、小窓に作品の画面が映り、押した場所と画面の写真も付箋に残せます。共有しなくても付箋は書けます。共有した画面は送らず、付箋を貼るときに止めた1枚だけを送ります。
-          </p>
-          <Button onClick={() => void open()} className="self-start">
-            <Icon name="pin" />
-            小窓でレビューを始める
-          </Button>
-        </>
+        <button type="button" onClick={() => void open()} className="btn btn-brand">
+          <Icon name="pin" />
+          小窓を開く
+        </button>
       )}
       <FormAlert message={error} />
-      <a
-        href={review.project?.deploy_url}
-        target="_blank"
-        rel="noopener noreferrer"
-        className="link flex items-center gap-1 self-start text-sm"
-      >
-        作品のサイトを開く
-        <Icon name="external" size={14} />
-      </a>
-      <Link to={`/reviews/${review.id}/edit`} className="btn btn-outline self-start px-4">
-        レビューを仕上げる{pins.length > 0 && `（付箋${pins.length}枚）`}
-      </Link>
       {pip &&
         createPortal(
           <MiniWindow
@@ -119,9 +102,11 @@ interface MiniWindowProps {
 /** 小窓の中身 */
 function MiniWindow({ review, onBack, onFinish }: MiniWindowProps) {
   const pins = review.pins ?? [];
+  const p = review.project;
   const tab = useWorkTab();
   const { add } = useOverlayPins(review.id);
   const video = useRef<HTMLVideoElement>(null);
+  const [opened, setOpened] = useState(false);
   const [draft, setDraft] = useState<Draft | null>(null);
   // 同じ画面に続けて貼ることが多いので、前に書いた画面を残しておく
   const [pagePath, setPagePath] = useState("/");
@@ -136,6 +121,14 @@ function MiniWindow({ review, onBack, onFinish }: MiniWindowProps) {
       if (url) URL.revokeObjectURL(url);
     };
   }, [spot]);
+
+  // 1回押すだけで、作品を開いて共有を選ぶ画面まで出す。タブを選ぶところはブラウザが決めているので、
+  // レビュアーに選んでもらう（ページからは別のタブを選べない）
+  const begin = () => {
+    if (p) window.open(p.deploy_url, "_blank", "noopener");
+    setOpened(true);
+    void tab.start();
+  };
 
   const onPick = async (e: MouseEvent<HTMLButtonElement>) => {
     const el = video.current;
@@ -157,38 +150,43 @@ function MiniWindow({ review, onBack, onFinish }: MiniWindowProps) {
 
   return (
     <div className="flex min-h-screen flex-col">
-      <div className="flex items-center gap-2 border-b border-gray-200 bg-gray-50 px-3 py-1.5">
+      <div className="flex items-center gap-1 border-b border-gray-200 bg-white px-1.5 py-1">
         <button
           type="button"
           onClick={onBack}
-          className="flex min-h-11 items-center gap-1 text-sm font-bold text-brand"
+          aria-label="学内フィードバックに戻る"
+          className="flex h-11 items-center gap-1 rounded px-2 text-sm font-bold hover:bg-gray-100"
         >
           <Icon name="chevronLeft" size={16} />
-          学内フィードバックに戻る
+          学内フィードバック
         </button>
+        <span aria-hidden="true" className="text-gray-300">
+          ｜
+        </span>
+        {p && (
+          <a
+            href={p.deploy_url}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="flex min-h-11 min-w-0 flex-1 items-center gap-1 text-sm font-bold hover:underline"
+          >
+            <span className="truncate">{p.title}</span>
+            <Icon name="external" size={12} />
+          </a>
+        )}
       </div>
-      <div className="flex flex-1 flex-col gap-3 p-4">
-        <h1 className="font-bold">{review.project?.title ?? "作品"}</h1>
-        <a
-          href={review.project?.deploy_url}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="btn btn-outline flex items-center justify-center gap-1"
-        >
-          作品を新しいタブで開く
-          <Icon name="external" size={14} />
-        </a>
 
+      <div className="flex flex-1 flex-col gap-3 p-3">
         {spot ? (
           <div className="relative">
             {spot.frame.url ? (
               <img
                 src={spot.frame.url}
                 alt="付箋を貼るときに止めた画面"
-                className="w-full rounded border border-gray-300"
+                className="w-full rounded border border-gray-200"
               />
             ) : (
-              <div className="aspect-video w-full rounded border border-gray-300 bg-gray-100" />
+              <div className="aspect-video w-full rounded border border-gray-200 bg-gray-100" />
             )}
             <span
               aria-hidden="true"
@@ -198,43 +196,35 @@ function MiniWindow({ review, onBack, onFinish }: MiniWindowProps) {
                 top: `${(spot.y / Math.max(1, spot.frame.height)) * 100}%`,
               }}
             >
-              <PushPin n={pins.length + 1} />
+              <PlaceMark n={pins.length + 1} size={34} />
             </span>
           </div>
         ) : tab.stream ? (
           !draft && (
-            <>
-              <button
-                type="button"
-                aria-label="作品の画面。押すと、その場所に付箋を貼れます"
-                onClick={(e) => void onPick(e)}
-                className="cursor-crosshair overflow-hidden rounded border border-gray-300"
-              >
-                <video ref={video} autoPlay muted playsInline className="block w-full" />
-              </button>
-              <p className="text-hint text-gray-600">
-                気になったら、上の画面の気になった場所を押してください。
-              </p>
-            </>
+            <button
+              type="button"
+              aria-label="作品の画面。押すと、その場所に付箋を貼れます"
+              onClick={(e) => void onPick(e)}
+              className="cursor-crosshair overflow-hidden rounded border border-gray-200"
+            >
+              <video ref={video} autoPlay muted playsInline className="block w-full" />
+            </button>
           )
         ) : (
-          !draft && (
-            <div className="flex flex-col gap-1.5 rounded border border-dashed border-gray-300 p-3">
-              <button type="button" onClick={() => void tab.start()} className="btn btn-outline">
-                作品のタブを共有する（なくてもよい）
-              </button>
-              <p className="text-hint text-gray-600">
-                共有すると、ここに作品の画面が映り、押した場所と画面の写真も付箋に残せます。
-              </p>
-            </div>
+          !draft &&
+          !opened && (
+            <button type="button" onClick={begin} className="btn btn-brand min-h-[52px]">
+              <Icon name="external" />
+              作品を開いて始める
+            </button>
           )
         )}
 
-        {draft ? (
+        {draft && (
           <StickyComposer
             key={pins.length}
+            className="self-center"
             n={pins.length + 1}
-            noPlace={!spot}
             pagePath={pagePath}
             onPagePath={setPagePath}
             busy={add.isPending}
@@ -251,29 +241,44 @@ function MiniWindow({ review, onBack, onFinish }: MiniWindowProps) {
               setDraft(null);
             }}
           />
-        ) : (
-          <button type="button" onClick={() => setDraft({ spot: null })} className="btn btn-ink">
-            <Icon name="pin" />
-            {tab.stream ? "場所を決めずに付箋を書く" : "付箋を書く"}
-          </button>
         )}
 
-        <p role="status" className="text-hint text-gray-600">
-          {add.data === false ? "付箋は貼れましたが、写真は送れませんでした" : ""}
-        </p>
-        <FormAlert message={tab.error} />
+        {(tab.error || add.data === false) && (
+          <p role="status" className="text-hint text-gray-600">
+            {add.data === false ? "付箋は貼れましたが、写真は送れませんでした" : tab.error}
+          </p>
+        )}
 
-        {pins.length > 0 && <PinList reviewId={review.id} pins={pins} editable />}
+        {pins.length > 0 && <PinList reviewId={review.id} pins={pins} editable compact />}
 
-        <div className="mt-auto flex flex-col gap-2 pt-2">
-          {tab.stream && (
-            <button type="button" onClick={tab.stop} className="link self-start text-sm">
-              共有をやめる
-            </button>
+        <div
+          role="toolbar"
+          aria-label="付箋の道具"
+          className="sticky bottom-2 mt-auto flex items-center gap-1 self-center rounded-full border border-gray-200 bg-white p-1 shadow-lg"
+        >
+          <ToolButton
+            icon="plus"
+            label={tab.stream ? "場所を決めずに付箋を書く" : "付箋を書く"}
+            pressed={draft !== null && spot === null}
+            onClick={() => setDraft(draft ? null : { spot: null })}
+          />
+          {!tab.stream && opened && (
+            <ToolButton
+              icon="camera"
+              label="作品のタブを共有する"
+              onClick={() => void tab.start()}
+            />
           )}
-          <Button variant="secondary" onClick={onFinish}>
-            レビューを仕上げる{pins.length > 0 && `（付箋${pins.length}枚）`}
-          </Button>
+          <span aria-hidden="true" className="mx-1 h-6 w-px bg-gray-200" />
+          <button
+            type="button"
+            onClick={onFinish}
+            aria-label={`付箋を見直す（${pins.length}枚）`}
+            className="flex h-10 items-center gap-1.5 rounded-full bg-note px-4 font-bold hover:bg-note-light"
+          >
+            <Icon name="note" size={16} />
+            {pins.length}
+          </button>
         </div>
       </div>
     </div>

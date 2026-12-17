@@ -8,19 +8,61 @@ type TabTrack = MediaStreamTrack & { getCaptureHandle?: () => { handle?: string 
 
 const MAX_WIDTH = 1280;
 
+/** このタブを共有できるか（Chrome、Edgeなど。共有したのがこのタブだと確かめられるブラウザだけ） */
+export function canShareThisTab(): boolean {
+  const media = navigator.mediaDevices as TabMedia | undefined;
+  return (
+    typeof media?.getDisplayMedia === "function" &&
+    typeof media.setCaptureHandleConfig === "function"
+  );
+}
+
+/**
+ * ブラウザの「このタブを共有」を出す。押してすぐ（ユーザーの操作の中で）呼ぶ。
+ * 別のタブや画面全体が選ばれたら止める。取りやめたときと使えないときはnull
+ */
+export async function shareThisTab(): Promise<{
+  stream: MediaStream | null;
+  error: string | null;
+}> {
+  const media = navigator.mediaDevices as TabMedia | undefined;
+  if (!canShareThisTab() || !media) return { stream: null, error: null };
+  const handle = crypto.randomUUID();
+  let stream: MediaStream;
+  try {
+    media.setCaptureHandleConfig?.({ handle, permittedOrigins: [location.origin] });
+    stream = await media.getDisplayMedia({
+      video: true,
+      audio: false,
+      preferCurrentTab: true,
+    } as DisplayMediaStreamOptions);
+  } catch (e) {
+    // 自分で取りやめたとき（NotAllowedError）は、何も言わずに写真なしで続ける
+    if (e instanceof DOMException && e.name === "NotAllowedError")
+      return { stream: null, error: null };
+    return { stream: null, error: "画面の写真は付けられませんでした。付箋はそのまま貼れます" };
+  }
+  const track = stream.getVideoTracks()[0] as TabTrack | undefined;
+  if (track?.getCaptureHandle?.()?.handle !== handle) {
+    stream.getTracks().forEach((t) => t.stop());
+    return {
+      stream: null,
+      error: "写真には、このタブを選んでください。ほかのタブや画面は写しません",
+    };
+  }
+  return { stream, error: null };
+}
+
 /**
  * 枠の中の作品は、ほかのサイトなので、スクリプトでは写せない。
  * そこで、ブラウザの「このタブを共有」を使い、付箋を貼ったときの1枚だけを切り取る。
- * 別のタブや画面全体を写さないよう、このタブだと確かめられるブラウザ（Chrome、Edge）でだけ使う
+ * 共有は、レビューを始めるボタンを押したときに済ませておく（initial）
  */
-export function useTabShot() {
-  const media = navigator.mediaDevices as TabMedia | undefined;
-  const supported =
-    typeof media?.getDisplayMedia === "function" &&
-    typeof media.setCaptureHandleConfig === "function";
+export function useTabShot(initial: MediaStream | null = null, initialError: string | null = null) {
+  const supported = canShareThisTab();
   const video = useRef<HTMLVideoElement | null>(null);
   const [on, setOn] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(initialError);
 
   const stop = useCallback(() => {
     const stream = video.current?.srcObject as MediaStream | null | undefined;
@@ -28,40 +70,30 @@ export function useTabShot() {
     video.current = null;
     setOn(false);
   }, []);
-  useEffect(() => stop, [stop]);
+
+  const adopt = useCallback(
+    async (stream: MediaStream) => {
+      const el = document.createElement("video");
+      el.muted = true;
+      el.srcObject = stream;
+      stream.getVideoTracks()[0]?.addEventListener("ended", stop);
+      video.current = el;
+      setOn(true);
+      await el.play().catch(() => undefined);
+    },
+    [stop],
+  );
+
+  useEffect(() => {
+    if (initial) void adopt(initial);
+    return stop;
+  }, [initial, adopt, stop]);
 
   const start = async () => {
-    if (!supported || !media) return;
     setError(null);
-    const handle = crypto.randomUUID();
-    let stream: MediaStream;
-    try {
-      media.setCaptureHandleConfig?.({ handle, permittedOrigins: [location.origin] });
-      stream = await media.getDisplayMedia({
-        video: true,
-        audio: false,
-        preferCurrentTab: true,
-      } as DisplayMediaStreamOptions);
-    } catch (e) {
-      // 自分で取りやめたとき（NotAllowedError）は、何も言わずに写真なしで続ける
-      if (!(e instanceof DOMException && e.name === "NotAllowedError")) {
-        setError("写真を撮る準備ができませんでした。写真なしでも付箋は貼れます");
-      }
-      return;
-    }
-    const track = stream.getVideoTracks()[0] as TabTrack | undefined;
-    if (track?.getCaptureHandle?.()?.handle !== handle) {
-      stream.getTracks().forEach((t) => t.stop());
-      setError("写真には、このタブを選んでください。ほかのタブや画面は写しません");
-      return;
-    }
-    const el = document.createElement("video");
-    el.muted = true;
-    el.srcObject = stream;
-    await el.play();
-    track.addEventListener("ended", stop);
-    video.current = el;
-    setOn(true);
+    const got = await shareThisTab();
+    setError(got.error);
+    if (got.stream) await adopt(got.stream);
   };
 
   /** いまの画面から、枠の中だけを切り取る */

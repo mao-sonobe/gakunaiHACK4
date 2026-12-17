@@ -94,6 +94,55 @@ final class ReviewPresenter
     }
 
     /**
+     * ログインしている作者以外の人向け：作品ページの「みんなのレビュー」（docs/08_business_rules.mdの1.6）。
+     * 匿名のレビューは名前を出さない。行動ログ、作者の対応状況、役に立ったは出さない
+     * @param array<string, mixed> $project @param array<string, mixed> $viewer
+     * @return array{data: list<array<string, mixed>>, meta: array<string, mixed>}
+     */
+    public function forCommunity(array $project, array $viewer): array
+    {
+        $rows = $this->reviews->submittedForProject((int)$project['id']);
+        $rows = array_values(array_filter($rows, fn ($r) => $this->unlock->canReadInComments($r, $viewer, false)));
+        $ids = array_map(static fn ($r) => (int)$r['id'], $rows);
+        $pins = $this->reviews->pinsFor($ids);
+        $data = [];
+        // 新しいものを上に出す（コメント欄と同じ）
+        foreach (array_reverse($rows) as $r) {
+            $id = (int)$r['id'];
+            $data[] = [
+                'id' => (string)$id,
+                'reviewer' => self::reviewer($r),
+                'mine' => (int)$r['reviewer_id'] === (int)$viewer['id'],
+                'submitted_at' => Time::iso($r['submitted_at']),
+                'device_type' => $r['device_type'],
+                'one_fix' => $r['one_fix'],
+                'stuck_point' => $r['stuck_point'],
+                'good_point' => $r['good_point'],
+                'free_text' => $r['free_text'],
+                'pins' => array_map(static fn ($p) => self::pin($p), $pins[$id] ?? []),
+            ];
+        }
+        return ['data' => $data, 'meta' => ['count' => count($rows)]];
+    }
+
+    /** @param array<string, mixed> $p @return array<string, mixed> */
+    private static function pin(array $p): array
+    {
+        return [
+            'id' => (string)$p['id'],
+            'page_path' => $p['page_path'],
+            'comment' => $p['comment'],
+            'screenshot_url' => $p['screenshot_path'] === null ? null : '/api/files/pins/' . $p['id'] . '.jpg',
+            'page_x' => (int)$p['page_x'],
+            'page_y' => (int)$p['page_y'],
+            'viewport_w' => (int)$p['viewport_w'],
+            'viewport_h' => (int)$p['viewport_h'],
+            'scroll_x' => (int)$p['scroll_x'],
+            'scroll_y' => (int)$p['scroll_y'],
+        ];
+    }
+
+    /**
      * 運営向け：通報の確認のため、解放の状態によらず本文と、匿名でも書いた人を返す（FR-RV-12「運営には見える」）。
      * 運営以外が呼んだら止める
      * @param array<string, mixed> $r @param array<string, mixed> $viewer @return array<string, mixed>

@@ -17,6 +17,7 @@ const pin: WriterPin = {
   viewport_w: 400,
   viewport_h: 600,
 };
+const frameable = () => ({ status: 200, body: { data: { frameable: true } } });
 const draft = (pins: WriterPin[]): MyReview => ({
   id: "120",
   project_id: "12",
@@ -45,6 +46,7 @@ describe("S-19 上から付箋を貼る", () => {
     let pins: WriterPin[] = [];
     const calls = mockFetch({
       "GET /auth/me": loggedIn,
+      "GET /projects/ofukuro/frame-check": frameable,
       "POST /projects/ofukuro/reviews": () => ({ status: 201, body: { data: draft([]) } }),
       "GET /reviews/120": () => ({ status: 200, body: { data: draft(pins) } }),
       "POST /reviews/120/pins": () => {
@@ -69,9 +71,10 @@ describe("S-19 上から付箋を貼る", () => {
     });
     await userEvent.type(await screen.findByLabelText("気になったこと"), "文字が小さい");
     await userEvent.click(screen.getByRole("button", { name: "貼る" }));
-    expect(
-      await screen.findByRole("link", { name: "レビューを仕上げる（付箋1枚）" }),
-    ).toHaveAttribute("href", "/reviews/120/edit");
+    expect(await screen.findByRole("link", { name: "付箋を見直す（1枚）" })).toHaveAttribute(
+      "href",
+      "/reviews/120/edit",
+    );
     const sent = calls.find((c) => c.key === "POST /reviews/120/pins");
     expect(JSON.parse(String(sent?.init?.body))).toEqual({
       comment: "文字が小さい",
@@ -80,10 +83,6 @@ describe("S-19 上から付箋を貼る", () => {
       viewport: [400, 600],
     });
 
-    await userEvent.click(screen.getByRole("button", { name: "最後の付箋をはがす" }));
-    await waitFor(() =>
-      expect(screen.getByRole("link", { name: "レビューを仕上げる" })).toBeInTheDocument(),
-    );
     vi.restoreAllMocks();
   });
 
@@ -94,6 +93,7 @@ describe("S-19 上から付箋を貼る", () => {
     let pins: WriterPin[] = [];
     const calls = mockFetch({
       "GET /auth/me": loggedIn,
+      "GET /projects/ofukuro/frame-check": frameable,
       "POST /projects/ofukuro/reviews": () => ({ status: 201, body: { data: draft([]) } }),
       "GET /reviews/120": () => ({ status: 200, body: { data: draft(pins) } }),
       "POST /reviews/120/pins": () => {
@@ -104,11 +104,11 @@ describe("S-19 上から付箋を貼る", () => {
     renderAt("/projects/ofukuro/try");
     await screen.findByTitle("おふくろの味の画面");
 
-    const sizes = screen.getByRole("group", { name: "表示の大きさ" });
-    const phone = within(sizes).getByRole("button", { name: "スマホ" });
+    const tools = screen.getByRole("toolbar", { name: "付箋の道具" });
+    const phone = within(tools).getByRole("button", { name: "スマホの大きさで見る" });
     await userEvent.click(phone);
     expect(phone).toHaveAttribute("aria-pressed", "true");
-    expect(within(sizes).getByRole("button", { name: "パソコン" })).toHaveAttribute(
+    expect(within(tools).getByRole("button", { name: "パソコンの大きさで見る" })).toHaveAttribute(
       "aria-pressed",
       "false",
     );
@@ -127,7 +127,7 @@ describe("S-19 上から付箋を貼る", () => {
     await userEvent.type(path, "/recipes");
     await userEvent.type(screen.getByLabelText("気になったこと"), "ボタンが小さい");
     await userEvent.click(screen.getByRole("button", { name: "貼る" }));
-    await screen.findByRole("link", { name: "レビューを仕上げる（付箋1枚）" });
+    await screen.findByRole("link", { name: "付箋を見直す（1枚）" });
 
     place();
     expect(await screen.findByLabelText(/^画面/)).toHaveValue("/recipes");
@@ -142,6 +142,7 @@ describe("S-19 上から付箋を貼る", () => {
   it("作者は自分の作品に付箋を貼れないので、理由を出す", async () => {
     mockFetch({
       "GET /auth/me": loggedIn,
+      "GET /projects/ofukuro/frame-check": frameable,
       "POST /projects/ofukuro/reviews": () => ({
         status: 403,
         body: { error: { code: "forbidden", message: "自分の作品はレビューできません" } },
@@ -154,6 +155,7 @@ describe("S-19 上から付箋を貼る", () => {
   it("StrictModeでも先へ進み、下書きは1回だけ作る。前のフォームの入口も使ってレビューする画面へ移る", async () => {
     const calls = mockFetch({
       "GET /auth/me": loggedIn,
+      "GET /projects/ofukuro/frame-check": frameable,
       "POST /projects/ofukuro/reviews": () => ({ status: 201, body: { data: draft([]) } }),
       "GET /reviews/120": () => ({ status: 200, body: { data: draft([]) } }),
     });
@@ -170,6 +172,7 @@ describe("S-19 上から付箋を貼る", () => {
     };
     const calls = mockFetch({
       "GET /auth/me": loggedIn,
+      "GET /projects/ofukuro/frame-check": frameable,
       "POST /projects/ofukuro/reviews": () => ({ status: 201, body: { data: http } }),
       "GET /reviews/120": () => ({ status: 200, body: { data: http } }),
       "POST /reviews/120/pins": () => ({ status: 201, body: { data: { ...pin, id: "9" } } }),
@@ -178,7 +181,7 @@ describe("S-19 上から付箋を貼る", () => {
     expect(await screen.findByText(/この作品はここに出せません/)).toBeInTheDocument();
     expect(screen.queryByTitle(/の画面$/)).toBeNull();
     expect(screen.queryByRole("button", { name: "付箋を貼る" })).toBeNull();
-    expect(screen.getAllByRole("link", { name: /作品のサイトを開く/ })[0]).toHaveAttribute(
+    expect(screen.getByRole("link", { name: /おふくろの味/ })).toHaveAttribute(
       "href",
       "http://a.example/",
     );
@@ -229,9 +232,7 @@ describe("S-09 付箋を見直して整える", () => {
       },
     });
     renderAt("/reviews/120/edit");
-    expect(
-      await screen.findByText("送ってから24時間は、匿名にするかを変えられます。"),
-    ).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "おふくろの味" })).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "付箋2を1つ上へ" }));
     await waitFor(() => expect(screen.getAllByRole("listitem")[0]).toHaveTextContent("色がよい"));
     const put = calls.find((c) => c.key === "PUT /reviews/120/pins/order");

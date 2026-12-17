@@ -72,14 +72,45 @@ final class ReviewServiceTest extends ReviewTestCase
         $this->service()->submit((int)$draft['id'], $r);
     }
 
-    public function test作者以外には件数とgood_pointの冒頭だけ(): void
+    public function testログインしていなければ件数とgood_pointの冒頭だけ(): void
     {
         $a = $this->project('a', [$this->user('Author')]);
         $this->review($a, $this->user('R1'));
-        $out = $this->service()->listForProject($a, $this->user('Visitor'));
+        $out = $this->service()->listForProject($a, null);
         self::assertSame(1, $out['meta']['count']);
         self::assertSame(['id', 'submitted_at', 'good_point_teaser'], array_keys($out['data'][0]));
-        self::assertSame(1, $this->service()->listForProject($a, null)['meta']['count']);
+    }
+
+    public function testログインした作者以外にはコメント欄のように中身を見せ匿名は名前を出さない(): void
+    {
+        $author = $this->user('Author');
+        $a = $this->project('a', [$author]);
+        $r1 = $this->user('R1');
+        $first = (int)$this->review($a, $r1, '一覧の文字が小さくて読みにくい');
+        $this->review($a, $this->user('R2'), '保存したあとに何も出ない');
+        $this->pdo->prepare('UPDATE reviews SET is_anonymous = 1 WHERE id = ?')->execute([$first]);
+        $out = $this->service()->listForProject($a, $r1);
+        self::assertSame(2, $out['meta']['count']);
+        // 新しいものが上
+        self::assertSame('保存したあとに何も出ない', $out['data'][0]['pins'][0]['comment']);
+        self::assertSame('匿名', $out['data'][1]['reviewer']['display_name']);
+        self::assertNull($out['data'][1]['reviewer']['id']);
+        self::assertTrue($out['data'][1]['mine']);
+        self::assertArrayNotHasKey('behavior', $out['data'][0]);
+        self::assertArrayNotHasKey('author_status', $out['data'][0]);
+        // 作者は、作品ページでも解放のルールどおり（コメント欄の形にはしない）
+        self::assertArrayHasKey('unlock', $this->service()->listForProject($a, $author)['meta']);
+    }
+
+    public function testコメント欄の写真は作者以外のログインした人なら開けるがログインしていなければ開けない(): void
+    {
+        $a = $this->project('a', [$this->user('Author')]);
+        $id = (int)$this->review($a, $this->user('R'));
+        $pinId = (int)$this->pdo->query("SELECT id FROM review_pins WHERE review_id = {$id}")->fetchColumn();
+        $this->pdo->prepare('UPDATE review_pins SET screenshot_path = ? WHERE id = ?')->execute(['pins/x.jpg', $pinId]);
+        self::assertSame('pins/x.jpg', $this->service()->pinScreenshotPath($pinId, $this->user('Visitor')));
+        $this->expectExceptionObject(HttpException::notFound());
+        $this->service()->pinScreenshotPath($pinId, null);
     }
 
     public function test運営のレビューは書いた時点で解放される(): void

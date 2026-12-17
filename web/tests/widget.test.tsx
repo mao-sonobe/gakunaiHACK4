@@ -254,8 +254,8 @@ describe("使ってレビューする", () => {
       }),
     });
     renderAt("/projects/ofukuro");
-    // ウィジェットのない作品は、上から付箋を貼る画面へのリンクになる
-    expect(await screen.findByRole("link", { name: "使ってレビューする" })).toBeInTheDocument();
+    // ウィジェットのない作品は、押すとその場で付箋を貼る画面へ進むボタンになる
+    expect(await screen.findByRole("button", { name: "レビューする" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "使ってレビューする" })).toBeNull();
   });
 });
@@ -293,8 +293,8 @@ describe("S-09 作品の上で貼った付箋", () => {
     });
     renderAt("/reviews/120/edit");
     const list = await screen.findByRole("region", { name: "貼った付箋（2枚）" });
-    expect(list).toHaveTextContent("1/いいねを押しても変わらない");
-    expect(list).toHaveTextContent("2/recipes戻るボタンがない");
+    expect(list).toHaveTextContent("1いいねを押しても変わらない/");
+    expect(list).toHaveTextContent("2戻るボタンがない/recipes");
     expect(screen.getByRole("img", { name: "付箋1を貼った画面" })).toHaveAttribute(
       "src",
       "/api/files/pins/1.jpg",

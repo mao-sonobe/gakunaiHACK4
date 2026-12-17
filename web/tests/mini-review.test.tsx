@@ -76,6 +76,8 @@ function fakeShare(surface: string) {
 beforeEach(() => {
   // jsdom は canvas を描けないので、写真なしで付箋を残す道を通す
   vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
+  vi.spyOn(window, "open").mockReturnValue(null);
+  vi.spyOn(window, "focus").mockImplementation(() => undefined);
 });
 afterEach(() => {
   vi.restoreAllMocks();
@@ -98,15 +100,17 @@ describe("S-19 小窓の形（小窓が使えるパソコンのブラウザ）",
     });
     const router = renderAt("/projects/ofukuro/try");
     expect(screen.queryByTitle("おふくろの味の画面")).not.toBeInTheDocument();
-    await userEvent.click(await screen.findByRole("button", { name: "小窓でレビューを始める" }));
+    await userEvent.click(await screen.findByRole("button", { name: "小窓を開く" }));
     expect(await screen.findByRole("status")).toHaveTextContent("小窓でレビューしています");
 
     const mini = within(pip.document.body);
-    expect(mini.getByRole("link", { name: /作品を新しいタブで開く/ })).toHaveAttribute(
+    expect(mini.getByRole("link", { name: /おふくろの味/ })).toHaveAttribute(
       "href",
       "http://ofukuro.example.app",
     );
-    fireEvent.click(mini.getByRole("button", { name: /作品のタブを共有する/ }));
+    // 1回押すだけで、作品を開いて共有を選ぶ画面まで出す
+    fireEvent.click(mini.getByRole("button", { name: "作品を開いて始める" }));
+    expect(window.open).toHaveBeenCalledWith("http://ofukuro.example.app", "_blank", "noopener");
     const screenButton = await mini.findByRole("button", { name: /作品の画面/ });
     expect(getDisplayMedia).toHaveBeenCalledWith(
       expect.objectContaining({ selfBrowserSurface: "exclude", audio: false }),
@@ -126,7 +130,7 @@ describe("S-19 小窓の形（小窓が使えるパソコンのブラウザ）",
       viewport: [400, 225],
     });
 
-    fireEvent.click(mini.getByRole("button", { name: "レビューを仕上げる（付箋1枚）" }));
+    fireEvent.click(mini.getByRole("button", { name: "付箋を見直す（1枚）" }));
     await waitFor(() => expect(router.state.location.pathname).toBe("/reviews/120/edit"));
     expect(pip.close).toHaveBeenCalled();
   });
@@ -140,10 +144,12 @@ describe("S-19 小窓の形（小窓が使えるパソコンのブラウザ）",
       "GET /reviews/120": () => ({ status: 200, body: { data: draft([]) } }),
     });
     renderAt("/projects/ofukuro/try");
-    await userEvent.click(await screen.findByRole("button", { name: "小窓でレビューを始める" }));
+    await userEvent.click(await screen.findByRole("button", { name: "小窓を開く" }));
     const mini = within(pip.document.body);
-    fireEvent.click(mini.getByRole("button", { name: /作品のタブを共有する/ }));
+    fireEvent.click(mini.getByRole("button", { name: "作品を開いて始める" }));
     expect(await mini.findByText(/作品のタブを選んでください/)).toBeInTheDocument();
+    // 選び直しは、道具のカメラから
+    expect(mini.getByRole("button", { name: "作品のタブを共有する" })).toBeInTheDocument();
     expect(track.stop).toHaveBeenCalled();
     expect(mini.queryByRole("button", { name: /作品の画面/ })).not.toBeInTheDocument();
   });
@@ -157,10 +163,9 @@ describe("S-19 小窓の形（小窓が使えるパソコンのブラウザ）",
       "POST /reviews/120/pins": () => ({ status: 201, body: { data: { id: "7" } } }),
     });
     renderAt("/projects/ofukuro/try");
-    await userEvent.click(await screen.findByRole("button", { name: "小窓でレビューを始める" }));
+    await userEvent.click(await screen.findByRole("button", { name: "小窓を開く" }));
     const mini = within(pip.document.body);
     fireEvent.click(mini.getByRole("button", { name: "付箋を書く" }));
-    expect(mini.getByText("場所なし")).toBeInTheDocument();
     fireEvent.change(mini.getByLabelText(/気になったこと/), {
       target: { value: "読み込みが遅い" },
     });

@@ -132,7 +132,7 @@ final class ReviewService
         return $this->presenter->forWriter($this->reviews->findById($id) ?? throw HttpException::notFound());
     }
 
-    /** 作品のレビュー一覧。作者には解放の状態どおり、それ以外には冒頭だけ @param array<string, mixed>|null $viewer @return array{data: list<array<string, mixed>>, meta: array<string, mixed>} */
+    /** 作品のレビュー一覧。作者には解放の状態どおり、ログインしたほかの人には中身も、ログインしていなければ冒頭だけ @param array<string, mixed>|null $viewer @return array{data: list<array<string, mixed>>, meta: array<string, mixed>} */
     public function listForProject(string $slug, ?array $viewer): array
     {
         $project = $this->projects->findBySlug($slug) ?? throw HttpException::notFound();
@@ -140,7 +140,11 @@ final class ReviewService
         if ($project['visibility'] !== 'public' && $role === null) {
             throw HttpException::notFound();
         }
-        return $role === null ? $this->presenter->forVisitor($project) : $this->presenter->forAuthor($project);
+        if ($role !== null) {
+            return $this->presenter->forAuthor($project);
+        }
+        // ログインしている人には、コメント欄のように中身も見せる。ログインしていなければ件数と冒頭だけ
+        return $viewer === null ? $this->presenter->forVisitor($project) : $this->presenter->forCommunity($project, $viewer);
     }
 
     /** 自分の作品ごとの解放状況（GET /me/unlock-status） @param array<string, mixed> $user @return list<array<string, mixed>> */
@@ -172,8 +176,12 @@ final class ReviewService
         if ((int)$review['reviewer_id'] === (int)$user['id'] && $review['status'] !== 'hidden') {
             return (string)$pin['screenshot_path'];
         }
-        if ($this->projects->memberRole((int)$review['project_id'], (int)$user['id']) === null
-            || !$this->unlock->canRead($review, $this->unlock->state((int)$review['project_id']))) {
+        $isMember = $this->projects->memberRole((int)$review['project_id'], (int)$user['id']) !== null;
+        // 作品ページの「みんなのレビュー」に出る写真
+        if ($this->unlock->canReadInComments($review, $user, $isMember)) {
+            return (string)$pin['screenshot_path'];
+        }
+        if (!$isMember || !$this->unlock->canRead($review, $this->unlock->state((int)$review['project_id']))) {
             throw HttpException::notFound();
         }
         return (string)$pin['screenshot_path'];

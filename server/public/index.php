@@ -7,6 +7,9 @@ use Fbp\Controller\AuthController;
 use Fbp\Controller\MemberController;
 use Fbp\Controller\RepoController;
 use Fbp\Controller\ReviewController;
+use Fbp\Controller\FrameCheckController;
+use Fbp\External\CurlHeaderFetcher;
+use Fbp\Service\FrameCheckService;
 use Fbp\Controller\MyController;
 use Fbp\Controller\NotificationController;
 use Fbp\Controller\AdminController;
@@ -233,6 +236,7 @@ try {
     );
     $insightsController = new InsightsController(new InsightsService($projectRepository, new BehaviorRepository($pdo), $config, $clock), $auth);
     $widgetSettingsController = new WidgetSettingsController(new WidgetSettingsService($projectRepository, new WidgetRepository($pdo), $config), $auth);
+    $frameCheckController = new FrameCheckController(new FrameCheckService($projectRepository, new CurlHeaderFetcher(), rtrim((string)$config->get('app.url', ''), '/')), $auth);
     $router = new Router();
     $router->add('GET', '/health', [$system, 'health']);
     $router->add('GET', '/auth/me', [$authController, 'me']);
@@ -302,6 +306,7 @@ try {
     $router->add('DELETE', '/reviews/{id}/pins/{pinId}', [$widgetController, 'deleteOwnPin']);
     $router->add('POST', '/reviews/{id}/pins/{pinId}/screenshot', [$widgetController, 'saveOwnScreenshot']);
     $router->add('GET', '/projects/{slug}/insights', [$insightsController, 'show']);
+    $router->add('GET', '/projects/{slug}/frame-check', [$frameCheckController, 'show']);
     $router->add('GET', '/projects/{slug}/widget', [$widgetSettingsController, 'show']);
     $router->add('PATCH', '/projects/{slug}/widget', [$widgetSettingsController, 'update']);
     $router->add('PUT', '/projects/{slug}/origins', [$widgetSettingsController, 'origins']);

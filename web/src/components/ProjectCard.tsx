@@ -1,5 +1,8 @@
 import { Link } from "react-router-dom";
 import type { ProjectSummary } from "../api/types";
+import { canTry } from "../features/overlay/frame";
+import { useReviewLauncher } from "../features/overlay/launch";
+import { Icon } from "./Icon";
 import { relativeTime } from "../lib/time";
 import { Thumbnail } from "./Thumbnail";
 
@@ -35,9 +38,30 @@ export function ProjectCard({ project }: { project: ProjectSummary }) {
             レビュー{project.review_count}件
           </span>
           {project.last_activity_at && <span>{relativeTime(project.last_activity_at)}に更新</span>}
-          <span>{project.widget_connected ? "ウィジェット接続済み" : "フォームでレビュー"}</span>
+          {project.widget_connected && <span>ウィジェット接続済み</span>}
         </p>
+        {!project.widget_connected && canTry(project.deploy_url) && (
+          <StartButton project={project} />
+        )}
       </div>
     </li>
+  );
+}
+
+/** 一覧からそのままレビューを始める（docs/05_screens.md の S-01）。カードのリンクより上に置く */
+function StartButton({ project }: { project: ProjectSummary }) {
+  const { start, prefetch } = useReviewLauncher(project);
+  return (
+    <button
+      type="button"
+      onClick={() => void start()}
+      onPointerEnter={prefetch}
+      onFocus={prefetch}
+      aria-label={`${project.title}をレビューする`}
+      className="relative z-10 mt-3 flex min-h-11 items-center justify-center gap-1.5 self-start rounded-full bg-brand px-4 text-sm font-bold text-white hover:bg-brand-dark"
+    >
+      <Icon name="pin" size={16} />
+      レビューする
+    </button>
   );
 }

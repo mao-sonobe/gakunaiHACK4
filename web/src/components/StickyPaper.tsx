@@ -22,27 +22,35 @@ export function StickyPaper({
   );
 }
 
-/** 写真の上で、付箋を貼った場所を指す赤い押しピン。針の先が場所に来るよう、左右の真ん中・下を合わせて置く */
-export function PushPin({ n, size = 34 }: { n?: number; size?: number }) {
+/**
+ * 付箋を貼った場所の印（Figmaの「付箋の場所（モヤモヤ）」150:2087）。
+ * 吹き出しの先が場所に来るよう、左右の真ん中・下を合わせて置く。番号は右上に小さく出す
+ */
+export function PlaceMark({ n, size = 40 }: { n?: number; size?: number }) {
   return (
-    <span className="relative inline-block" style={{ width: size * 0.7, height: size }}>
-      <svg viewBox="0 0 24 34" width={size * 0.7} height={size} aria-hidden="true">
-        <path d="M12 18 L12 33" stroke="#8a8a8a" strokeWidth="2" strokeLinecap="round" />
-        <circle cx="12" cy="10" r="9.5" fill="#d7261e" />
-        <circle cx="12" cy="10" r="9.5" fill="url(#pushpin-shine)" />
-        <circle cx="8.5" cy="6.5" r="2.6" fill="#fff" opacity="0.55" />
-        <defs>
-          <radialGradient id="pushpin-shine" cx="0.35" cy="0.3" r="0.8">
-            <stop offset="0" stopColor="#ff6b5f" />
-            <stop offset="1" stopColor="#a5130d" stopOpacity="0.9" />
-          </radialGradient>
-        </defs>
+    <span
+      className="relative inline-block drop-shadow-[0_2px_2px_rgb(0_0_0/0.22)]"
+      style={{ width: size * 0.85, height: size }}
+    >
+      <svg viewBox="5 2 42 52" width={size * 0.85} height={size} aria-hidden="true">
+        <path
+          d="M21 39.8C16.7 38.6 13 35.9 10.5 32.1 8.1 28.4 7.1 23.9 7.7 19.5 8.3 15 10.5 11 13.8 8.1 17.2 5.1 21.5 3.5 26 3.5s8.8 1.6 12.2 4.6c3.4 2.9 5.6 7 6.2 11.4.6 4.4-.4 8.9-2.9 12.7-2.4 3.7-6.2 6.5-10.5 7.7L26 52.5z"
+          fill="#fff"
+          stroke="#3A3835"
+          strokeWidth="1.8"
+          strokeLinejoin="round"
+        />
+        <path
+          d="M30.1 21.8c-.5.4-1.7 1.9-3 2.2-1.3.3-3.4.1-4.9-.4-1.5-.4-2.7-1.4-4-2.2-1.3-.9-3.4-1.8-3.9-2.9-.5-1 .3-2.4.9-3.4.6-1 1.4-2 2.6-2.6 1.2-.5 3.1-.7 4.7-.6 1.6.1 3.5.6 4.9 1.3 1.4.7 2.6 1.9 3.3 2.9.7 1.1 1 2.2 1 3.3 0 1.1-.5 2.3-.8 3.4-.2 1.1.2 2.5-.6 3.2-.8.7-2.9.9-4.3.8-1.4-.1-3.1-.6-4-1.6-.8-.9-1-2.6-1-3.9 0-1.3.6-2.7 1.2-3.8.6-1.2 1.5-2.3 2.6-3.2 1.1-.9 2.7-2 4-2.2 1.4-.2 3 .4 4.2 1 1.1.7 2.1 1.8 2.6 2.9.5 1.2.6 2.8.2 4-.4 1.3-1.4 2.6-2.4 3.6-1 1-2.2 4.1-3.6 2.4M26.5 30.3c.7.1 1.9-.9 2-1.2 0-.3-1.2-1.1-1.7-.8-.6.3-1.7 2.1-1.6 2.8.1.7 1.5 1.5 2 1.6.5.1 1.3-.8 1.2-1-.1-.2-1.4-.7-1.8-.2-.4.5-.3 2.5-.4 3"
+          fill="none"
+          stroke="#3A3835"
+          strokeWidth="1.05"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
       </svg>
       {n !== undefined && (
-        <span
-          className="absolute left-1/2 top-0 flex -translate-x-1/2 items-center justify-center text-[11px] font-black leading-none text-white"
-          style={{ width: size * 0.56, height: size * 0.56, top: size * 0.02 }}
-        >
+        <span className="absolute -right-1.5 -top-1 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-ink px-1 text-[11px] font-bold leading-none text-white">
           {n}
         </span>
       )}

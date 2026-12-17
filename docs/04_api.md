@@ -196,9 +196,27 @@
 - `repo_url`：`https://github.com/{owner}/{repo}`の形のみ。GitHub APIで公開かを確認し、非公開か見つからないなら422（`fields.repo_url = "公開リポジトリのみ登録できます"`）。GitHubにつながらないときは登録を止めない
 - 成功：201。`slug`と`widget_key`を含めて返す
 
+### GET /projects/{slug}/frame-check
+
+作品をプラットフォームの枠（iframe）に出せるかを返します。ログインが要ります。S-19を始めるボタン（S-01、S-02）が、押される前に呼んでおきます。
+
+```json
+{ "data": { "frameable": true } }
+```
+
+- サーバーが作品のURLに`HEAD`で問い合わせ、`Content-Security-Policy`の`frame-ancestors`と`X-Frame-Options`を見ます。`frame-ancestors`があればそちらを優先します
+- `https://`でない作品は`false`です。問い合わせに失敗したら`null`（分からない）を返し、画面は枠に出してみます
+- 問い合わせは`https://`だけ、リダイレクトはたどらず、3秒で打ち切ります。名前を引いた先が学内や手元のアドレス（プライベート、予約済みのIP）なら問い合わせません（SSRFを防ぐため）
+
 ### GET /projects/{slug}/reviews
 
-作者が呼んだ場合、解放状態によって中身が変わります。
+呼んだ人によって中身が変わります（[08_business_rules.md](08_business_rules.md)の1.6）。
+
+- 作品のメンバー：下のとおり、解放状態によって中身が変わります
+- メンバー以外でログインしている人：作品ページの「みんなのレビュー」。送られたレビューを新しい順に、`id`、`reviewer`（匿名なら`{ "id": null, "display_name": "匿名" }`）、`mine`（自分のレビューか）、`submitted_at`、`device_type`、`one_fix`、`stuck_point`、`good_point`、`free_text`、`pins`で返します。`meta.count`は件数です。付箋の写真（`GET /reviews/{id}/pins/{pin_id}/screenshot`）も、この人たちは開けます
+- ログインしていない人：`id`、`submitted_at`、`good_point_teaser`（冒頭20字）と`meta.count`だけです
+
+作者が呼んだ場合は、次のようになります。
 
 ```json
 {

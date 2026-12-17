@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react";
-import { Button } from "../../components/Button";
 import { FormAlert } from "../../components/FormAlert";
+import { Icon } from "../../components/Icon";
 import { StickyPaper } from "../../components/StickyPaper";
 
 interface Props {
@@ -8,24 +8,22 @@ interface Props {
   n: number;
   pagePath: string;
   onPagePath: (path: string) => void;
-  /** 場所を決めずに書くとき（画面を映していない、枠に出せない）は true */
-  noPlace?: boolean;
   busy: boolean;
   error: string | null;
   onSave: (comment: string) => Promise<void>;
+  /** Escで閉じる */
   onCancel: () => void;
   className?: string;
 }
 
 /**
- * 付箋を1枚書く欄。小窓、枠の画面のどちらでも同じ見た目にする（docs/05_screens.md の S-19）。
- * 枠の中の画面は読めないので、どの画面かはレビュアーに書いてもらう
+ * 付箋を1枚書く（docs/05_screens.md の S-19）。Figmaのコメントのように、黄色い紙にそのまま書き、
+ * 右下のチェックで貼る。どの画面かは枠の中から読めないので、下の小さな欄で直せるようにする
  */
 export function StickyComposer({
   n,
   pagePath,
   onPagePath,
-  noPlace = false,
   busy,
   error,
   onSave,
@@ -33,63 +31,61 @@ export function StickyComposer({
   className = "",
 }: Props) {
   const [comment, setComment] = useState("");
-  const onSubmit = async (e: FormEvent) => {
-    e.preventDefault();
+  const empty = comment.trim() === "";
+  const save = async () => {
+    if (empty || busy) return;
     try {
       await onSave(comment);
     } catch {
       // エラーは error から出す
     }
   };
+  const onSubmit = (e: FormEvent) => {
+    e.preventDefault();
+    void save();
+  };
   return (
-    <StickyPaper className={className} sheetClassName="p-4">
+    <StickyPaper className={`w-72 max-w-full ${className}`} sheetClassName="px-4 pb-3 pt-3.5">
       <form
-        onSubmit={(e) => void onSubmit(e)}
-        onKeyDown={(e) => e.key === "Escape" && onCancel()}
-        className="flex flex-col gap-3"
+        aria-label={`付箋${n}`}
+        onSubmit={onSubmit}
+        onKeyDown={(e) => {
+          if (e.key === "Escape") onCancel();
+          // Ctrl（Mac は⌘）＋Enterでも貼れる
+          if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) void save();
+        }}
+        className="flex flex-col gap-2"
       >
-        <p className="text-sm font-bold">
-          付箋{n}
-          {noPlace && <span className="paper-sub ml-2 font-normal">場所なし</span>}
-        </p>
-        <label className="flex flex-col gap-1 font-bold">
-          気になったこと
-          <textarea
-            autoFocus
-            required
-            maxLength={500}
-            rows={3}
-            value={comment}
-            onChange={(e) => setComment(e.target.value)}
-            className="field font-normal"
-          />
-        </label>
-        <label className="flex flex-col gap-1 text-sm font-bold">
-          画面
-          <span className="paper-sub font-normal">
-            作品のURLの、ドメインのあとの部分（例：/recipes）。トップなら / のまま
-          </span>
+        <textarea
+          autoFocus
+          required
+          aria-label="気になったこと"
+          placeholder="気になったこと"
+          maxLength={500}
+          rows={3}
+          value={comment}
+          onChange={(e) => setComment(e.target.value)}
+          className="w-full resize-none border-0 bg-transparent p-0 font-medium leading-6 placeholder:text-[#8a7a3a] focus:outline-none focus:ring-0"
+        />
+        <FormAlert message={error} />
+        <div className="flex items-center gap-2">
           <input
             type="text"
             inputMode="url"
+            aria-label="画面"
             maxLength={500}
             value={pagePath}
             onChange={(e) => onPagePath(e.target.value)}
-            className="field font-normal"
+            className="paper-sub min-w-0 flex-1 rounded border-0 bg-white/40 px-2 py-1 font-mono text-[13px] focus:bg-white/70 focus:outline-none"
           />
-        </label>
-        <FormAlert message={error} />
-        <div className="flex gap-2">
           <button
             type="submit"
-            disabled={busy || comment.trim() === ""}
-            className="btn btn-ink flex-1 text-sm"
+            aria-label="貼る"
+            disabled={busy || empty}
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-ink text-white transition-opacity disabled:opacity-30"
           >
-            {busy ? "貼っています" : "貼る"}
+            <Icon name="check" size={18} />
           </button>
-          <Button type="button" variant="secondary" onClick={onCancel} className="text-sm">
-            やめる
-          </Button>
         </div>
       </form>
     </StickyPaper>

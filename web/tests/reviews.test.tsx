@@ -1,6 +1,6 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import type { MyReview, ProjectDetail, ProjectReview, WriterPin } from "../src/api/types";
 import { mockFetch, renderAt, sampleUser } from "./helpers";
 
@@ -53,10 +53,28 @@ const pin: WriterPin = {
   screenshot_url: null,
 };
 
+const community = [
+  {
+    id: "1",
+    reviewer: { id: null, display_name: "匿名" },
+    mine: false,
+    submitted_at: "2026-12-12T03:00:00.000Z",
+    device_type: "pc",
+    one_fix: null,
+    stuck_point: null,
+    good_point: null,
+    free_text: null,
+    pins: [{ ...pin, screenshot_url: "/api/reviews/1/pins/7/screenshot" }],
+  },
+];
+
 describe("S-02 からレビューを始める", () => {
-  it("作者でなければ、使ってレビューする入口だけを出す。フォームの入口はない", async () => {
+  it("ログインしていなければ、件数と良かったところの冒頭だけを出す", async () => {
     mockFetch({
-      "GET /auth/me": loggedIn,
+      "GET /auth/me": () => ({
+        status: 401,
+        body: { error: { code: "unauthorized", message: "" } },
+      }),
       "GET /projects/ofukuro": () => ({ status: 200, body: { data: project } }),
       "GET /projects/ofukuro/reviews": () => ({
         status: 200,
@@ -74,14 +92,50 @@ describe("S-02 からレビューを始める", () => {
       }),
     });
     renderAt("/projects/ofukuro");
-    // 作者以外には、良かったところの冒頭だけを見せる（空のものは出さない）
     const teasers = await screen.findByRole("list", { name: "良かったところ（冒頭）" });
     expect(within(teasers).getAllByRole("listitem")).toHaveLength(1);
-    expect(screen.getByRole("link", { name: "使ってレビューする" })).toHaveAttribute(
-      "href",
-      "/projects/ofukuro/try",
+    expect(screen.getByRole("link", { name: /ログインすると/ })).toBeInTheDocument();
+  });
+
+  it("作者以外には、みんなのレビューをコメント欄のように出す。匿名は名前を出さない", async () => {
+    mockFetch({
+      "GET /auth/me": loggedIn,
+      "GET /projects/ofukuro": () => ({ status: 200, body: { data: project } }),
+      "GET /projects/ofukuro/frame-check": () => ({
+        status: 200,
+        body: { data: { frameable: true } },
+      }),
+      "GET /projects/ofukuro/reviews": () => ({ status: 200, body: { data: community } }),
+    });
+    renderAt("/projects/ofukuro");
+    const list = await screen.findByRole("list", { name: "みんなのレビュー" });
+    expect(list).toHaveTextContent("匿名");
+    expect(list).toHaveTextContent("登録ボタンの反応がない");
+    expect(within(list).getByRole("img", { name: "付箋1を貼った画面" })).toHaveAttribute(
+      "src",
+      "/api/reviews/1/pins/7/screenshot",
     );
-    expect(screen.queryByRole("link", { name: "フォームでレビューする" })).toBeNull();
+  });
+
+  it("レビューするを押すと、間の画面なしで作品の上に付箋を貼る画面へ進む", async () => {
+    mockFetch({
+      "GET /auth/me": loggedIn,
+      "GET /projects/ofukuro": () => ({ status: 200, body: { data: project } }),
+      "GET /projects/ofukuro/frame-check": () => ({
+        status: 200,
+        body: { data: { frameable: true } },
+      }),
+      "GET /projects/ofukuro/reviews": () => ({ status: 200, body: { data: [] } }),
+      "POST /projects/ofukuro/reviews": () => ({
+        status: 201,
+        body: { data: { ...draft, pins: [] } },
+      }),
+      "GET /reviews/120": () => ({ status: 200, body: { data: { ...draft, pins: [] } } }),
+    });
+    const router = renderAt("/projects/ofukuro");
+    await userEvent.setup().click(await screen.findByRole("button", { name: "レビューする" }));
+    await waitFor(() => expect(router.state.location.pathname).toBe("/projects/ofukuro/try"));
+    expect(await screen.findByTitle("おふくろの味の画面")).toBeInTheDocument();
   });
 
   it("作者には、レビューを書くボタンの代わりにダッシュボードへのリンクを出す", async () => {
@@ -93,27 +147,29 @@ describe("S-02 からレビューを始める", () => {
       }),
     });
     renderAt("/projects/ofukuro");
-    expect(await screen.findByRole("link", { name: /ダッシュボード/ })).toBeInTheDocument();
-    expect(screen.queryByRole("link", { name: "使ってレビューする" })).toBeNull();
+    expect(
+      await screen.findByRole("link", { name: "届いたレビューはダッシュボードで読めます" }),
+    ).toHaveAttribute("href", "/projects/ofukuro/dashboard");
+    expect(screen.queryByRole("button", { name: "レビューする" })).toBeNull();
   });
 });
 
 describe("S-09 付箋を見直して送る", () => {
-  it("文章の欄はなく、付箋がなければ送れない。付箋を足す入口とサイトを開く入口を出す", async () => {
+  it("文章の欄はなく、付箋がなければ送れない。上に作品名を出し、作品名から作品のサイトが開く", async () => {
     mockFetch({
       "GET /auth/me": loggedIn,
       "GET /reviews/120": () => ({ status: 200, body: { data: { ...draft, pins: [] } } }),
     });
     renderAt("/reviews/120/edit");
-    expect(await screen.findByRole("heading", { name: "付箋を見直して送る" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "おふくろの味" })).toBeInTheDocument();
     expect(screen.queryByRole("textbox")).toBeNull();
     expect(screen.getByText("まだ付箋がありません")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "付箋を送る" })).toBeDisabled();
-    expect(screen.getByRole("link", { name: /付箋を足す/ })).toHaveAttribute(
+    expect(screen.getByRole("button", { name: "付箋0枚を送る" })).toBeDisabled();
+    expect(screen.getByRole("link", { name: "付箋を足す" })).toHaveAttribute(
       "href",
       "/projects/ofukuro/try",
     );
-    expect(screen.getByRole("link", { name: /作品のサイトを開く/ })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: /おふくろの味/ })).toHaveAttribute(
       "href",
       project.deploy_url,
     );
@@ -148,8 +204,7 @@ describe("S-09 付箋を見直して送る", () => {
     expect(body(save?.init)).toEqual({ is_anonymous: true });
   });
 
-  it("確認してから送り、お礼とレビューを待っている作品を出す", async () => {
-    const confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
+  it("紙飛行機で送ると、作品のページでお礼とみんなのレビューを出す", async () => {
     mockFetch({
       "GET /auth/me": loggedIn,
       "GET /reviews/120": () => ({ status: 200, body: { data: { ...draft, pins: [pin] } } }),
@@ -164,24 +219,26 @@ describe("S-09 付箋を見直して送る", () => {
           },
         },
       }),
-      "GET /recommendations/review-targets": () => ({
+      "GET /projects/ofukuro": () => ({ status: 200, body: { data: project } }),
+      "GET /projects/ofukuro/frame-check": () => ({
         status: 200,
-        body: { data: [project, { ...project, slug: "kakeibo", title: "かけいぼ" }] },
+        body: { data: { frameable: true } },
+      }),
+      "GET /projects/ofukuro/reviews": () => ({
+        status: 200,
+        body: { data: [{ ...community[0], mine: true }] },
       }),
     });
-    renderAt("/reviews/120/edit");
-    await userEvent.setup().click(await screen.findByRole("button", { name: "付箋を送る" }));
-    expect(confirm).toHaveBeenCalledWith(expect.stringContaining("付箋1枚を送ります"));
-    expect(
-      await screen.findByRole("heading", { name: "ありがとうございます" }),
-    ).toBeInTheDocument();
-    // 送った作品自体はすすめない
-    expect(await screen.findByRole("link", { name: "かけいぼ" })).toBeInTheDocument();
-    expect(screen.queryByRole("link", { name: "おふくろの味" })).toBeNull();
+    const router = renderAt("/reviews/120/edit");
+    await userEvent.setup().click(await screen.findByRole("button", { name: "付箋1枚を送る" }));
+    await waitFor(() => expect(router.state.location.pathname).toBe("/projects/ofukuro"));
+    expect(await screen.findByRole("status")).toHaveTextContent("ありがとうございます");
+    expect(await screen.findByRole("list", { name: "みんなのレビュー" })).toHaveTextContent(
+      "あなた",
+    );
   });
 
   it("サーバーが断った理由を出す", async () => {
-    vi.spyOn(window, "confirm").mockReturnValue(true);
     mockFetch({
       "GET /auth/me": loggedIn,
       "GET /reviews/120": () => ({ status: 200, body: { data: { ...draft, pins: [pin] } } }),
@@ -191,7 +248,7 @@ describe("S-09 付箋を見直して送る", () => {
       }),
     });
     renderAt("/reviews/120/edit");
-    await userEvent.setup().click(await screen.findByRole("button", { name: "付箋を送る" }));
+    await userEvent.setup().click(await screen.findByRole("button", { name: "付箋1枚を送る" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("1日10件まで");
   });
 });

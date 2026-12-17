@@ -61,6 +61,16 @@ final class UnlockService
         return $state['mode'] === self::ALL && $state['credits'] !== [];
     }
 
+    /**
+     * 作品ページの「みんなのレビュー」で、このレビューの本文を読めるか（docs/08_business_rules.mdの1.6）。
+     * ログインしていて、その作品のメンバーでない人は読める。メンバーは、作品ページではなくダッシュボードで、解放のルールどおりに読む
+     * @param array<string, mixed> $review @param array<string, mixed>|null $viewer
+     */
+    public function canReadInComments(array $review, ?array $viewer, bool $viewerIsMember): bool
+    {
+        return $viewer !== null && !$viewerIsMember && ($review['status'] ?? '') === 'submitted';
+    }
+
     /** 画面に出す残りのクレジット（全解放方式はクレジットの数、1対1方式は未使用の数） @param array{mode: string, credits: list<int>, unlocked: array<int, true>, used: array<int, true>} $state */
     public function availableCredits(array $state): int
     {
