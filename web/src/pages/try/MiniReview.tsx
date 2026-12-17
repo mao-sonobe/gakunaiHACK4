@@ -14,7 +14,7 @@ import { useWorkTab, type Frame } from "../../features/overlay/useWorkTab";
 import { PinList } from "../../features/reviews/PinList";
 import { StickyComposer } from "../../features/reviews/StickyComposer";
 import { formMessage } from "../../lib/errors";
-import { SendMark, sendClass, ToolButton } from "./TryPage";
+import { SendMark, sendClass } from "./TryPage";
 
 interface Props {
   review: MyReview;
@@ -285,9 +285,20 @@ function MiniWindow({ win, review, work, blocked, onFinish }: MiniWindowProps) {
         ) : (
           !draft &&
           (opened ? (
-            <p role="status" className="rounded-lg bg-gray-100 p-3 text-sm">
-              開いた作品のタブを選んで、共有してください。共有すると、ここに作品の画面が映ります
-            </p>
+            <div className="flex flex-col gap-2">
+              <p role="status" className="rounded-lg bg-gray-100 p-3 text-sm">
+                開いた作品のタブを選んで、共有してください。共有すると、ここに作品の画面が映ります
+              </p>
+              {/* 取りやめたときも、すぐ下から選び直せるようにする */}
+              <button
+                type="button"
+                onClick={() => void tab.start(win)}
+                className="btn btn-brand min-h-[52px]"
+              >
+                <Icon name="camera" />
+                作品のタブを共有する
+              </button>
+            </div>
           ) : (
             <div className="flex flex-col gap-2">
               <button type="button" onClick={begin} className="btn btn-brand min-h-[52px]">
@@ -348,16 +359,6 @@ function MiniWindow({ win, review, work, blocked, onFinish }: MiniWindowProps) {
           aria-label="付箋の道具"
           className="sticky bottom-2 mt-auto flex items-center gap-1 self-center rounded-full border border-gray-200 bg-white p-1 shadow-lg"
         >
-          {!tab.stream && opened && (
-            <>
-              <ToolButton
-                icon="camera"
-                label="作品のタブを共有する"
-                onClick={() => void tab.start(win)}
-              />
-              <span aria-hidden="true" className="mx-1 h-6 w-px bg-gray-200" />
-            </>
-          )}
           <button
             type="button"
             onClick={finish}

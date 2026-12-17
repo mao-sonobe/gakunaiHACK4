@@ -56,7 +56,7 @@ export function useWorkTab() {
     } catch (e) {
       // 自分で取りやめたとき（NotAllowedError）は、何も言わない
       if (!(e instanceof DOMException && e.name === "NotAllowedError")) {
-        setError("下のカメラを押して、作品のタブを共有してください");
+        setError("共有できませんでした。上のボタンから、もう一度選んでください");
       }
       return;
     }
