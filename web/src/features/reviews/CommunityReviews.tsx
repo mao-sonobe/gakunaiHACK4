@@ -53,9 +53,11 @@ export function CommunityReviews({ reviews }: { reviews: CommunityReview[] }) {
                         </span>
                         <span className="min-w-0 whitespace-pre-wrap break-words">
                           {pin.comment}
-                          <code className="ml-2 font-mono text-hint text-gray-600">
-                            {pin.page_path}
-                          </code>
+                          {pin.page_path !== "/" && (
+                            <code className="ml-2 font-mono text-hint text-gray-600">
+                              {pin.page_path}
+                            </code>
+                          )}
                         </span>
                       </p>
                       {pin.screenshot_url && (

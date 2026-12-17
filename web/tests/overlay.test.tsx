@@ -78,7 +78,6 @@ describe("S-19 上から付箋を貼る", () => {
     const sent = calls.find((c) => c.key === "POST /reviews/120/pins");
     expect(JSON.parse(String(sent?.init?.body))).toEqual({
       comment: "文字が小さい",
-      page_path: "/",
       page_xy: [300, 50],
       viewport: [400, 600],
     });
@@ -86,7 +85,7 @@ describe("S-19 上から付箋を貼る", () => {
     vi.restoreAllMocks();
   });
 
-  it("書いた画面を送り、次の付箋にも残す。スマホの大きさでも見られる", async () => {
+  it("画面のURLは書かせずに送る。スマホの大きさでも見られる", async () => {
     vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue(
       new DOMRect(0, 0, 390, 844),
     );
@@ -121,21 +120,17 @@ describe("S-19 上から付箋を貼る", () => {
         detail: 1,
       });
     place();
-    const path = await screen.findByLabelText(/^画面/);
-    expect(path).toHaveValue("/");
-    await userEvent.clear(path);
-    await userEvent.type(path, "/recipes");
+    // どの画面かは書いてもらわない
+    await screen.findByLabelText("気になったこと");
+    expect(screen.queryByLabelText(/^画面/)).not.toBeInTheDocument();
     await userEvent.type(screen.getByLabelText("気になったこと"), "ボタンが小さい");
     await userEvent.click(screen.getByRole("button", { name: "貼る" }));
     await screen.findByRole("link", { name: "付箋1枚を見直して送る" });
 
-    place();
-    expect(await screen.findByLabelText(/^画面/)).toHaveValue("/recipes");
     const sent = calls.filter((c) => c.key === "POST /reviews/120/pins");
-    expect(JSON.parse(String(sent[0]?.init?.body))).toMatchObject({
-      page_path: "/recipes",
-      viewport: [390, 844],
-    });
+    const body = JSON.parse(String(sent[0]?.init?.body));
+    expect(body).toMatchObject({ viewport: [390, 844] });
+    expect(body).not.toHaveProperty("page_path");
     vi.restoreAllMocks();
   });
 

@@ -63,7 +63,9 @@ export function PinShot({
       <span
         className={`flex flex-col items-start justify-center gap-0.5 rounded-lg bg-gray-100 px-3 py-2.5 text-sm text-gray-600 ${className}`}
       >
-        <code className="max-w-full truncate font-mono text-[13px]">{pin.page_path}</code>
+        {pin.page_path !== "/" && (
+          <code className="max-w-full truncate font-mono text-[13px]">{pin.page_path}</code>
+        )}
         {at && <span className="text-hint">{placeLabel(at)}</span>}
       </span>
     );

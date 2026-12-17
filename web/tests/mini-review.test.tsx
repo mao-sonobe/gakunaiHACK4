@@ -151,7 +151,6 @@ describe("S-19 小窓の形（小窓が使えるパソコンのブラウザ）",
     const sent = calls.find((c) => c.key === "POST /reviews/120/pins");
     expect(JSON.parse(String(sent?.init?.body))).toEqual({
       comment: "文字が小さい",
-      page_path: "/",
       page_xy: [100, 50],
       viewport: [400, 225],
     });
@@ -200,7 +199,6 @@ describe("S-19 小窓の形（小窓が使えるパソコンのブラウザ）",
     const sent = calls.find((c) => c.key === "POST /reviews/120/pins");
     expect(JSON.parse(String(sent?.init?.body))).toEqual({
       comment: "読み込みが遅い",
-      page_path: "/",
       page_xy: [0, 0],
       viewport: [0, 0],
     });

@@ -72,7 +72,9 @@ export function ReviewCard({ review: r, onHelpful, onStatus, busy }: Props) {
                 <span className="flex items-start gap-3">
                   <PinNumber n={i + 1} />
                   <span className="min-w-0">
-                    <code className="block truncate text-xs text-gray-600">{pin.page_path}</code>
+                    {pin.page_path !== "/" && (
+                      <code className="block truncate text-xs text-gray-600">{pin.page_path}</code>
+                    )}
                     {pin.comment}
                   </span>
                 </span>

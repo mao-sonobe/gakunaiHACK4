@@ -293,7 +293,9 @@ describe("S-09 作品の上で貼った付箋", () => {
     });
     renderAt("/reviews/120/edit");
     const list = await screen.findByRole("region", { name: "貼った付箋（2枚）" });
-    expect(list).toHaveTextContent("1いいねを押しても変わらない/");
+    // トップの画面（/）は、出しても伝わらないので出さない
+    expect(list).toHaveTextContent("1いいねを押しても変わらない");
+    expect(list).not.toHaveTextContent("変わらない/");
     expect(list).toHaveTextContent("2戻るボタンがない/recipes");
     expect(screen.getByRole("img", { name: "付箋1を貼った画面" })).toHaveAttribute(
       "src",

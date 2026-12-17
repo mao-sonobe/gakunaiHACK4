@@ -165,13 +165,10 @@ function Overlay({ review, frameable, stream, shareError }: OverlayProps) {
   const [mobile, setMobile] = useState(false);
   // 共有しているのに、写真を撮れなかった
   const [missed, setMissed] = useState(false);
-  // 同じ画面に続けて貼ることが多いので、前に書いた画面を残しておく
-  const [pagePath, setPagePath] = useState("/");
 
   const save = async (comment: string, at: Spot | null) => {
     await add.mutateAsync({
       comment,
-      page_path: pagePath,
       page_xy: at ? [at.x, at.y] : [0, 0],
       viewport: at ? at.viewport : [0, 0],
       shot: at?.shot ?? null,
@@ -179,8 +176,6 @@ function Overlay({ review, frameable, stream, shareError }: OverlayProps) {
   };
   const composer = {
     n: pins.length + 1,
-    pagePath,
-    onPagePath: setPagePath,
     busy: add.isPending,
     error: formMessage(add.error),
   };
@@ -403,8 +398,6 @@ function Overlay({ review, frameable, stream, shareError }: OverlayProps) {
 interface PinFormProps {
   spot: Spot;
   n: number;
-  pagePath: string;
-  onPagePath: (path: string) => void;
   busy: boolean;
   error: string | null;
   onSave: (comment: string) => Promise<void>;

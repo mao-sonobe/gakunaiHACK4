@@ -84,7 +84,7 @@ export function PinList({ reviewId, pins, editable, compact = false }: Props) {
                   </p>
                   {!compact && (
                     <p className="paper-sub mt-1 flex flex-wrap gap-x-2 text-hint">
-                      <code className="font-mono">{pin.page_path}</code>
+                      {pin.page_path !== "/" && <code className="font-mono">{pin.page_path}</code>}
                       {at && <span>{placeLabel(at)}</span>}
                     </p>
                   )}

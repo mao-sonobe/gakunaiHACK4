@@ -165,8 +165,6 @@ function MiniWindow({ win, review, autoOpened, blocked, onBack, onFinish }: Mini
     void tab.start(win);
   }, [autoOpened, tab, win]);
   const [draft, setDraft] = useState<Draft | null>(null);
-  // 同じ画面に続けて貼ることが多いので、前に書いた画面を残しておく
-  const [pagePath, setPagePath] = useState("/");
   const spot = draft?.spot ?? null;
 
   useEffect(() => {
@@ -294,15 +292,12 @@ function MiniWindow({ win, review, autoOpened, blocked, onBack, onFinish }: Mini
             key={pins.length}
             className="self-center"
             n={pins.length + 1}
-            pagePath={pagePath}
-            onPagePath={setPagePath}
             busy={add.isPending}
             error={formMessage(add.error)}
             onCancel={() => setDraft(null)}
             onSave={async (comment) => {
               await add.mutateAsync({
                 comment,
-                page_path: pagePath,
                 page_xy: spot ? [spot.x, spot.y] : [0, 0],
                 viewport: spot ? [spot.frame.width, spot.frame.height] : [0, 0],
                 shot: spot?.frame.shot ?? null,
