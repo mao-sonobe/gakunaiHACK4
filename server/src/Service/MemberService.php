@@ -26,6 +26,7 @@ final class MemberService
         private Config $config,
         private Clock $clock,
         private RateLimiter $limiter,
+        private UnlockService $unlock,
     ) {
     }
 
@@ -83,6 +84,8 @@ final class MemberService
         if ($this->projects->memberRole((int)$p['id'], $userId) === null) {
             throw HttpException::notFound();
         }
+        // 外す人が書いたレビューで読めていたものは、外したあとも読めたままにする（docs/08_business_rules.mdの1.6）
+        $this->unlock->keepReadable((int)$p['id']);
         if (!$this->invites->removeMember((int)$p['id'], $userId)) {
             throw new HttpException(409, 'conflict', '最後のownerは外せません');
         }

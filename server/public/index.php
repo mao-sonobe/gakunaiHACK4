@@ -6,6 +6,7 @@ declare(strict_types=1);
 use Fbp\Controller\AuthController;
 use Fbp\Controller\MemberController;
 use Fbp\Controller\RepoController;
+use Fbp\Controller\ReviewController;
 use Fbp\GitHub\HttpGitHubClient;
 use Fbp\Controller\ProjectController;
 use Fbp\Controller\SystemController;
@@ -20,6 +21,9 @@ use Fbp\Repository\InviteRepository;
 use Fbp\Repository\ProjectRepository;
 use Fbp\Repository\RepoSnapshotRepository;
 use Fbp\Repository\RateLimitRepository;
+use Fbp\Repository\UnlockRepository;
+use Fbp\Repository\SettingsRepository;
+use Fbp\Repository\ReviewRepository;
 use Fbp\Repository\SystemRepository;
 use Fbp\Repository\UserRepository;
 use Fbp\Service\AuthService;
@@ -28,6 +32,9 @@ use Fbp\Service\RepoSyncService;
 use Fbp\Service\PasswordPolicy;
 use Fbp\Service\ProjectService;
 use Fbp\Service\RateLimiter;
+use Fbp\Service\UnlockService;
+use Fbp\Service\ReviewService;
+use Fbp\Service\ReviewPresenter;
 use Fbp\Support\Clock;
 use Fbp\Support\Config;
 use Fbp\Support\Db;
@@ -102,8 +109,10 @@ try {
     $projectRepository = new ProjectRepository($pdo);
     $github = new HttpGitHubClient((string)$config->get('github.token', ''));
     $projectController = new ProjectController(new ProjectService($projectRepository, $config, $github), $auth);
+    $settingsRepository = new SettingsRepository($pdo);
+    $unlockService = new UnlockService(new UnlockRepository($pdo), $settingsRepository);
     $memberController = new MemberController(
-        new MemberService($projectRepository, new InviteRepository($pdo), MailerFactory::make($config, $root, $clock), $config, $clock, new RateLimiter(new RateLimitRepository($pdo), $clock)),
+        new MemberService($projectRepository, new InviteRepository($pdo), MailerFactory::make($config, $root, $clock), $config, $clock, new RateLimiter(new RateLimitRepository($pdo), $clock), $unlockService),
         $auth,
     );
     $repoController = new RepoController(
@@ -111,6 +120,17 @@ try {
         $auth,
     );
 
+    $reviewRepository = new ReviewRepository($pdo);
+    $reviewController = new ReviewController(new ReviewService(
+        $reviewRepository,
+        $projectRepository,
+        new UserRepository($pdo),
+        $unlockService,
+        new ReviewPresenter($reviewRepository, $unlockService),
+        $settingsRepository,
+        $config,
+        $clock,
+    ), $auth);
     $router = new Router();
     $router->add('GET', '/health', [$system, 'health']);
     $router->add('GET', '/auth/me', [$authController, 'me']);
@@ -125,6 +145,13 @@ try {
     $router->add('POST', '/projects/{slug}/invites', [$memberController, 'invite']);
     $router->add('POST', '/projects/{slug}/repo/sync', [$repoController, 'sync']);
     $router->add('POST', '/invites/{token}/accept', [$memberController, 'accept']);
+    $router->add('POST', '/projects/{slug}/reviews', [$reviewController, 'start']);
+    $router->add('GET', '/projects/{slug}/reviews', [$reviewController, 'index']);
+    $router->add('GET', '/reviews/{id}', [$reviewController, 'show']);
+    $router->add('PATCH', '/reviews/{id}', [$reviewController, 'update']);
+    $router->add('POST', '/reviews/{id}/submit', [$reviewController, 'submit']);
+    $router->add('DELETE', '/reviews/{id}', [$reviewController, 'delete']);
+    $router->add('GET', '/me/unlock-status', [$reviewController, 'unlockStatus']);
     $router->add('DELETE', '/projects/{slug}/members/{userId}', [$memberController, 'remove']);
 
     (new App($router, $csrf, $logger))->handle($request)->send();

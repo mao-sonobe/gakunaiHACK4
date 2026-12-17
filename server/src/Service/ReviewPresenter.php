@@ -1,0 +1,138 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Fbp\Service;
+
+use Fbp\Repository\ReviewRepository;
+
+/**
+ * レビューを画面に返す形にする。本文を返す道はここだけにして、必ずUnlockService::canRead()を通す（CLAUDE.md、docs/09_security_privacy.mdの4章）
+ */
+final class ReviewPresenter
+{
+    private const TEASER_CHARS = 20;
+
+    public function __construct(private ReviewRepository $reviews, private UnlockService $unlock)
+    {
+    }
+
+    /** 作者（作品のメンバー）向け @param array<string, mixed> $project @return array{data: list<array<string, mixed>>, meta: array<string, mixed>} */
+    public function forAuthor(array $project): array
+    {
+        $projectId = (int)$project['id'];
+        $rows = $this->reviews->submittedForProject($projectId);
+        $state = $this->unlock->state($projectId);
+        $ids = array_map(static fn ($r) => (int)$r['id'], $rows);
+        $pins = $this->reviews->pinsFor($ids);
+        $helpful = $this->reviews->helpfulFor($ids, $projectId);
+        $data = [];
+        $locked = 0;
+        foreach ($rows as $r) {
+            $id = (int)$r['id'];
+            if (!$this->unlock->canRead($r, $state)) {
+                $locked++;
+                $data[] = [
+                    'id' => (string)$id,
+                    'locked' => true,
+                    'submitted_at' => Time::iso($r['submitted_at']),
+                    'teaser' => self::teaser($r['one_fix']),
+                    'pin_count' => count($pins[$id] ?? []),
+                ];
+                continue;
+            }
+            $data[] = [
+                'id' => (string)$id,
+                'locked' => false,
+                'reviewer' => self::reviewer($r),
+                'submitted_at' => Time::iso($r['submitted_at']),
+                'one_fix' => $r['one_fix'],
+                'stuck_point' => $r['stuck_point'],
+                'good_point' => $r['good_point'],
+                'free_text' => $r['free_text'],
+                'category' => $r['category'],
+                'device_type' => $r['device_type'],
+                'pins' => array_map(static fn ($p) => [
+                    'id' => (string)$p['id'],
+                    'page_path' => $p['page_path'],
+                    'comment' => $p['comment'],
+                    'screenshot_url' => $p['screenshot_path'] === null ? null : '/api/files/pins/' . $p['id'] . '.jpg',
+                    'page_x' => (int)$p['page_x'],
+                    'page_y' => (int)$p['page_y'],
+                    'viewport_w' => (int)$p['viewport_w'],
+                    'viewport_h' => (int)$p['viewport_h'],
+                ], $pins[$id] ?? []),
+                'helpful' => isset($helpful[$id]),
+                'author_status' => $r['author_status'],
+                'behavior' => null,
+            ];
+        }
+        $credits = $this->unlock->availableCredits($state);
+        return ['data' => $data, 'meta' => ['unlock' => [
+            'mode' => $state['mode'],
+            'locked_count' => $locked,
+            'available_credits' => $credits,
+            'next_action' => self::nextAction($state['mode'], $locked),
+        ]]];
+    }
+
+    /** 作者以外向け：件数とgood_pointの冒頭だけ（1.6） @param array<string, mixed> $project @return array{data: list<array<string, mixed>>, meta: array<string, mixed>} */
+    public function forVisitor(array $project): array
+    {
+        $rows = $this->reviews->submittedForProject((int)$project['id']);
+        $data = array_map(static fn ($r) => [
+            'id' => (string)$r['id'],
+            'submitted_at' => Time::iso($r['submitted_at']),
+            'good_point_teaser' => self::teaser($r['good_point']),
+        ], $rows);
+        return ['data' => $data, 'meta' => ['count' => count($rows)]];
+    }
+
+    /** 書いた本人向け（下書きの編集画面など） @param array<string, mixed> $r @return array<string, mixed> */
+    public function forWriter(array $r): array
+    {
+        return [
+            'id' => (string)$r['id'],
+            'project_id' => (string)$r['project_id'],
+            'status' => $r['status'],
+            'stuck_point' => $r['stuck_point'],
+            'good_point' => $r['good_point'],
+            'one_fix' => $r['one_fix'],
+            'free_text' => $r['free_text'],
+            'device_type' => $r['device_type'],
+            'browser' => $r['browser'],
+            'is_anonymous' => (bool)$r['is_anonymous'],
+            'via_widget' => (bool)$r['via_widget'],
+            'submitted_at' => Time::iso($r['submitted_at']),
+            'editable_until' => Time::iso($r['editable_until']),
+        ];
+    }
+
+    /** @param array<string, mixed> $r @return array{id: string|null, display_name: string} */
+    private static function reviewer(array $r): array
+    {
+        if ((int)$r['is_anonymous'] === 1) {
+            return ['id' => null, 'display_name' => '匿名'];
+        }
+        if ($r['reviewer_deleted_at'] !== null) {
+            return ['id' => null, 'display_name' => '退会したユーザー'];
+        }
+        return ['id' => (string)$r['reviewer_id'], 'display_name' => $r['reviewer_name']];
+    }
+
+    private static function teaser(?string $text): string
+    {
+        $t = trim((string)$text);
+        return mb_strlen($t) > self::TEASER_CHARS ? mb_substr($t, 0, self::TEASER_CHARS) . '…' : $t;
+    }
+
+    private static function nextAction(string $mode, int $locked): ?string
+    {
+        if ($locked === 0) {
+            return null;
+        }
+        return $mode === UnlockService::ONE
+            ? 'まだレビューしていない作品に1件書くと、古い順にもう1件読めます。'
+            : 'チームのだれかが、ほかの作品にレビューを1件書くと、届いたレビューがすべて読めます。';
+    }
+}

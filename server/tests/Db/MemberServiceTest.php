@@ -14,10 +14,13 @@ use Fbp\Mail\UnavailableMailer;
 use Fbp\Repository\InviteRepository;
 use Fbp\Repository\ProjectRepository;
 use Fbp\Repository\RateLimitRepository;
+use Fbp\Repository\SettingsRepository;
+use Fbp\Repository\UnlockRepository;
 use Fbp\Repository\UserRepository;
 use Fbp\Service\MemberService;
 use Fbp\Service\ProjectService;
 use Fbp\Service\RateLimiter;
+use Fbp\Service\UnlockService;
 use Fbp\Support\Clock;
 use Fbp\Support\Config;
 
@@ -47,6 +50,7 @@ final class MemberServiceTest extends DbTestCase
             new Config(['app' => ['url' => 'http://localhost:8080'], 'limits' => ['invites_per_day' => 3]]),
             $clock,
             new RateLimiter(new RateLimitRepository($this->pdo), $clock),
+            new UnlockService(new UnlockRepository($this->pdo), new SettingsRepository($this->pdo)),
         );
     }
 
