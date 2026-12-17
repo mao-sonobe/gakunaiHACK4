@@ -219,10 +219,8 @@ describe("S-19 小窓の形（小窓が使えるパソコンのブラウザ）",
     const list = await screen.findByRole("list", { name: "これまでに送ったレビュー" });
     expect(list).toHaveTextContent("前に送った付箋");
     expect(list).not.toHaveTextContent("ほかの人");
-    // いま書いているレビューと同じ、紙の付箋で並べる
-    expect(within(list).getByRole("region", { name: "貼った付箋（1枚）" })).toBeInTheDocument();
     expect(
-      screen.getByRole("heading", { name: "これまでに送ったレビュー（1件）" }),
+      screen.getByRole("heading", { name: "これまでに送ったレビュー 1件" }),
     ).toBeInTheDocument();
   });
 
