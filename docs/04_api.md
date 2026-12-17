@@ -25,7 +25,7 @@
 失敗：
 
 ```json
-{ "error": { "code": "validation_failed", "message": "入力内容を確認してください", "fields": { "one_fix": "20字以上で書いてください" } } }
+{ "error": { "code": "validation_failed", "message": "入力内容を確認してください", "fields": { "pins": "付箋を1枚以上貼ってから送ってください" } } }
 ```
 
 | HTTP | code | 意味 |
@@ -252,7 +252,7 @@
 
 ### GET /reviews/{id}
 
-書いた本人だけが見られます。レビューの中身と付箋のほかに、画面の案内に使う`rules`（`one_fix_min`は「1つ直すなら」の最低の文字数、`edit_hours`は提出してから直せる時間）を返します。
+書いた本人だけが見られます。レビューの中身と付箋のほかに、画面の案内に使う`rules`（`edit_hours`は提出してから直せる時間）を返します。
 
 ### POST /reviews/{id}/pins
 
@@ -285,7 +285,7 @@
 
 ### POST /reviews/{id}/submit
 
-- `one_fix`が20字以上、`stuck_point`と`good_point`のどちらかが1字以上
+- 付箋が1枚以上あること。なければ422（`fields.pins`）。文章の欄（`one_fix`など）は求めない（[08_business_rules.md](08_business_rules.md)の1.1）
 - 自分の作品ならエラー（403）
 - 提出すると、次を1つのトランザクションで行います
   1. `status=submitted`、`submitted_at`、`editable_until`を入れる
@@ -321,7 +321,7 @@
 - `PATCH /admin/projects/{id}`：`{ "visibility": "private" }`で非公開、`"public"`で戻す
 - `GET /admin/settings`：画面から変えられる設定と、いまの値。1件：`key`、`value`、`type`（`int`、`bool`、`enum`）、`label`、`min`、`max`、`options`
 - `PATCH /admin/settings`：`{ "unlock.mode": "one_for_one", "review.edit_hours": 48 }`のようにまとめて送る。1つでも誤りがあれば何も変えずに422（`fields`にキーごとの理由）
-  - 変えられるのは`unlock.mode`、`unlock.alumni_counts`、`review.min_one_fix_chars`、`review.edit_hours`、`ai.daily_limit_per_project`、`tracking.retention_days`、`reminder.days_since_update`、`mcp.per_minute`。範囲は`AdminManageService::SETTINGS`
+  - 変えられるのは`unlock.mode`、`unlock.alumni_counts`、`review.edit_hours`、`ai.daily_limit_per_project`、`tracking.retention_days`、`reminder.days_since_update`、`mcp.per_minute`。範囲は`AdminManageService::SETTINGS`
   - `unlock.exempt_roles`と`ai.model`は、間違えたときの影響が大きいので画面からは変えない
 
 ### PUT・DELETE /reviews/{id}/helpful、PATCH /reviews/{id}/author-status

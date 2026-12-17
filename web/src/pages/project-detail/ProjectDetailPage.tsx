@@ -7,7 +7,8 @@ import { Thumbnail } from "../../components/Thumbnail";
 import { UpdateTimeline } from "../../features/improve/UpdateTimeline";
 import { useProject } from "../../features/projects/useProjects";
 import { useVisitorReviews } from "../../features/reviews/useReviews";
-import { frameUrl } from "../../features/overlay/frame";
+import { canTry } from "../../features/overlay/frame";
+import { canUseMiniWindow } from "../../features/overlay/miniWindow";
 import { WidgetReviewButton } from "../../features/widget/WidgetReviewButton";
 import { originLabels } from "../../lib/labels";
 import { NotFoundPage } from "../not-found/NotFoundPage";
@@ -62,7 +63,7 @@ export function ProjectDetailPage() {
 
         <div className="flex flex-col gap-6 lg:col-start-2">
           <Voices project={p} />
-          {!p.my_role && (p.widget_connected || frameUrl(p.deploy_url)) && (
+          {!p.my_role && (p.widget_connected || canTry(p.deploy_url)) && (
             <div className="flex flex-wrap gap-x-5">
               <ProjectLinks project={p} />
             </div>
@@ -160,17 +161,19 @@ function OwnerActions({ project: p }: { project: ProjectDetail }) {
 }
 
 function ReviewActions({ project: p }: { project: ProjectDetail }) {
-  const form = (
-    <Link
-      to={`/projects/${p.slug}/review`}
-      className={`btn min-h-[50px] ${p.widget_connected ? "btn-outline" : "btn-brand"}`}
-    >
-      フォームでレビューする
-    </Link>
-  );
-
-  // ウィジェットのない作品は、枠の中に出して上から付箋を貼ってもらう
-  if (!p.widget_connected && frameUrl(p.deploy_url)) {
+  // ウィジェットのつながった作品は、作品の上に出るバーで付箋を貼る
+  if (p.widget_connected) {
+    return (
+      <div className="card flex flex-col gap-2.5 p-[19px]">
+        <WidgetReviewButton slug={p.slug} />
+        <p className="text-hint text-gray-600">
+          作品が新しいタブで開きます。使いながら、気になった場所に付箋を貼れます。
+        </p>
+      </div>
+    );
+  }
+  // ほかの作品は、上から付箋を貼る（小窓が使えるパソコンのブラウザは小窓、ほかは枠の中）
+  if (canTry(p.deploy_url)) {
     return (
       <div className="card flex flex-col gap-2.5 p-[19px]">
         <Link to={`/projects/${p.slug}/try`} className="btn btn-brand min-h-[49px] text-base">
@@ -178,32 +181,17 @@ function ReviewActions({ project: p }: { project: ProjectDetail }) {
           使ってレビューする
         </Link>
         <p className="text-hint text-gray-600">
-          作品が画面いっぱいに開きます。使いながら、気になった場所に付箋を貼れます。
-        </p>
-        <Link to={`/projects/${p.slug}/review`} className="btn btn-outline min-h-[50px]">
-          フォームでレビューする
-        </Link>
-      </div>
-    );
-  }
-  if (!p.widget_connected) {
-    return (
-      <div className="card flex flex-col gap-2.5 p-[19px]">
-        <ProjectLinks project={p} main />
-        {form}
-        <p className="text-hint text-gray-600">
-          作品を使ってみてから書いてください。レビューを書くと、自分の作品に届いたレビューが読めるようになります。
+          {canUseMiniWindow()
+            ? "作品が新しいタブで開き、レビューの小窓が上に浮かびます。使いながら、気になったことを付箋に書けます。"
+            : "作品が画面いっぱいに開きます。使いながら、気になった場所に付箋を貼れます。"}
         </p>
       </div>
     );
   }
   return (
     <div className="card flex flex-col gap-2.5 p-[19px]">
-      <WidgetReviewButton slug={p.slug} />
-      <p className="text-hint text-gray-600">
-        作品が新しいタブで開きます。使いながら、気になった場所に付箋を貼れます。
-      </p>
-      {form}
+      <ProjectLinks project={p} main />
+      <p className="text-hint text-gray-600">この作品のURLでは、付箋を貼れません。</p>
     </div>
   );
 }

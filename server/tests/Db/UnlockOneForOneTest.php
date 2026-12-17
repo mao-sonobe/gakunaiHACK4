@@ -57,4 +57,20 @@ final class UnlockOneForOneTest extends ReviewTestCase
         self::assertArrayNotHasKey('reviewer', $item);
         self::assertSame('まだレビューしていない作品に1件書くと、古い順にもう1件読めます。', $this->service()->listForProject($a, $author)['meta']['unlock']['next_action']);
     }
+
+    public function test付箋だけのレビューは1枚目の付箋の冒頭をぼかして出す(): void
+    {
+        $this->mode('one_for_one');
+        $author = $this->user('Author');
+        $a = $this->project('a', [$author]);
+        $r = $this->user('R');
+        $svc = $this->service();
+        $draft = $svc->startDraft($a, $r);
+        $this->pin((int)$draft['id'], '保存ボタンを押したあと、保存できたか分かりませんでした');
+        $svc->submit((int)$draft['id'], $r);
+        $item = $svc->listForProject($a, $author)['data'][0];
+        self::assertTrue($item['locked']);
+        self::assertSame('保存ボタンを押したあと、保存できたか分か…', $item['teaser']);
+        self::assertArrayNotHasKey('pins', $item);
+    }
 }

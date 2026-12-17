@@ -1,0 +1,183 @@
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { MyReview, WriterPin } from "../src/api/types";
+import { canTry } from "../src/features/overlay/frame";
+import { mockFetch, renderAt, sampleUser } from "./helpers";
+
+const loggedIn = () => ({ status: 200, body: { data: { user: sampleUser, csrf_token: "t" } } });
+const pin: WriterPin = {
+  id: "7",
+  page_path: "/",
+  comment: "文字が小さい",
+  screenshot_url: null,
+  page_x: 100,
+  page_y: 50,
+  viewport_w: 400,
+  viewport_h: 225,
+};
+const draft = (pins: WriterPin[]): MyReview => ({
+  id: "120",
+  project_id: "12",
+  project: {
+    slug: "ofukuro",
+    title: "おふくろの味",
+    deploy_url: "http://ofukuro.example.app",
+    thumbnail_url: null,
+  },
+  status: "draft",
+  one_fix: "",
+  stuck_point: "",
+  good_point: "",
+  free_text: "",
+  is_anonymous: false,
+  submitted_at: null,
+  editable_until: null,
+  pins,
+});
+
+/** 小窓の代わり。中身は別の document に出る */
+function fakeMiniWindow() {
+  // 名前の計算に window が要るので、iframe の document を使う
+  const frame = document.createElement("iframe");
+  document.body.appendChild(frame);
+  const doc = frame.contentDocument!;
+  const view = frame.contentWindow as unknown as typeof window;
+  vi.spyOn(view.HTMLElement.prototype, "getBoundingClientRect").mockReturnValue(
+    new DOMRect(0, 0, 400, 225),
+  );
+  vi.spyOn(view.HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
+  const pip = {
+    document: doc,
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+    close: vi.fn(),
+  };
+  vi.stubGlobal("documentPictureInPicture", { requestWindow: vi.fn(async () => pip) });
+  return pip;
+}
+
+/** 共有で選ばれたもの（タブなら browser） */
+function fakeShare(surface: string) {
+  const track = {
+    stop: vi.fn(),
+    addEventListener: vi.fn(),
+    getSettings: () => ({ displaySurface: surface }),
+  };
+  const stream = { getVideoTracks: () => [track], getTracks: () => [track] };
+  const getDisplayMedia = vi.fn(async () => stream);
+  Object.defineProperty(navigator, "mediaDevices", {
+    value: { getDisplayMedia },
+    configurable: true,
+  });
+  return { track, getDisplayMedia };
+}
+
+beforeEach(() => {
+  // jsdom は canvas を描けないので、写真なしで付箋を残す道を通す
+  vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
+});
+afterEach(() => {
+  vi.restoreAllMocks();
+  Reflect.deleteProperty(navigator, "mediaDevices");
+});
+
+describe("S-19 小窓の形（小窓が使えるパソコンのブラウザ）", () => {
+  it("作品のタブを共有し、映った画面を押した場所に付箋を貼る。仕上げると付箋を見直す画面へ進む", async () => {
+    const pip = fakeMiniWindow();
+    const { getDisplayMedia } = fakeShare("browser");
+    let pins: WriterPin[] = [];
+    const calls = mockFetch({
+      "GET /auth/me": loggedIn,
+      "POST /projects/ofukuro/reviews": () => ({ status: 201, body: { data: draft([]) } }),
+      "GET /reviews/120": () => ({ status: 200, body: { data: draft(pins) } }),
+      "POST /reviews/120/pins": () => {
+        pins = [pin];
+        return { status: 201, body: { data: { id: "7" } } };
+      },
+    });
+    const router = renderAt("/projects/ofukuro/try");
+    expect(screen.queryByTitle("おふくろの味の画面")).not.toBeInTheDocument();
+    await userEvent.click(await screen.findByRole("button", { name: "小窓でレビューを始める" }));
+    expect(await screen.findByRole("status")).toHaveTextContent("小窓でレビューしています");
+
+    const mini = within(pip.document.body);
+    expect(mini.getByRole("link", { name: /作品を新しいタブで開く/ })).toHaveAttribute(
+      "href",
+      "http://ofukuro.example.app",
+    );
+    fireEvent.click(mini.getByRole("button", { name: /作品のタブを共有する/ }));
+    const screenButton = await mini.findByRole("button", { name: /作品の画面/ });
+    expect(getDisplayMedia).toHaveBeenCalledWith(
+      expect.objectContaining({ selfBrowserSurface: "exclude", audio: false }),
+    );
+
+    fireEvent.click(screenButton, { clientX: 100, clientY: 50, detail: 1 });
+    fireEvent.change(await mini.findByLabelText(/気になったこと/), {
+      target: { value: "文字が小さい" },
+    });
+    fireEvent.click(mini.getByRole("button", { name: "貼る" }));
+    expect(await mini.findByRole("region", { name: "貼った付箋（1枚）" })).toBeInTheDocument();
+    const sent = calls.find((c) => c.key === "POST /reviews/120/pins");
+    expect(JSON.parse(String(sent?.init?.body))).toEqual({
+      comment: "文字が小さい",
+      page_path: "/",
+      page_xy: [100, 50],
+      viewport: [400, 225],
+    });
+
+    fireEvent.click(mini.getByRole("button", { name: "レビューを仕上げる（付箋1枚）" }));
+    await waitFor(() => expect(router.state.location.pathname).toBe("/reviews/120/edit"));
+    expect(pip.close).toHaveBeenCalled();
+  });
+
+  it("タブ以外を共有したら、すぐ止めて選び直してもらう", async () => {
+    const pip = fakeMiniWindow();
+    const { track } = fakeShare("monitor");
+    mockFetch({
+      "GET /auth/me": loggedIn,
+      "POST /projects/ofukuro/reviews": () => ({ status: 201, body: { data: draft([]) } }),
+      "GET /reviews/120": () => ({ status: 200, body: { data: draft([]) } }),
+    });
+    renderAt("/projects/ofukuro/try");
+    await userEvent.click(await screen.findByRole("button", { name: "小窓でレビューを始める" }));
+    const mini = within(pip.document.body);
+    fireEvent.click(mini.getByRole("button", { name: /作品のタブを共有する/ }));
+    expect(await mini.findByText(/作品のタブを選んでください/)).toBeInTheDocument();
+    expect(track.stop).toHaveBeenCalled();
+    expect(mini.queryByRole("button", { name: /作品の画面/ })).not.toBeInTheDocument();
+  });
+
+  it("タブを共有しなくても、場所なしの付箋を書ける", async () => {
+    const pip = fakeMiniWindow();
+    const calls = mockFetch({
+      "GET /auth/me": loggedIn,
+      "POST /projects/ofukuro/reviews": () => ({ status: 201, body: { data: draft([]) } }),
+      "GET /reviews/120": () => ({ status: 200, body: { data: draft([]) } }),
+      "POST /reviews/120/pins": () => ({ status: 201, body: { data: { id: "7" } } }),
+    });
+    renderAt("/projects/ofukuro/try");
+    await userEvent.click(await screen.findByRole("button", { name: "小窓でレビューを始める" }));
+    const mini = within(pip.document.body);
+    fireEvent.click(mini.getByRole("button", { name: "付箋を書く" }));
+    expect(mini.getByText("場所なし")).toBeInTheDocument();
+    fireEvent.change(mini.getByLabelText(/気になったこと/), {
+      target: { value: "読み込みが遅い" },
+    });
+    fireEvent.click(mini.getByRole("button", { name: "貼る" }));
+    await waitFor(() => expect(calls.some((c) => c.key === "POST /reviews/120/pins")).toBe(true));
+    const sent = calls.find((c) => c.key === "POST /reviews/120/pins");
+    expect(JSON.parse(String(sent?.init?.body))).toEqual({
+      comment: "読み込みが遅い",
+      page_path: "/",
+      page_xy: [0, 0],
+      viewport: [0, 0],
+    });
+  });
+
+  it("httpとhttpsの作品なら、どのブラウザでも使ってレビューできる", () => {
+    expect(canTry("http://ofukuro.example.app")).toBe(true);
+    expect(canTry("https://ofukuro.example.app")).toBe(true);
+    expect(canTry("ftp://ofukuro.example.app")).toBe(false);
+  });
+});

@@ -38,7 +38,8 @@ final class ReviewPresenter
                     'id' => (string)$id,
                     'locked' => true,
                     'submitted_at' => Time::iso($r['submitted_at']),
-                    'teaser' => self::teaser($r['one_fix']),
+                    // 付箋だけのレビューは、1枚目の付箋の冒頭を出す（docs/08_business_rules.mdの1.5）
+                    'teaser' => self::teaser(trim((string)$r['one_fix']) !== '' ? $r['one_fix'] : ($pins[$id][0]['comment'] ?? '')),
                     'pin_count' => count($pins[$id] ?? []),
                 ];
                 continue;

@@ -151,19 +151,46 @@ describe("S-19 上から付箋を貼る", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("自分の作品はレビューできません");
   });
 
-  it.each(["/projects/ofukuro/try", "/projects/ofukuro/review"])(
-    "StrictModeでも先へ進み、下書きは1回だけ作る（%s）",
-    async (path) => {
-      const calls = mockFetch({
-        "GET /auth/me": loggedIn,
-        "POST /projects/ofukuro/reviews": () => ({ status: 201, body: { data: draft([]) } }),
-        "GET /reviews/120": () => ({ status: 200, body: { data: draft([]) } }),
-      });
-      renderAt(path, { strict: true });
-      await waitFor(() => expect(calls.some((c) => c.key === "GET /reviews/120")).toBe(true));
-      expect(calls.filter((c) => c.key === "POST /projects/ofukuro/reviews")).toHaveLength(1);
-    },
-  );
+  it("StrictModeでも先へ進み、下書きは1回だけ作る。前のフォームの入口も使ってレビューする画面へ移る", async () => {
+    const calls = mockFetch({
+      "GET /auth/me": loggedIn,
+      "POST /projects/ofukuro/reviews": () => ({ status: 201, body: { data: draft([]) } }),
+      "GET /reviews/120": () => ({ status: 200, body: { data: draft([]) } }),
+    });
+    const router = renderAt("/projects/ofukuro/review", { strict: true });
+    await waitFor(() => expect(calls.some((c) => c.key === "GET /reviews/120")).toBe(true));
+    expect(router.state.location.pathname).toBe("/projects/ofukuro/try");
+    expect(calls.filter((c) => c.key === "POST /projects/ofukuro/reviews")).toHaveLength(1);
+  });
+
+  it("枠に出せない作品でも、サイトを開いて場所なしの付箋を書ける", async () => {
+    const http = {
+      ...draft([]),
+      project: { ...draft([]).project!, deploy_url: "http://a.example/" },
+    };
+    const calls = mockFetch({
+      "GET /auth/me": loggedIn,
+      "POST /projects/ofukuro/reviews": () => ({ status: 201, body: { data: http } }),
+      "GET /reviews/120": () => ({ status: 200, body: { data: http } }),
+      "POST /reviews/120/pins": () => ({ status: 201, body: { data: { ...pin, id: "9" } } }),
+    });
+    renderAt("/projects/ofukuro/try");
+    expect(await screen.findByText(/この作品はここに出せません/)).toBeInTheDocument();
+    expect(screen.queryByTitle(/の画面$/)).toBeNull();
+    expect(screen.queryByRole("button", { name: "付箋を貼る" })).toBeNull();
+    expect(screen.getAllByRole("link", { name: /作品のサイトを開く/ })[0]).toHaveAttribute(
+      "href",
+      "http://a.example/",
+    );
+    const user = userEvent.setup();
+    await user.type(screen.getByLabelText("気になったこと"), "読み込みが遅い");
+    await user.click(screen.getByRole("button", { name: "貼る" }));
+    await waitFor(() => expect(calls.some((c) => c.key === "POST /reviews/120/pins")).toBe(true));
+    const sent = JSON.parse(
+      String(calls.find((c) => c.key === "POST /reviews/120/pins")?.init?.body),
+    );
+    expect(sent).toMatchObject({ comment: "読み込みが遅い", page_xy: [0, 0], viewport: [0, 0] });
+  });
 
   it("枠に出せるURLにする", () => {
     expect(frameUrl("http://a.example/")).toBeNull();
@@ -182,7 +209,7 @@ describe("S-19 上から付箋を貼る", () => {
   });
 });
 
-describe("S-09 貼った付箋を整える", () => {
+describe("S-09 付箋を見直して整える", () => {
   it("はがす、1つ上へ移す", async () => {
     const second: WriterPin = { ...pin, id: "8", comment: "色がよい" };
     let pins = [pin, second];
@@ -190,7 +217,7 @@ describe("S-09 貼った付箋を整える", () => {
       "GET /auth/me": loggedIn,
       "GET /reviews/120": () => ({
         status: 200,
-        body: { data: { ...draft(pins), rules: { one_fix_min: 20, edit_hours: 24 } } },
+        body: { data: { ...draft(pins), rules: { edit_hours: 24 } } },
       }),
       "PUT /reviews/120/pins/order": () => {
         pins = [second, pin];
@@ -202,8 +229,9 @@ describe("S-09 貼った付箋を整える", () => {
       },
     });
     renderAt("/reviews/120/edit");
-    expect(await screen.findByText("0字（20字以上）")).toBeInTheDocument();
-    expect(screen.getByText("提出してから24時間は編集できます。")).toBeInTheDocument();
+    expect(
+      await screen.findByText("送ってから24時間は、匿名にするかを変えられます。"),
+    ).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "付箋2を1つ上へ" }));
     await waitFor(() => expect(screen.getAllByRole("listitem")[0]).toHaveTextContent("色がよい"));
     const put = calls.find((c) => c.key === "PUT /reviews/120/pins/order");

@@ -2,6 +2,7 @@ import { useState } from "react";
 import type { WriterPin } from "../../api/types";
 import { FormAlert } from "../../components/FormAlert";
 import { Icon } from "../../components/Icon";
+import { StickyPaper } from "../../components/StickyPaper";
 import { PinNumber } from "../../components/Thumbnail";
 import { formMessage } from "../../lib/errors";
 import { useOverlayPins } from "../overlay/useOverlayPins";
@@ -22,7 +23,7 @@ interface Props {
   editable: boolean;
 }
 
-/** レビューの入力の横に出す、貼った付箋（S-09） */
+/** 貼った付箋を、紙の付箋で並べる（S-09 付箋を見直して送る、S-19 の小窓） */
 export function PinList({ reviewId, pins, editable }: Props) {
   const { remove, reorder } = useOverlayPins(reviewId);
   const [dragging, setDragging] = useState<number | null>(null);
@@ -45,7 +46,7 @@ export function PinList({ reviewId, pins, editable }: Props) {
           )}
         </span>
       </h2>
-      <ol className="mt-[9px] flex flex-col gap-2">
+      <ol className="mt-3 flex flex-col gap-3">
         {pins.map((pin, i) => (
           <li
             key={pin.id}
@@ -61,45 +62,45 @@ export function PinList({ reviewId, pins, editable }: Props) {
               setDragging(null);
             }}
             onDragEnd={() => setDragging(null)}
-            className={`group flex min-h-[81px] items-start gap-2.5 rounded-lg bg-note-pale pb-2 pl-2.5 pr-[9px] pt-[9px] ${
-              sortable ? "cursor-grab" : ""
-            } ${dragging === i ? "opacity-50" : ""}`}
+            className={`${sortable ? "cursor-grab" : ""} ${dragging === i ? "opacity-50" : ""}`}
           >
-            <PinNumber n={i + 1} />
-            <div className="min-w-0 flex-1">
-              <code className="block truncate font-mono text-[13px] font-normal leading-5 text-gray-600">
-                {pin.page_path}
-              </code>
-              <p className="whitespace-pre-wrap break-words text-sm leading-[22px]">
-                {pin.comment}
-              </p>
-              <PinPlace pin={pin} n={i + 1} />
-            </div>
-            {editable && (
-              <div className="flex shrink-0 flex-col items-center">
-                <button
-                  type="button"
-                  aria-label={`付箋${i + 1}をはがす`}
-                  disabled={busy}
-                  onClick={() => remove.mutate(pin.id)}
-                  className="flex h-11 w-9 items-center justify-center rounded hover:bg-note-light disabled:opacity-50"
-                >
-                  <Icon name="close" />
-                </button>
-                {i > 0 && (
-                  // ドラッグできない、スマートフォンとキーボードのため
+            <StickyPaper sheetClassName="flex min-h-[96px] items-start gap-2.5 py-3 pl-3.5 pr-2">
+              <PinNumber n={i + 1} />
+              <div className="min-w-0 flex-1">
+                <code className="paper-sub block truncate font-mono text-[13px] font-medium leading-5">
+                  {pin.page_path}
+                </code>
+                <p className="whitespace-pre-wrap break-words font-medium leading-6">
+                  {pin.comment}
+                </p>
+                <PinPlace pin={pin} n={i + 1} />
+              </div>
+              {editable && (
+                <div className="flex shrink-0 flex-col items-center">
                   <button
                     type="button"
-                    aria-label={`付箋${i + 1}を1つ上へ`}
+                    aria-label={`付箋${i + 1}をはがす`}
                     disabled={busy}
-                    onClick={() => moveTo(i, i - 1)}
-                    className="sr-only rotate-180 focus:not-sr-only focus:flex focus:h-9 focus:w-9 focus:items-center focus:justify-center [@media(pointer:coarse)]:not-sr-only [@media(pointer:coarse)]:flex [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:w-9 [@media(pointer:coarse)]:items-center [@media(pointer:coarse)]:justify-center"
+                    onClick={() => remove.mutate(pin.id)}
+                    className="flex h-11 w-9 items-center justify-center rounded hover:bg-white/40 disabled:opacity-50"
                   >
-                    <Icon name="chevronDown" />
+                    <Icon name="close" />
                   </button>
-                )}
-              </div>
-            )}
+                  {i > 0 && (
+                    // ドラッグできない、スマートフォンとキーボードのため
+                    <button
+                      type="button"
+                      aria-label={`付箋${i + 1}を1つ上へ`}
+                      disabled={busy}
+                      onClick={() => moveTo(i, i - 1)}
+                      className="sr-only rotate-180 focus:not-sr-only focus:flex focus:h-9 focus:w-9 focus:items-center focus:justify-center [@media(pointer:coarse)]:not-sr-only [@media(pointer:coarse)]:flex [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:w-9 [@media(pointer:coarse)]:items-center [@media(pointer:coarse)]:justify-center"
+                    >
+                      <Icon name="chevronDown" />
+                    </button>
+                  )}
+                </div>
+              )}
+            </StickyPaper>
           </li>
         ))}
       </ol>

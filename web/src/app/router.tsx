@@ -1,4 +1,4 @@
-import { createBrowserRouter, type RouteObject } from "react-router-dom";
+import { createBrowserRouter, Navigate, useParams, type RouteObject } from "react-router-dom";
 import { DeployGuidePage } from "../pages/guide/DeployGuidePage";
 import { HomePage } from "../pages/home/HomePage";
 import { LoginPage } from "../pages/login/LoginPage";
@@ -12,7 +12,6 @@ import { NotificationsPage } from "../pages/notifications/NotificationsPage";
 import { ProjectDetailPage } from "../pages/project-detail/ProjectDetailPage";
 import { ProjectFormPage } from "../pages/project-form/ProjectFormPage";
 import { ReviewFormPage } from "../pages/review-form/ReviewFormPage";
-import { ReviewStartPage } from "../pages/review-form/ReviewStartPage";
 import { TryPage } from "../pages/try/TryPage";
 import { SuggestionPage } from "../pages/suggestion/SuggestionPage";
 import { UpdateLogFormPage } from "../pages/update-log-form/UpdateLogFormPage";
@@ -21,6 +20,11 @@ import { RegisterPage } from "../pages/register/RegisterPage";
 import { FocusLayout } from "./FocusLayout";
 import { Layout } from "./Layout";
 import { RequireAuth } from "./RequireAuth";
+
+function ToTry() {
+  const { slug = "" } = useParams();
+  return <Navigate to={`/projects/${slug}/try`} replace />;
+}
 
 // 画面一覧は docs/05_screens.md の1章
 export const routes: RouteObject[] = [
@@ -95,14 +99,8 @@ export const routes: RouteObject[] = [
           </RequireAuth>
         ),
       },
-      {
-        path: "/projects/:slug/review",
-        element: (
-          <RequireAuth>
-            <ReviewStartPage />
-          </RequireAuth>
-        ),
-      },
+      // 前のフォームの入口。レビューは付箋だけになったので、使ってレビューする画面へ移す
+      { path: "/projects/:slug/review", element: <ToTry /> },
       {
         path: "/projects/:slug/suggestions/:id",
         element: (

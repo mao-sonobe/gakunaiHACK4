@@ -13,3 +13,11 @@ export function frameUrl(deployUrl: string): string | null {
   if (url.hostname.endsWith(".streamlit.app")) url.searchParams.set("embed", "true");
   return url.toString();
 }
+
+/**
+ * S-19 で付箋を貼れるか。小窓の形なら作品を新しいタブで開き、枠に出せない作品でも、
+ * 場所なしの付箋なら書けるので、httpとhttpsの作品はどれも使える
+ */
+export function canTry(deployUrl: string): boolean {
+  return /^https?:\/\//.test(deployUrl);
+}

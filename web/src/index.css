@@ -39,6 +39,22 @@ h3 {
   .note {
     @apply rounded-lg bg-note-pale px-3.5 py-3;
   }
+  /* 紙の付箋（Figmaの「付箋の紙」）。外側の影と、縁が少しゆがんだ紙の2枚で作る */
+  .paper {
+    filter: drop-shadow(0 3px 4px rgb(0 0 0 / 0.22));
+  }
+  .paper > .paper-sheet {
+    clip-path: polygon(0 0, 100% 0, 99.2% 32%, 98.6% 68%, 99.6% 100%, 62% 99.1%, 0 100%);
+    background: linear-gradient(90deg, #ffdd55, #ffe16c 50%, #ffdf62);
+    @apply text-[#1c1b19];
+  }
+  .paper-green > .paper-sheet {
+    background: linear-gradient(90deg, #a4d58a, #b4df9c 50%, #abd992);
+  }
+  /* 紙の上の補足の文字 */
+  .paper-sub {
+    @apply text-[#4d4a45];
+  }
   .btn {
     @apply inline-flex min-h-[46px] items-center justify-center gap-2 rounded px-4 py-2 text-center text-md font-bold transition-colors disabled:cursor-not-allowed disabled:opacity-50;
   }

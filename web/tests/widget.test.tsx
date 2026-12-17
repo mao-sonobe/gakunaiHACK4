@@ -254,7 +254,8 @@ describe("使ってレビューする", () => {
       }),
     });
     renderAt("/projects/ofukuro");
-    expect(await screen.findByRole("link", { name: "フォームでレビューする" })).toBeInTheDocument();
+    // ウィジェットのない作品は、上から付箋を貼る画面へのリンクになる
+    expect(await screen.findByRole("link", { name: "使ってレビューする" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "使ってレビューする" })).toBeNull();
   });
 });

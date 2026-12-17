@@ -43,7 +43,6 @@ final class ReviewService
     public function show(int $id, array $user): array
     {
         return $this->presenter->forWriter($this->ownReview($id, $user)) + ['rules' => [
-            'one_fix_min' => (int)$this->settings->get('review.min_one_fix_chars', 20),
             'edit_hours' => (int)$this->settings->get('review.edit_hours', 24),
         ]];
     }
@@ -60,10 +59,6 @@ final class ReviewService
             throw HttpException::notFound();
         }
         $fields = $this->validateFields($b);
-        // 提出後に必須の項目を消されないよう、提出済みなら、書き込む前に変えたあとの形で同じ検証をかける
-        if ($r['status'] === 'submitted') {
-            $this->validateForSubmit($fields + $r);
-        }
         $this->reviews->updateFields($id, $fields);
         return $this->presenter->forWriter($this->reviews->findById($id) ?? throw HttpException::notFound());
     }
@@ -98,7 +93,7 @@ final class ReviewService
             if ($this->projects->memberRole($projectId, (int)$user['id']) !== null) {
                 throw HttpException::forbidden('自分の作品にはレビューを書けません');
             }
-            $this->validateForSubmit($r);
+            $this->validateForSubmit($id);
             $max = $this->config->int('limits.review_submit_per_day');
             $since = $this->clock->now()->modify('-1 day')->format('Y-m-d H:i:s.v');
             if ($this->reviews->countSubmittedSince((int)$user['id'], $since) >= $max) {
@@ -241,19 +236,14 @@ final class ReviewService
         return $fields;
     }
 
-    /** one_fixが決まった字数以上、stuck_pointとgood_pointのどちらかが1字以上 @param array<string, mixed> $r */
-    private function validateForSubmit(array $r): void
+    /**
+     * レビューは付箋で書く（docs/08_business_rules.mdの1.1）。付箋が1枚もなければ提出できない。
+     * one_fixなどの文章の欄は、前に書かれたレビューを読むために残しているだけで、求めない
+     */
+    private function validateForSubmit(int $id): void
     {
-        $min = (int)$this->settings->get('review.min_one_fix_chars', 20);
-        $errors = [];
-        if (mb_strlen(trim((string)$r['one_fix'])) < $min) {
-            $errors['one_fix'] = "{$min}字以上で書いてください";
-        }
-        if (trim((string)$r['stuck_point']) === '' && trim((string)$r['good_point']) === '') {
-            $errors['stuck_point'] = '詰まったところか良かったところの、どちらかを書いてください';
-        }
-        if ($errors !== []) {
-            throw HttpException::validation($errors);
+        if (($this->reviews->pinsFor([$id])[$id] ?? []) === []) {
+            throw HttpException::validation(['pins' => '付箋を1枚以上貼ってから送ってください']);
         }
     }
 

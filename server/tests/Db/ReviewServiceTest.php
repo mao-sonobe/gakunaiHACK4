@@ -51,19 +51,14 @@ final class ReviewServiceTest extends ReviewTestCase
         self::assertSame(1, (int)(new ProjectRepository($this->pdo))->findBySlug($a)['review_count']);
     }
 
-    public function test提出後の編集が検証に落ちたら何も変わらない(): void
+    public function test提出後に文章の欄を空にしても付箋があれば保存できる(): void
     {
         $a = $this->project('a', [$this->user('Author')]);
         $r = $this->user('R');
         $id = (int)$this->review($a, $r);
-        $before = $this->service()->show($id, $r);
-        try {
-            $this->service()->update($id, $r, ['one_fix' => '', 'free_text' => '追記']);
-            self::fail('例外が出ませんでした');
-        } catch (HttpException $e) {
-            self::assertSame(422, $e->status);
-        }
-        self::assertSame($before, $this->service()->show($id, $r));
+        $out = $this->service()->update($id, $r, ['one_fix' => '', 'is_anonymous' => true]);
+        self::assertSame('', $out['one_fix']);
+        self::assertTrue($out['is_anonymous']);
     }
 
     public function test書いている間に非公開になった作品には提出できない(): void
@@ -108,20 +103,21 @@ final class ReviewServiceTest extends ReviewTestCase
         }
     }
 
-    public function test提出には1つ直すなら20字以上と良かった所か詰まった所が要る(): void
+    public function test提出には付箋が1枚以上要り文章の欄は要らない(): void
     {
         $a = $this->project('a', [$this->user('Author')]);
         $r = $this->user('R');
         $svc = $this->service();
         $draft = $svc->startDraft($a, $r);
-        $svc->update((int)$draft['id'], $r, ['one_fix' => '短い']);
         try {
             $svc->submit((int)$draft['id'], $r);
             self::fail('例外が出ませんでした');
         } catch (HttpException $e) {
             self::assertSame(422, $e->status);
-            self::assertSame(['one_fix', 'stuck_point'], array_keys($e->fields));
+            self::assertSame(['pins'], array_keys($e->fields));
         }
+        $this->pin((int)$draft['id']);
+        self::assertSame('submitted', $svc->submit((int)$draft['id'], $r)['status']);
     }
 
     public function test下書きは同じ作品で1つにまとまり他人には見えない(): void

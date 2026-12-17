@@ -1,24 +1,36 @@
-import { useEffect, useRef, useState, type FormEvent, type MouseEvent } from "react";
+import { useEffect, useRef, useState, type MouseEvent } from "react";
 import { Link, useParams } from "react-router-dom";
 import type { MyReview } from "../../api/types";
-import { Button } from "../../components/Button";
 import { FormAlert } from "../../components/FormAlert";
 import { Icon } from "../../components/Icon";
-import { PinNumber } from "../../components/Thumbnail";
+import { PushPin } from "../../components/StickyPaper";
 import { frameUrl } from "../../features/overlay/frame";
+import { canUseMiniWindow } from "../../features/overlay/miniWindow";
 import { useOverlayPins } from "../../features/overlay/useOverlayPins";
 import { useTabShot } from "../../features/overlay/useTabShot";
 import { pinRatio } from "../../features/reviews/PinPlace";
+import { StickyComposer } from "../../features/reviews/StickyComposer";
 import { useReview, useStartedReview } from "../../features/reviews/useReviews";
 import { formMessage } from "../../lib/errors";
+import { MiniReview } from "./MiniReview";
 
-/** S-19 作品を枠の中に出し、上から付箋を貼る。作品にスクリプトを入れていなくても使える */
+/**
+ * S-19 作品の上から付箋を貼る。作品にスクリプトを入れていなくても使える。
+ * 小窓が使えるパソコンのブラウザは小窓の形、ほかは作品を枠の中に出す形（docs/06_widget.md の1.1）。
+ * 枠に出せない作品でも、場所なしの付箋なら書ける
+ */
 export function TryPage() {
   const { slug = "" } = useParams();
   const { draft, error: startError } = useStartedReview(slug);
   const { data: review, error } = useReview(draft?.id);
 
-  if (review) return <Overlay review={review} slug={slug} />;
+  if (review) {
+    return canUseMiniWindow() ? (
+      <MiniReview review={review} slug={slug} />
+    ) : (
+      <Overlay review={review} slug={slug} />
+    );
+  }
   const failure = startError ?? error;
   return (
     <main className="flex min-h-screen flex-col items-start gap-4 bg-gray-50 p-6 font-sans leading-body text-ink">
@@ -52,9 +64,28 @@ function Overlay({ review, slug }: { review: MyReview; slug: string }) {
   const [pinning, setPinning] = useState(false);
   const [shooting, setShooting] = useState(false);
   const [spot, setSpot] = useState<Spot | null>(null);
+  // 場所を決めずに書いている付箋
+  const [free, setFree] = useState(!src);
   const [mobile, setMobile] = useState(false);
   // 同じ画面に続けて貼ることが多いので、前に書いた画面を残しておく
   const [pagePath, setPagePath] = useState("/");
+
+  const save = async (comment: string, at: Spot | null) => {
+    await add.mutateAsync({
+      comment,
+      page_path: pagePath,
+      page_xy: at ? [at.x, at.y] : [0, 0],
+      viewport: at ? at.viewport : [0, 0],
+      shot: at?.shot ?? null,
+    });
+  };
+  const composer = {
+    n: pins.length + 1,
+    pagePath,
+    onPagePath: setPagePath,
+    busy: add.isPending,
+    error: formMessage(add.error),
+  };
 
   const onPlace = async (e: MouseEvent) => {
     const box = area.current?.getBoundingClientRect();
@@ -110,7 +141,20 @@ function Overlay({ review, slug }: { review: MyReview; slug: string }) {
               className="h-full w-full border-0"
             />
           ) : (
-            <p className="p-6">この作品はここに出せません。新しいタブで開いてください。</p>
+            <div className="flex flex-col items-start gap-3 p-6">
+              <p>
+                この作品はここに出せません。作品のサイトを開いて使い、気になったことを付箋に書いてください。
+              </p>
+              <a
+                href={review.project?.deploy_url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="btn btn-outline"
+              >
+                作品のサイトを開く
+                <Icon name="external" size={14} />
+              </a>
+            </div>
           )}
           {pinning && (
             <div className={shooting ? "invisible" : ""}>
@@ -127,10 +171,10 @@ function Overlay({ review, slug }: { review: MyReview; slug: string }) {
                     <span
                       key={pin.id}
                       aria-hidden="true"
-                      className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2"
+                      className="pointer-events-none absolute -translate-x-1/2 -translate-y-full"
                       style={{ left: `${at.x * 100}%`, top: `${at.y * 100}%` }}
                     >
-                      <PinNumber n={i + 1} />
+                      <PushPin n={i + 1} />
                     </span>
                   )
                 );
@@ -139,62 +183,76 @@ function Overlay({ review, slug }: { review: MyReview; slug: string }) {
                 <PinForm
                   key={`${spot.x}-${spot.y}`}
                   spot={spot}
-                  n={pins.length + 1}
-                  pagePath={pagePath}
-                  onPagePath={setPagePath}
-                  busy={add.isPending}
-                  error={formMessage(add.error)}
+                  {...composer}
                   onCancel={() => setSpot(null)}
                   onSave={async (comment) => {
-                    await add.mutateAsync({
-                      comment,
-                      page_path: pagePath,
-                      page_xy: [spot.x, spot.y],
-                      viewport: spot.viewport,
-                      shot: spot.shot,
-                    });
+                    await save(comment, spot);
                     setSpot(null);
                   }}
                 />
               )}
             </div>
           )}
+          {free && !pinning && (
+            <div className="absolute inset-x-3 bottom-3 mx-auto max-w-sm">
+              <StickyComposer
+                key={pins.length}
+                noPlace
+                {...composer}
+                onCancel={() => setFree(false)}
+                onSave={async (comment) => {
+                  await save(comment, null);
+                  setFree(!src);
+                }}
+              />
+            </div>
+          )}
         </div>
       </div>
 
       <footer className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-gray-200 bg-white px-3 py-2">
-        <button
-          type="button"
-          aria-pressed={pinning}
-          onClick={() => {
-            setPinning(!pinning);
-            setSpot(null);
-          }}
-          className={`btn ${pinning ? "btn-ink" : "btn-brand"}`}
-        >
-          <Icon name="pin" />
-          {pinning ? "操作に戻る" : "付箋を貼る"}
-        </button>
-        <div role="group" aria-label="表示の大きさ" className="flex gap-1">
-          {[
-            { label: "パソコン", on: !mobile },
-            { label: "スマホ", on: mobile },
-          ].map(({ label, on }) => (
-            <button
-              key={label}
-              type="button"
-              aria-pressed={on}
-              onClick={() => {
-                setMobile(label === "スマホ");
-                setSpot(null);
-              }}
-              className={`btn min-h-11 px-3 text-sm ${on ? "btn-ink" : "btn-outline"}`}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-        {shot.supported && (
+        {src && (
+          <button
+            type="button"
+            aria-pressed={pinning}
+            onClick={() => {
+              setPinning(!pinning);
+              setSpot(null);
+              setFree(false);
+            }}
+            className={`btn ${pinning ? "btn-ink" : "btn-brand"}`}
+          >
+            <Icon name="pin" />
+            {pinning ? "操作に戻る" : "付箋を貼る"}
+          </button>
+        )}
+        {!pinning && !free && (
+          <button type="button" onClick={() => setFree(true)} className="btn btn-outline text-sm">
+            場所を決めずに書く
+          </button>
+        )}
+        {src && (
+          <div role="group" aria-label="表示の大きさ" className="flex gap-1">
+            {[
+              { label: "パソコン", on: !mobile },
+              { label: "スマホ", on: mobile },
+            ].map(({ label, on }) => (
+              <button
+                key={label}
+                type="button"
+                aria-pressed={on}
+                onClick={() => {
+                  setMobile(label === "スマホ");
+                  setSpot(null);
+                }}
+                className={`btn min-h-11 px-3 text-sm ${on ? "btn-ink" : "btn-outline"}`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        )}
+        {src && shot.supported && (
           <label className="flex min-h-11 items-center gap-2 text-sm">
             <input
               type="checkbox"
@@ -232,7 +290,7 @@ function Overlay({ review, slug }: { review: MyReview; slug: string }) {
           rel="noopener noreferrer"
           className="link flex sm:ml-auto min-h-11 items-center gap-1 text-sm"
         >
-          うまく動かないときは新しいタブで開く
+          作品のサイトを開く
           <Icon name="external" size={14} />
         </a>
       </footer>
@@ -251,8 +309,8 @@ interface PinFormProps {
   onCancel: () => void;
 }
 
-function PinForm({ spot, n, pagePath, onPagePath, busy, error, onSave, onCancel }: PinFormProps) {
-  const [comment, setComment] = useState("");
+/** 押した場所に押しピンを立て、その近くに付箋を書く欄を出す */
+function PinForm({ spot, ...props }: PinFormProps) {
   const [preview, setPreview] = useState<string | null>(null);
   useEffect(() => {
     if (!spot.shot) return;
@@ -261,60 +319,25 @@ function PinForm({ spot, n, pagePath, onPagePath, busy, error, onSave, onCancel 
     return () => URL.revokeObjectURL(url);
   }, [spot.shot]);
 
-  const onSubmit = async (e: FormEvent) => {
-    e.preventDefault();
-    try {
-      await onSave(comment);
-    } catch {
-      // エラーは error から出す
-    }
-  };
   // 下の方を押したときは、枠からはみ出さないよう上に出す
   const below = spot.y < spot.viewport[1] / 2;
   return (
     <>
       <span
         aria-hidden="true"
-        className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2"
+        className="pointer-events-none absolute -translate-x-1/2 -translate-y-full"
         style={{ left: spot.x, top: spot.y }}
       >
-        <PinNumber n={n} />
+        <PushPin n={props.n} />
       </span>
-      <form
-        onSubmit={(e) => void onSubmit(e)}
-        onKeyDown={(e) => e.key === "Escape" && onCancel()}
-        className="absolute flex w-72 max-w-[calc(100%-1rem)] flex-col gap-3 rounded bg-note-light p-4 shadow-lg"
+      <div
+        className="absolute flex w-72 max-w-[calc(100%-1rem)] flex-col gap-2"
         style={{
           left: `clamp(0.5rem, ${spot.x}px, max(0.5rem, calc(100% - 18.5rem)))`,
-          ...(below ? { top: spot.y + 20 } : { bottom: spot.viewport[1] - spot.y + 20 }),
+          ...(below ? { top: spot.y + 12 } : { bottom: spot.viewport[1] - spot.y + 40 }),
         }}
       >
-        <label className="flex flex-col gap-1 font-bold">
-          気になったこと
-          <textarea
-            autoFocus
-            required
-            maxLength={500}
-            rows={3}
-            value={comment}
-            onChange={(e) => setComment(e.target.value)}
-            className="field font-normal"
-          />
-        </label>
-        <label className="flex flex-col gap-1 text-sm font-bold">
-          画面
-          <span className="font-normal text-gray-600">
-            作品のURLの、ドメインのあとの部分（例：/recipes）。トップなら / のまま
-          </span>
-          <input
-            type="text"
-            inputMode="url"
-            maxLength={500}
-            value={pagePath}
-            onChange={(e) => onPagePath(e.target.value)}
-            className="field font-normal"
-          />
-        </label>
+        <StickyComposer {...props} />
         {preview && (
           <img
             src={preview}
@@ -322,16 +345,7 @@ function PinForm({ spot, n, pagePath, onPagePath, busy, error, onSave, onCancel 
             className="max-h-28 self-start rounded border border-gray-300"
           />
         )}
-        <FormAlert message={error} />
-        <div className="flex gap-2">
-          <Button type="submit" disabled={busy || comment.trim() === ""} className="flex-1 text-sm">
-            {busy ? "貼っています" : "貼る"}
-          </Button>
-          <Button type="button" variant="secondary" onClick={onCancel} className="text-sm">
-            やめる
-          </Button>
-        </div>
-      </form>
+      </div>
     </>
   );
 }

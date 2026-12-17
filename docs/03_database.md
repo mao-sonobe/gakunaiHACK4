@@ -214,7 +214,7 @@ erDiagram
 | status | ENUM('draft','submitted','hidden') | NO | 'draft' | hiddenは運営が非表示にしたもの |
 | stuck_point | TEXT | YES | NULL | 詰まったところ |
 | good_point | TEXT | YES | NULL | 良かったところ |
-| one_fix | TEXT | YES | NULL | 1つ直すなら（提出時は必須、20字以上） |
+| one_fix | TEXT | YES | NULL | 1つ直すなら。今は画面で書かない。前に書かれたレビューのために残す（提出には付箋が1枚以上要る） |
 | free_text | TEXT | YES | NULL | 自由記述 |
 | target_page | VARCHAR(500) | YES | NULL | 付箋がないときに選んだ画面（主な画面のパス、`other`、または100字以内の自由記入） |
 | category | ENUM('bug','usability','feature','performance','other') | YES | NULL | AIが分類 |
@@ -425,7 +425,6 @@ IPアドレスとユーザーエージェントの生の値は保存しません
 | `unlock.mode` | `"all_after_one"` | `all_after_one`（1件書けば全部）か`one_for_one`（1件ごとに1件） |
 | `unlock.exempt_roles` | `["admin"]` | 解放ルールの対象外にする書き手 |
 | `unlock.alumni_counts` | `true` | OB・OGのレビューもロック対象にするか |
-| `review.min_one_fix_chars` | `20` | |
 | `review.edit_hours` | `24` | |
 | `ai.daily_limit_per_project` | `3` | |
 | `ai.model` | `"claude-sonnet-5-5"` | 導入時にAnthropicのドキュメントで最新のモデル名を確認する |
