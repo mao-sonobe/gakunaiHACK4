@@ -1,0 +1,14 @@
+.git
+**/node_modules
+server/vendor
+server/config/config.php
+server/storage/uploads/*
+server/storage/logs/*
+server/storage/sessions/*
+server/storage/mail/*
+server/public/index.html
+server/public/assets
+server/public/widget*.js
+.env
+.env.*
+poc
