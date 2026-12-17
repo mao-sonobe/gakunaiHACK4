@@ -12,6 +12,8 @@ export const mcpApps: {
   id: string;
   name: string;
   where: string;
+  /** コネクターを足す設定の画面。登録のあとの画面（S-04c）で、URLをコピーしてから開く */
+  settingsUrl: string;
   steps: string;
   note: string | null;
   terminal: Terminal | null;
@@ -20,6 +22,7 @@ export const mcpApps: {
     id: "claude",
     name: "Claude",
     where: "claude.ai、Claude Desktop",
+    settingsUrl: "https://claude.ai/settings/connectors",
     steps: "設定のコネクターで、カスタムコネクターを追加し、URLを貼ります。",
     note: null,
     terminal: {
@@ -32,6 +35,7 @@ export const mcpApps: {
     id: "chatgpt",
     name: "ChatGPT",
     where: "chatgpt.com、ChatGPTのアプリ",
+    settingsUrl: "https://chatgpt.com/#settings/Connectors",
     steps:
       "設定のアプリ（コネクター）で、自分のMCPサーバーを足し、URLを貼ります。認証はOAuthを選びます。",
     note: "プランによっては使えないことや、先に開発者モードをオンにする必要があることがあります。",
@@ -41,6 +45,7 @@ export const mcpApps: {
     id: "gemini",
     name: "Gemini",
     where: "ブラウザのGemini",
+    settingsUrl: "https://gemini.google.com/",
     steps: "設定のコネクター（接続済みのアプリ）から「＋カスタム」を選び、URLを貼ります。",
     note: "個人のGoogleアカウントで使えます。大学のアカウントでは使えないことがあります。国や言語によっては、まだ出ていないことがあります。",
     terminal: {

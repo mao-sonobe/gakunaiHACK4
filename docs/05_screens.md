@@ -279,8 +279,8 @@ flowchart TD
 
 - 登録のすぐあとに1回だけ出す。AIとつなぐ途中（`/connect`から来た人）には出さず、そのまま戻す
 - Claude、ChatGPT、Geminiのボタンを縦に並べ、一番下に「つながない」。つながないなら、そのまま元の行き先へ進む
-- AIを押すと「○○とつなぐ」（`/welcome/ai/:id`）へ進む。出すのは、そのAIのどこに貼るかの1行、URLと「URLをコピー」、「次へ進む」だけ。できることなどの説明はS-12bに任せる
-- AIに貼ると、AIからS-12bが開く。選んだAIは保存しない
+- AIを押すと、URLをコピーして、そのAIのコネクターの設定を新しいタブで開く（claude.aiは`/settings/connectors`、ChatGPTは`#settings/Connectors`、Geminiはトップ）。画面には「URLをコピーしました。○○の設定に貼ってください。」と「次へ進む」を出す
+- AIに貼ると、AIからS-12bが開く。説明はS-12bに任せる。選んだAIは保存しない
 
 ### S-12b MCPの許可
 
