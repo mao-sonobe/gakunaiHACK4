@@ -117,7 +117,8 @@ export interface LockedReview {
   id: string;
   locked: true;
   submitted_at: string;
-  teaser: string;
+  /** 長さの目安。本文はサーバーから届かないので、この長さでモザイクを描く */
+  size: "short" | "medium" | "long";
   pin_count: number;
 }
 

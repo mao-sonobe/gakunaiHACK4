@@ -105,6 +105,67 @@ describe("S-08 改善タブ", () => {
     expect(calls.filter((c) => c.key === "POST /projects/ofukuro/suggestions")).toHaveLength(1);
   });
 
+  it("改善提案に入るのは読めるレビューだけで、その件数を出す", async () => {
+    const locked = {
+      id: "91",
+      locked: true as const,
+      submitted_at: "2026-12-13T08:00:00.000Z",
+      size: "long" as const,
+      pin_count: 0,
+    };
+    const data: unknown[] = [
+      review("88", "登録のあと何も出ない", "none"),
+      locked,
+      { ...locked, id: "92" },
+    ];
+    mockFetch({
+      "GET /auth/me": loggedIn,
+      "GET /projects/ofukuro": () => ({ status: 200, body: { data: project } }),
+      "GET /projects/ofukuro/reviews": () => ({ status: 200, body: { data } }),
+      "GET /projects/ofukuro/suggestions": () => ({
+        status: 200,
+        body: { data: [], meta: { remaining_today: 3 } },
+      }),
+      "GET /projects/ofukuro/update-logs": () => ({ status: 200, body: { data: [] } }),
+    });
+    renderAt("/projects/ofukuro/dashboard?tab=improve");
+    expect(
+      await screen.findByText("読めるレビュー1件をもとに作ります。まだ読めない2件は入りません。"),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "改善提案を作る" })).toBeEnabled();
+  });
+
+  it("読めるレビューがないときは、改善提案を作れない", async () => {
+    mockFetch({
+      "GET /auth/me": loggedIn,
+      "GET /projects/ofukuro": () => ({ status: 200, body: { data: project } }),
+      "GET /projects/ofukuro/reviews": () => ({
+        status: 200,
+        body: {
+          data: [
+            {
+              id: "91",
+              locked: true,
+              submitted_at: "2026-12-13T08:00:00.000Z",
+              size: "short",
+              pin_count: 0,
+            },
+          ],
+        },
+      }),
+      "GET /projects/ofukuro/suggestions": () => ({
+        status: 200,
+        body: { data: [], meta: { remaining_today: 3 } },
+      }),
+      "GET /projects/ofukuro/update-logs": () => ({ status: 200, body: { data: [] } }),
+    });
+    renderAt("/projects/ofukuro/dashboard?tab=improve");
+    expect(
+      await screen.findByText(/読めるレビューがまだないので、改善提案は作れません/),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "改善提案を作る" })).toBeDisabled();
+  });
+
   it("月の上限に達したら、理由を出してボタンを押せなくする", async () => {
     mockFetch({
       "GET /auth/me": loggedIn,
@@ -260,7 +321,7 @@ describe("S-10 更新ログ", () => {
               id: "91",
               locked: true,
               submitted_at: "2026-12-13T08:00:00.000Z",
-              teaser: "…",
+              size: "short",
               pin_count: 0,
             },
           ],
