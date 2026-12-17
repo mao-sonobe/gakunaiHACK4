@@ -25,6 +25,7 @@ use Fbp\Repository\RepoSnapshotRepository;
 use Fbp\Repository\RateLimitRepository;
 use Fbp\Repository\UnlockRepository;
 use Fbp\Repository\WidgetRepository;
+use Fbp\Repository\BehaviorRepository;
 use Fbp\Repository\SettingsRepository;
 use Fbp\Repository\ReviewRepository;
 use Fbp\Repository\SystemRepository;
@@ -37,6 +38,7 @@ use Fbp\Service\ProjectService;
 use Fbp\Service\RateLimiter;
 use Fbp\Service\UnlockService;
 use Fbp\Service\WidgetService;
+use Fbp\Service\BehaviorService;
 use Fbp\Service\ReviewService;
 use Fbp\Service\ReviewPresenter;
 use Fbp\Support\Clock;
@@ -130,7 +132,7 @@ try {
         $projectRepository,
         new UserRepository($pdo),
         $unlockService,
-        new ReviewPresenter($reviewRepository, $unlockService),
+        new ReviewPresenter($reviewRepository, $unlockService, new BehaviorRepository($pdo)),
         $settingsRepository,
         $config,
         $clock,
@@ -146,6 +148,7 @@ try {
         $config,
         $clock,
         $uploadDir,
+        new BehaviorService(new BehaviorRepository($pdo), $config, $clock),
     ), $auth);
     $fileController = new FileController($reviewService, $auth, $uploadDir);
     $router = new Router();
@@ -171,10 +174,11 @@ try {
     $router->add('GET', '/me/unlock-status', [$reviewController, 'unlockStatus']);
     $router->add('POST', '/projects/{slug}/review-sessions', [$widgetController, 'startSession']);
     $router->add('GET', '/files/pins/{name}', [$fileController, 'pin']);
-    foreach (['/widget/session', '/widget/pins', '/widget/pins/{id}', '/widget/pins/{id}/screenshot'] as $path) {
+    foreach (['/widget/session', '/widget/events', '/widget/pins', '/widget/pins/{id}', '/widget/pins/{id}/screenshot'] as $path) {
         $router->add('OPTIONS', $path, [$widgetController, 'preflight']);
     }
     $router->add('POST', '/widget/session', [$widgetController, 'session']);
+    $router->add('POST', '/widget/events', [$widgetController, 'events']);
     $router->add('POST', '/widget/pins', [$widgetController, 'createPin']);
     $router->add('DELETE', '/widget/pins/{id}', [$widgetController, 'deletePin']);
     $router->add('POST', '/widget/pins/{id}/screenshot', [$widgetController, 'screenshot']);

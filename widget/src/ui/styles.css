@@ -30,6 +30,11 @@
 .note .len { color: #52606d; font-size: 12px; }
 .note .err { color: #c92a2a; font-size: 13px; margin-top: 6px; }
 
+.consent { position: fixed; left: 16px; right: 16px; bottom: 16px; max-width: 560px; margin: 0 auto; background: #fff; color: #1f2933;
+  border-radius: 12px; padding: 12px 14px; box-shadow: 0 4px 16px rgba(0,0,0,.22); font-size: 14px; line-height: 1.6; }
+.consent p { margin: 0 0 8px; }
+.consent .row { display: flex; justify-content: flex-end; gap: 8px; }
+
 @media (max-width: 767px) {
   .bar:not(.min) { left: 0; right: 0; bottom: 0; border-radius: 0; justify-content: space-between; }
   .note { width: min(280px, calc(100vw - 16px)); }

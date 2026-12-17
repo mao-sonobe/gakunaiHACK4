@@ -370,7 +370,10 @@
 ```json
 {
   "widget_key": "c0a8...",
+  "review_token": "Zx...",
   "session_uid": "7f1c...",
+  "viewport": [390, 844],
+  "device_type": "mobile",
   "events": [
     { "t": "pageview", "path": "/register", "at": 1797303600123 },
     { "t": "click", "path": "/register", "sel": "form > button.primary", "x": 0.512, "y": 0.874, "at": 1797303605456 },
@@ -383,6 +386,10 @@
 - 1リクエスト最大50件。それを超える分は捨てる
 - `at`が現在時刻から24時間以上ずれていたら捨てる
 - 応答は204。DBへの書き込みは1回のまとめたINSERTにする
+- ページを離れるときは`navigator.sendBeacon`で`text/plain`として送る（プリフライトを避けるため）。サーバーは`Content-Type`によらず本文をJSONとして読む
+- `review_token`が有効なら、そのセッションをレビューと結びつける（作者がレビューを読むときの`behavior`になる）
+- パスにクエリやハッシュが付いていたら落とす。種類が違うもの、`scroll`の深さが25・50・75・100以外のものは捨てる
+- 作品の`tracking_enabled`が0なら、何も保存せず204を返す
 
 ### POST /widget/pins
 

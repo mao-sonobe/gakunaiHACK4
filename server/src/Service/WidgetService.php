@@ -26,6 +26,7 @@ final class WidgetService
         private Config $config,
         private Clock $clock,
         private string $uploadDir,
+        private BehaviorService $behavior,
     ) {
     }
 
@@ -55,8 +56,15 @@ final class WidgetService
                 'return_url' => rtrim((string)$this->config->get('app.url', ''), '/') . '/reviews/' . $s['review_id'] . '/edit',
             ];
         }
-        // 行動ログ（#11）はまだ受け付けないのでtrackingはfalse
-        return ['tracking' => false, 'review' => $review];
+        return ['tracking' => (int)$project['tracking_enabled'] === 1, 'review' => $review];
+    }
+
+    /** POST /widget/events。レビュー中（トークンが有効）なら、その操作をレビューと結びつける @param array<string, mixed> $b */
+    public function events(array $b, string $origin): void
+    {
+        $project = $this->project($b, $origin);
+        $s = $this->validSession((int)$project['id'], (string)($b['review_token'] ?? ''), false);
+        $this->behavior->record($project, $s === null ? null : (int)$s['review_id'], $b);
     }
 
     /** POST /widget/pins @param array<string, mixed> $b @return array{id: string} */

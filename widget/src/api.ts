@@ -1,5 +1,7 @@
 // プラットフォームへの送信。Cookieは使わない（docs/04_api.md）
 import type { WidgetConfig } from "./config";
+import { deviceType } from "./util/device";
+import type { BehaviorEvent } from "./tracker/queue";
 
 export type ReviewInfo = { id: string; project_title: string; pin_count: number; return_url: string };
 export type SessionResult = { tracking: boolean; review: ReviewInfo | null };
@@ -34,10 +36,24 @@ export function createApi(cfg: WidgetConfig, token: string | null) {
           session_uid: sessionUid,
           page_path: location.pathname,
           viewport: [innerWidth, innerHeight],
-          device_type: innerWidth < 768 ? "mobile" : "desktop",
+          device_type: deviceType(),
           consent: "unknown",
         })
       ).data,
+    /** 行動ログ。ページを離れるときはsendBeacon（text/plainなのでプリフライトなし） */
+    events: async (sessionUid: string, events: BehaviorEvent[], beacon: boolean) => {
+      const body = JSON.stringify({
+        widget_key: cfg.key,
+        review_token: token ?? "",
+        session_uid: sessionUid,
+        viewport: [innerWidth, innerHeight],
+        device_type: deviceType(),
+        events,
+      });
+      if (beacon && navigator.sendBeacon?.(cfg.apiBase + "/widget/events", new Blob([body], { type: "text/plain" }))) return;
+      const res = await fetch(cfg.apiBase + "/widget/events", { method: "POST", mode: "cors", credentials: "omit", keepalive: body.length < 60000, headers: { "Content-Type": "text/plain" }, body });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    },
     createPin: async (pin: PinInput): Promise<string> => (await post("/widget/pins", pin)).id,
     uploadShot: async (pinId: string, blob: Blob) => {
       const form = new FormData();

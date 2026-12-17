@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Fbp\Tests\Db;
 
 use DateTimeImmutable;
+use Fbp\Repository\BehaviorRepository;
 use Fbp\Repository\ProjectRepository;
 use Fbp\Repository\ReviewRepository;
 use Fbp\Repository\SettingsRepository;
@@ -31,7 +32,7 @@ abstract class ReviewTestCase extends DbTestCase
             new ProjectRepository($this->pdo),
             new UserRepository($this->pdo),
             $unlock,
-            new ReviewPresenter($reviews, $unlock),
+            new ReviewPresenter($reviews, $unlock, new BehaviorRepository($this->pdo)),
             $settings,
             new Config([]),
             new Clock(new DateTimeImmutable($this->now)),
