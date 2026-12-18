@@ -8,6 +8,8 @@ import { LoginPage } from "../pages/login/LoginPage";
 import { ConnectPage } from "../pages/connect/ConnectPage";
 import { DashboardPage } from "../pages/dashboard/DashboardPage";
 import { MyPage } from "../pages/mypage/MyPage";
+import { AccountPage } from "../pages/account/AccountPage";
+import { EmailChangeConfirmPage } from "../pages/account/EmailChangeConfirmPage";
 import { NotFoundPage } from "../pages/not-found/NotFoundPage";
 import { NotificationsPage } from "../pages/notifications/NotificationsPage";
 import { ProjectDetailPage } from "../pages/project-detail/ProjectDetailPage";
@@ -150,6 +152,22 @@ export const routes: RouteObject[] = [
         element: (
           <RequireAuth>
             <UpdateLogFormPage />
+          </RequireAuth>
+        ),
+      },
+      {
+        path: "/account",
+        element: (
+          <RequireAuth>
+            <AccountPage />
+          </RequireAuth>
+        ),
+      },
+      {
+        path: "/email-change/confirm",
+        element: (
+          <RequireAuth>
+            <EmailChangeConfirmPage />
           </RequireAuth>
         ),
       },

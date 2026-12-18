@@ -131,7 +131,7 @@ final class ExternalLoginService
         $affiliation = $s['trusted'] ? $this->auth->affiliationFor($s['email']) : 'pending';
         $id = $this->identities->transaction(function () use ($s, $displayName, $affiliation): int {
             $conflict = new HttpException(409, 'conflict', 'このアカウントはすでに登録されています。ログインし直してください');
-            $id = $this->users->create($s['email'], self::unusablePassword(), $displayName, $affiliation) ?? throw $conflict;
+            $id = $this->users->create($s['email'], self::unusablePassword(), $displayName, $affiliation, false) ?? throw $conflict;
             if (!$this->identities->link($id, $s['provider'], $s['subject'], $s['email'])) {
                 throw $conflict;
             }
@@ -174,7 +174,7 @@ final class ExternalLoginService
                 $this->users->approveAsCampus($id);
             }
             if ($user['email_verified_at'] === null) {
-                $this->users->resetAccess($id, self::unusablePassword(), $this->nowString());
+                $this->users->resetAccess($id, self::unusablePassword(), $this->nowString(), false);
                 $this->users->markEmailVerified($id, $this->nowString());
             }
             return true;
