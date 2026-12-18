@@ -79,8 +79,8 @@ export function ProjectFormPage() {
     if (Object.keys(found).length > 0) return;
     try {
       const saved = await save.mutateAsync(v);
-      // 登録したら、続けてウィジェットを入れてもらう（S-06 → S-07）
-      navigate(editing ? `/projects/${saved.slug}` : `/projects/${saved.slug}/widget`);
+      // 登録したら作品のページへ。レビューは小窓や枠から貼ってもらえるので、作品に何も入れなくてよい
+      navigate(`/projects/${saved.slug}`);
     } catch {
       // エラーは save.error から画面に出す
     }

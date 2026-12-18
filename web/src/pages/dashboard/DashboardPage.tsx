@@ -38,9 +38,6 @@ export function DashboardPage() {
           <Link to={`/projects/${slug}`} className="link">
             作品のページを見る
           </Link>
-          <Link to={`/projects/${slug}/widget`} className="link">
-            ウィジェットの設定
-          </Link>
         </div>
       </header>
 

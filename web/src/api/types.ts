@@ -293,17 +293,6 @@ export interface AppNotification {
   created_at: string;
 }
 
-/** S-07 ウィジェットの設定（GET /projects/{slug}/widget） */
-export interface WidgetSettings {
-  widget_key: string;
-  embed_code: string;
-  connected: boolean;
-  connected_at: string | null;
-  last_received_at: string | null;
-  origins: string[];
-  tracking_enabled: boolean;
-}
-
 /** POST /projects/{slug}/review-sessions の返事 */
 export interface ReviewSession {
   review_id: string;

@@ -572,7 +572,7 @@ S-01の帯とS-09の提出後に出す、レビューを待っている作品で
 
 ### GET・PATCH /projects/{slug}/widget、PUT /projects/{slug}/origins、POST /projects/{slug}/widget-key
 
-S-07（ウィジェットの設定）で使います。作品のメンバーだけ。
+作品のメンバーだけ。ウィジェットの設定の画面（S-07）はなくしたので、今は画面からは使っていません。すでにウィジェットを入れている作品のために残しています。
 
 ```json
 { "data": { "widget_key": "c0a8...", "embed_code": "<script async src=\"https://<platform>/widget.js\" data-fbp-key=\"c0a8...\"></script>", "connected": true, "connected_at": "...", "last_received_at": "...", "origins": ["https://ofukuro.vercel.app", "http://localhost:5173"], "tracking_enabled": true } }
