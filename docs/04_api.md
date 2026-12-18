@@ -228,10 +228,13 @@ S-05の画面が使う形です。
 - 招待のURLはメールにだけ入れる（生のトークンをDBや通知に残さない。[03_database.md](03_database.md)の3.4）。そのため通知の一覧には出さず、メールは`notify_email`に関係なく送る
 - 1人1日`limits.invites_per_day`通まで（429）
 
-`GET /projects/{slug}/invites`：招待中の一覧。受けたもの、期限切れのものは返さない。
+`GET /projects/{slug}/invites`：招待中の一覧。受けたもの、期限切れのものは返さない。`meta.max_members`は人数の上限で、画面はメンバーと招待中の数を引いて、あと何人招待できるかを出す。
 
 ```json
-{ "data": [{ "id": "5", "email": "hanako@example.ac.jp", "invited_by": { "id": "3", "display_name": "まお" }, "expires_at": "2026-12-25T03:00:00.000Z" }] }
+{
+  "data": [{ "id": "5", "email": "hanako@example.ac.jp", "invited_by": { "id": "3", "display_name": "まお" }, "expires_at": "2026-12-25T03:00:00.000Z" }],
+  "meta": { "max_members": 6 }
+}
 ```
 
 `DELETE /projects/{slug}/invites/{id}`：招待の行を消す。204。ないか、この作品の招待でなければ404。

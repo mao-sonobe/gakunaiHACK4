@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Link } from "react-router-dom";
 import { Icon } from "../../components/Icon";
 import { Thumbnail } from "../../components/Thumbnail";
@@ -6,6 +7,7 @@ import { authorStatusLabels } from "../../features/reviews/ReviewCard";
 import { relativeTime } from "../../lib/time";
 import { LoginMethods } from "./LoginMethods";
 import { McpSection } from "./McpSection";
+import { TeamSection } from "./TeamSection";
 
 /** S-12 マイページ。プロフィールの編集は、サーバーの PATCH /me が受け付けるようになったら足す */
 export function MyPage() {
@@ -22,6 +24,9 @@ export function MyPage() {
 
 function MyProjects() {
   const { data, isPending, error } = useMyUnlockStatus();
+  // チームを開いている作品。開けるのは1つずつ
+  const [teamSlug, setTeamSlug] = useState<string | null>(null);
+  const teamProject = data?.find((p) => p.project_slug === teamSlug) ?? null;
   return (
     <section className="flex flex-col gap-4" aria-labelledby="my-projects">
       <h2 id="my-projects" className="text-xl font-black">
@@ -65,10 +70,45 @@ function MyProjects() {
                 ) : (
                   <span className="text-hint text-gray-600">届いたレビューはすべて読めます</span>
                 )}
+                {/* カード全体がダッシュボードへのリンクなので、ボタンはその上に重ねる */}
+                <button
+                  type="button"
+                  className="btn btn-outline relative z-10 mt-1 min-h-11 self-start px-4 text-sm"
+                  aria-expanded={teamSlug === p.project_slug}
+                  aria-controls="team-panel"
+                  onClick={() => setTeamSlug(teamSlug === p.project_slug ? null : p.project_slug)}
+                >
+                  チーム
+                </button>
               </div>
             </li>
           ))}
         </ul>
+      )}
+      {teamProject && (
+        <section
+          id="team-panel"
+          aria-labelledby="team-heading"
+          className="card flex flex-col gap-4 p-5 sm:p-6"
+        >
+          <div className="flex items-center gap-3">
+            <h3 id="team-heading" className="text-lg font-black">
+              {teamProject.project_title}のチーム
+            </h3>
+            <button
+              type="button"
+              className="btn btn-outline ml-auto min-h-11 shrink-0 whitespace-nowrap px-4 text-sm"
+              onClick={() => setTeamSlug(null)}
+            >
+              閉じる
+            </button>
+          </div>
+          <TeamSection
+            key={teamProject.project_slug}
+            slug={teamProject.project_slug}
+            onLeft={() => setTeamSlug(null)}
+          />
+        </section>
       )}
     </section>
   );
