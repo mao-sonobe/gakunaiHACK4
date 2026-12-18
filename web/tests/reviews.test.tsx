@@ -166,6 +166,24 @@ describe("S-02 からレビューを始める", () => {
       await screen.findByRole("link", { name: "届いたレビューはダッシュボードで読めます" }),
     ).toHaveAttribute("href", "/projects/ofukuro/dashboard");
     expect(screen.queryByRole("button", { name: "レビューする" })).toBeNull();
+    // ownerには、作品を編集するの下にチームに招待するボタンを出す
+    expect(screen.getByRole("link", { name: "チームに招待する" })).toHaveAttribute(
+      "href",
+      "/projects/ofukuro/invite?from=project",
+    );
+  });
+
+  it("owner以外のメンバーには、チームに招待するボタンを出さない", async () => {
+    mockFetch({
+      "GET /auth/me": loggedIn,
+      "GET /projects/ofukuro": () => ({
+        status: 200,
+        body: { data: { ...project, my_role: "member" } },
+      }),
+    });
+    renderAt("/projects/ofukuro");
+    expect(await screen.findByRole("link", { name: "作品を編集する" })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "チームに招待する" })).toBeNull();
   });
 });
 

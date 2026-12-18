@@ -171,6 +171,13 @@ function OwnerActions({ project: p }: { project: ProjectDetail }) {
       <Link to={`/projects/${p.slug}/edit`} className="btn btn-outline">
         作品を編集する
       </Link>
+      {/* 招待できるのはowner（docs/05_screens.md の S-12「チーム」） */}
+      {p.my_role === "owner" && (
+        <Link to={`/projects/${p.slug}/invite?from=project`} className="btn btn-outline gap-1.5">
+          <Icon name="users" size={16} />
+          チームに招待する
+        </Link>
+      )}
       <div className="flex flex-wrap gap-x-5">
         <ProjectLinks project={p} />
       </div>

@@ -314,6 +314,64 @@ describe("S-06b チームの仲間を招待", () => {
     expect(router.state.location.pathname).toBe("/projects/ofukuro");
   });
 
+  it("作品のページから来たら、もう1人ずつ欄を足してまとめて送り、送れなかった人だけ欄に残す", async () => {
+    const calls = mockFetch({
+      "GET /auth/me": loggedIn,
+      "GET /notifications": () => ({ status: 200, body: { data: [], meta: { unread_count: 0 } } }),
+      "GET /projects/ofukuro": () => ({
+        status: 200,
+        body: { data: { ...team("owner"), members: [team("owner").members[0]] } },
+      }),
+      "GET /projects/ofukuro/invites": () => ({
+        status: 200,
+        body: { data: [], meta: { max_members: 6 } },
+      }),
+      "POST /projects/ofukuro/invites": (init) =>
+        body(init).email === "bad@example"
+          ? {
+              status: 422,
+              body: {
+                error: {
+                  code: "validation_failed",
+                  message: "入力を確かめてください",
+                  fields: { email: "メールアドレスの形が正しくありません" },
+                },
+              },
+            }
+          : {
+              status: 201,
+              body: {
+                data: { id: "6", email: body(init).email, expires_at: "2099-01-01T00:00:00.000Z" },
+              },
+            },
+    });
+    const router = renderAt("/projects/ofukuro/invite?from=project");
+    const page = await screen.findByRole("region", { name: "チームに招待する" });
+    const user = userEvent.setup();
+    await user.type(
+      await within(page).findByLabelText("招待する人のメールアドレス"),
+      "taro@stu.example.ac.jp",
+    );
+    await user.click(within(page).getByRole("button", { name: "もう1人" }));
+    await user.type(within(page).getByLabelText("2人目のメールアドレス"), "bad@example");
+    await user.click(within(page).getByRole("button", { name: "もう1人" }));
+    await user.type(within(page).getByLabelText("3人目のメールアドレス"), "jiro@stu.example.ac.jp");
+    // 足した欄は消せる
+    await user.click(within(page).getByRole("button", { name: "もう1人" }));
+    await user.click(within(page).getByRole("button", { name: "4人目の欄を消す" }));
+    expect(within(page).queryByLabelText("4人目のメールアドレス")).toBeNull();
+
+    await user.click(within(page).getByRole("button", { name: "3人に招待を送る" }));
+    expect(await within(page).findByRole("status")).toHaveTextContent("2人に招待を送りました");
+    expect(calls.filter((c) => c.key === "POST /projects/ofukuro/invites")).toHaveLength(3);
+    // 送れなかった人だけ、理由と一緒に欄に残る
+    expect(within(page).getByLabelText("招待する人のメールアドレス")).toHaveValue("bad@example");
+    expect(within(page).getByText("メールアドレスの形が正しくありません")).toBeInTheDocument();
+
+    await user.click(within(page).getByRole("link", { name: "作品のページへ戻る" }));
+    expect(router.state.location.pathname).toBe("/projects/ofukuro");
+  });
+
   it("ownerでなければ招待の欄を出さない", async () => {
     const calls = mockFetch({
       "GET /auth/me": loggedIn,
