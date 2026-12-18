@@ -57,6 +57,7 @@ use Fbp\Repository\McpTokenRepository;
 use Fbp\Repository\WidgetRepository;
 use Fbp\Repository\AdminRepository;
 use Fbp\Repository\BehaviorRepository;
+use Fbp\Repository\ReviewInsightsRepository;
 use Fbp\Repository\SettingsRepository;
 use Fbp\Repository\ReviewRepository;
 use Fbp\Repository\SystemRepository;
@@ -82,6 +83,7 @@ use Fbp\Service\McpServer;
 use Fbp\Service\McpTokenService;
 use Fbp\Service\WidgetSettingsService;
 use Fbp\Service\InsightsService;
+use Fbp\Service\ReviewInsightsService;
 use Fbp\Service\WidgetService;
 use Fbp\Service\BehaviorService;
 use Fbp\Service\ReviewService;
@@ -256,7 +258,8 @@ try {
         $settingsRepository,
         $config,
     );
-    $insightsController = new InsightsController(new InsightsService($projectRepository, new BehaviorRepository($pdo), $config, $clock), $auth);
+    $insightsController = new InsightsController(new InsightsService($projectRepository, new BehaviorRepository($pdo), $config, $clock,
+        new ReviewInsightsService(new ReviewInsightsRepository($pdo), $config)), $auth);
     $widgetSettingsController = new WidgetSettingsController(new WidgetSettingsService($projectRepository, new WidgetRepository($pdo), $config), $auth);
     $recommendationController = new RecommendationController(
         new RecommendationService(new RecommendationRepository($pdo), $projectService, $settingsRepository, $config, $clock),

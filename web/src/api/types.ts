@@ -336,6 +336,29 @@ export interface Insights {
     /** [x, y, 回数] */
     cells: [number, number, number][];
   } | null;
+  /** レビューと付箋から数えたもの。ウィジェットがなくても返る（docs/10_analytics.md の2.1と6.1） */
+  reviews: InsightsReviews;
+}
+
+export interface InsightsReviews {
+  submitted: number;
+  drafts: number;
+  devices: { pc: number; mobile: number; tablet: number; unknown: number };
+  pins: number;
+  fixed_pins: number;
+  median_duration_sec: number | null;
+  flow: { started: number; with_pins: number; sent: number };
+  daily: { date: string; reviews: number }[];
+  screens: { path: string; pins: number; reviewers: number; fixed: number }[];
+  pin_map: {
+    path: string;
+    device: HeatmapDevice;
+    pins: number;
+    /** 見えていた範囲に対する [x, y] の割合 */
+    points: [number, number][];
+  } | null;
+  /** until_sec が null の段は、最後の区切りより後 */
+  timing: { until_sec: number | null; pins: number }[];
 }
 
 // 運営（docs/04_api.md の /admin/*）
