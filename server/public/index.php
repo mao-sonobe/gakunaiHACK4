@@ -288,7 +288,10 @@ try {
     $router->add('GET', '/projects/{slug}', [$projectController, 'show']);
     $router->add('PATCH', '/projects/{slug}', [$projectController, 'update']);
     $router->add('POST', '/projects/{slug}/invites', [$memberController, 'invite']);
+    $router->add('GET', '/projects/{slug}/invites', [$memberController, 'pending']);
+    $router->add('DELETE', '/projects/{slug}/invites/{id}', [$memberController, 'cancel']);
     $router->add('POST', '/projects/{slug}/repo/sync', [$repoController, 'sync']);
+    $router->add('GET', '/invites/{token}', [$memberController, 'preview']);
     $router->add('POST', '/invites/{token}/accept', [$memberController, 'accept']);
     $router->add('POST', '/projects/{slug}/reviews', [$reviewController, 'start']);
     $router->add('GET', '/projects/{slug}/reviews', [$reviewController, 'index']);
@@ -356,6 +359,8 @@ try {
     $router->add('POST', '/recommendations/{id}/click', [$recommendationController, 'click']);
     $router->add('GET', '/admin/dashboard', [$dashboardController, 'show']);
     $router->add('GET', '/admin/export/{table}', [$exportController, 'show']);
+    // {userId}より先に置く（先に合った行が使われる）
+    $router->add('DELETE', '/projects/{slug}/members/me', [$memberController, 'leave']);
     $router->add('DELETE', '/projects/{slug}/members/{userId}', [$memberController, 'remove']);
 
     (new App($router, $csrf, $logger, $maxBody))->handle($request)->send();

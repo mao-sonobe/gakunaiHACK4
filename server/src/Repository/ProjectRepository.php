@@ -191,12 +191,12 @@ final class ProjectRepository
         if ($projectIds === []) {
             return $out;
         }
-        $st = $this->pdo->prepare('SELECT m.project_id, u.id, u.display_name FROM project_members m JOIN users u ON u.id = m.user_id
+        $st = $this->pdo->prepare('SELECT m.project_id, m.role, u.id, u.display_name FROM project_members m JOIN users u ON u.id = m.user_id
             WHERE m.project_id IN (' . implode(',', array_fill(0, count($projectIds), '?')) . ") AND u.deleted_at IS NULL
             ORDER BY m.role = 'owner' DESC, m.joined_at");
         $st->execute($projectIds);
         foreach ($st->fetchAll() as $r) {
-            $out[(int)$r['project_id']][] = ['id' => (string)$r['id'], 'display_name' => $r['display_name']];
+            $out[(int)$r['project_id']][] = ['id' => (string)$r['id'], 'display_name' => $r['display_name'], 'role' => (string)$r['role']];
         }
         return $out;
     }

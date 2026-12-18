@@ -29,7 +29,8 @@ final class MemberServiceTest extends DbTestCase
     /** @var list<array{to: string, subject: string, body: string}> */
     private array $sent = [];
 
-    private function service(string $now = '2026-12-16 00:00:00'): MemberService
+    /** @param array<string, int> $limits */
+    private function service(string $now = '2026-12-16 00:00:00', array $limits = []): MemberService
     {
         $mailer = new class ($this->sent) implements Mailer {
             /** @param list<array<string, string>> $sent */
@@ -47,7 +48,7 @@ final class MemberServiceTest extends DbTestCase
             new ProjectRepository($this->pdo),
             new InviteRepository($this->pdo),
             $mailer,
-            new Config(['app' => ['url' => 'http://localhost:8080'], 'limits' => ['invites_per_day' => 3]]),
+            new Config(['app' => ['url' => 'http://localhost:8080'], 'limits' => $limits + ['invites_per_day' => 3]]),
             $clock,
             new RateLimiter(new RateLimitRepository($this->pdo), $clock),
             new UnlockService(new UnlockRepository($this->pdo), new SettingsRepository($this->pdo)),
@@ -214,5 +215,138 @@ final class MemberServiceTest extends DbTestCase
         }
         $this->service()->remove($p['slug'], $owner, (int)$b['id']);
         self::assertNull($this->roleOf($p, $b));
+    }
+
+    /** 送ったメールのうち、$to宛ての最後のものからトークンを取り出す */
+    private function tokenSentTo(string $to): string
+    {
+        foreach (array_reverse($this->sent) as $mail) {
+            if ($mail['to'] === $to && preg_match('#/invites/([0-9a-f]{64})#', $mail['body'], $m) === 1) {
+                return $m[1];
+            }
+        }
+        self::fail($to . ' 宛ての招待メールがありません');
+    }
+
+    /** @param callable(): mixed $fn */
+    private function assertStatus(int $status, callable $fn, string $message = ''): void
+    {
+        try {
+            $fn();
+            self::fail('例外が出ませんでした ' . $message);
+        } catch (HttpException $e) {
+            self::assertSame($status, $e->status, $message);
+        }
+    }
+
+    public function test招待中も含めて上限の人数までしか招待できず送り直しは数え直す(): void
+    {
+        $owner = $this->user('a@stu.example.ac.jp');
+        $p = $this->project($owner);
+        $svc = $this->service(limits: ['max_members' => 3, 'invites_per_day' => 10]);
+        $svc->invite($p['slug'], $owner, ['email' => 'b@stu.example.ac.jp']);
+        $first = $this->tokenSentTo('b@stu.example.ac.jp');
+        $svc->invite($p['slug'], $owner, ['email' => 'c@stu.example.ac.jp']);
+        try {
+            $svc->invite($p['slug'], $owner, ['email' => 'd@stu.example.ac.jp']);
+            self::fail('上限を超えて招待できました');
+        } catch (HttpException $e) {
+            self::assertSame(409, $e->status);
+            self::assertSame('チームは3人までです', $e->getMessage());
+        }
+
+        // 同じ人に送り直すと、前の招待を消してから数えるので送れる。前のURLは使えなくなる
+        $svc->invite($p['slug'], $owner, ['email' => 'b@stu.example.ac.jp']);
+        self::assertSame(2, (int)$this->pdo->query('SELECT COUNT(*) FROM project_invites')->fetchColumn());
+        $b = $this->user('b@stu.example.ac.jp', 'けん');
+        $this->assertStatus(404, fn () => $svc->accept($first, $b), '前の招待');
+        $svc->accept($this->tokenSentTo('b@stu.example.ac.jp'), $b);
+        self::assertSame('member', $this->roleOf($p, $b));
+
+        // 期限が切れた招待は数えない
+        $this->service('2026-12-23 00:00:01', ['max_members' => 3, 'invites_per_day' => 10])
+            ->invite($p['slug'], $owner, ['email' => 'd@stu.example.ac.jp']);
+        self::assertSame('d@stu.example.ac.jp', end($this->sent)['to']);
+    }
+
+    public function testownerは招待中の一覧を見て取り消せる(): void
+    {
+        $owner = $this->user('a@stu.example.ac.jp');
+        $p = $this->project($owner);
+        $z = $this->user('z@stu.example.ac.jp', 'ぜっと');
+        $other = $this->project($z);
+        $out = $this->service()->invite($p['slug'], $owner, ['email' => 'b@stu.example.ac.jp']);
+        $token = $this->tokenSentTo('b@stu.example.ac.jp');
+
+        self::assertSame([[
+            'id' => $out['id'],
+            'email' => 'b@stu.example.ac.jp',
+            'invited_by' => ['id' => (string)$owner['id'], 'display_name' => 'まお'],
+            'expires_at' => '2026-12-23T00:00:00.000Z',
+        ]], $this->service()->pending($p['slug'], $owner));
+        // 期限が切れたものは出さない
+        self::assertSame([], $this->service('2026-12-23 00:00:01')->pending($p['slug'], $owner));
+
+        $b = $this->user('b@stu.example.ac.jp', 'けん');
+        $this->assertStatus(403, fn () => $this->service()->pending($p['slug'], $b), 'owner以外の一覧');
+        // 別の作品のownerが、その作品のslugでこの招待を取り消そうとしても見つからない
+        $this->assertStatus(404, fn () => $this->service()->cancel($other['slug'], $z, (int)$out['id']), '別の作品');
+
+        $this->service()->cancel($p['slug'], $owner, (int)$out['id']);
+        self::assertSame([], $this->service()->pending($p['slug'], $owner));
+        $this->assertStatus(404, fn () => $this->service()->accept($token, $b), '取り消した招待');
+        $this->assertStatus(404, fn () => $this->service()->cancel($p['slug'], $owner, (int)$out['id']), '2回目の取り消し');
+    }
+
+    public function test招待の中身は招待先を出さず状態とログイン中の人と合うかを返す(): void
+    {
+        $owner = $this->user('a@stu.example.ac.jp');
+        $p = $this->project($owner);
+        $this->service()->invite($p['slug'], $owner, ['email' => 'b@stu.example.ac.jp']);
+        $token = $this->tokenSentTo('b@stu.example.ac.jp');
+        $b = $this->user('B@stu.example.ac.jp', 'けん');
+        $c = $this->user('c@stu.example.ac.jp');
+
+        $usable = $this->service()->preview($token, null);
+        self::assertSame([
+            'status' => 'usable',
+            'project' => ['slug' => $p['slug'], 'title' => 'Ofukuro'],
+            'invited_by' => ['display_name' => 'まお'],
+            'expires_at' => '2026-12-23T00:00:00.000Z',
+            'matches_you' => null,
+        ], $usable);
+        self::assertStringNotContainsString('b@stu', json_encode($usable, JSON_THROW_ON_ERROR));
+        self::assertTrue($this->service()->preview($token, $b)['matches_you']);
+        self::assertFalse($this->service()->preview($token, $c)['matches_you']);
+
+        $expired = $this->service('2026-12-23 00:00:00')->preview($token, null);
+        self::assertSame(['expired', null, null], [$expired['status'], $expired['project'], $expired['invited_by']]);
+
+        $this->service()->accept($token, $b);
+        self::assertSame('accepted', $this->service()->preview($token, $b)['status']);
+
+        $this->assertStatus(404, fn () => $this->service()->preview('not-a-token', null), '形の違うトークン');
+        $this->assertStatus(404, fn () => $this->service()->preview(str_repeat('0', 64), null), 'ないトークン');
+        $this->pdo->prepare('UPDATE projects SET deleted_at = NOW(3) WHERE id = ?')->execute([$p['id']]);
+        $this->assertStatus(404, fn () => $this->service()->preview($token, $b), '削除した作品');
+    }
+
+    public function testメンバーは自分で抜けられるが最後のownerは抜けられない(): void
+    {
+        $owner = $this->user('a@stu.example.ac.jp');
+        $p = $this->project($owner);
+        $this->service()->invite($p['slug'], $owner, ['email' => 'b@stu.example.ac.jp']);
+        $b = $this->user('b@stu.example.ac.jp', 'けん');
+        $this->service()->accept($this->tokenSentTo('b@stu.example.ac.jp'), $b);
+
+        // 作品の一覧と詳細で使うメンバーには役割が入る
+        $members = (new ProjectRepository($this->pdo))->membersFor([(int)$p['id']])[(int)$p['id']];
+        self::assertSame([['まお', 'owner'], ['けん', 'member']], array_map(static fn ($m) => [$m['display_name'], $m['role']], $members));
+
+        $this->assertStatus(409, fn () => $this->service()->leave($p['slug'], $owner), '最後のowner');
+        $this->assertStatus(404, fn () => $this->service()->leave($p['slug'], $this->user('x@stu.example.ac.jp')), 'メンバーでない人');
+        $this->service()->leave($p['slug'], $b);
+        self::assertNull($this->roleOf($p, $b));
+        self::assertSame('owner', $this->roleOf($p, $owner));
     }
 }
