@@ -166,7 +166,8 @@ S-05の画面が使う形です。
 
 | 名前 | 値 | 説明 |
 | --- | --- | --- |
-| `sort` | `new`（既定）、`needs_review`、`recently_updated` | |
+| `sort` | `new`（既定）、`needs_review`、`recently_updated`、`recommended` | `recommended`は、レビューがない作品、レビューをもとに直している作品、ほかの作品の順。同じ組の中は最近動いた順 |
+| `user` | ユーザーのID | その人がメンバーの作品だけ |
 | `tag` | タグのslug（複数可：`tag=react&tag=fastapi`、`tag=react,fastapi`） | 並べたタグをすべて含む作品だけを返す。10個まで |
 | `origin` | `hackathon`など | |
 | `q` | 文字列 | 作品名と概要の部分一致 |
@@ -186,11 +187,32 @@ S-05の画面が使う形です。
   "review_count": 4,
   "last_activity_at": "2026-12-10T05:00:00.000Z",
   "widget_connected": true,
-  "members": [{ "id": "3", "display_name": "まお", "role": "owner" }]
+  "members": [{ "id": "3", "display_name": "まお", "role": "owner" }],
+  "reason": "improving"
 }
 ```
 
 `last_activity_at`は`last_commit_at`と`last_update_log_at`の新しいほうです。
+
+`reason`はおすすめの理由です。レビューが0件なら`no_reviews`、作者がレビューに「対応する」「対応した」を付けたか、レビューを更新ログに結び付けていれば`improving`、どちらでもなければ`null`です。
+
+### GET /users
+
+作品一覧の検索で出すアカウントの候補です。ログインしていなくても使えます。
+
+| 名前 | 値 | 説明 |
+| --- | --- | --- |
+| `q` | 文字列（1文字以上） | 表示名の部分一致 |
+
+公開の作品がある人だけを、作品の多い順に最大5人返します（カードに名前が出ている人と同じ範囲）。
+
+```json
+{ "data": [{ "id": "3", "display_name": "まお", "project_count": 2 }] }
+```
+
+### GET /me/supported-projects
+
+自分がレビューを送った公開の作品を、送った日が新しい順に返します（S-21）。1件の形は`GET /projects`と同じです。
 
 ### POST /projects
 

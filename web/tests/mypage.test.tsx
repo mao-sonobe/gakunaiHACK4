@@ -112,7 +112,7 @@ describe("S-13 通知", () => {
       }),
     });
     const router = renderAt("/notifications");
-    expect(await screen.findByRole("link", { name: /^通知\s*1\s*件の未読$/ })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "通知（未読1件）" })).toBeInTheDocument();
     const item = await screen.findByRole("link", { name: /通知1の文/ });
     expect(item).toHaveTextContent("未読：");
 
@@ -122,7 +122,7 @@ describe("S-13 通知", () => {
     const sent = calls.find((c) => c.key === "POST /notifications/read");
     expect(body(sent?.init)).toEqual({ ids: ["1"] });
     // 既読にした返事の未読数で、ヘッダーの数が消える
-    await waitFor(() => expect(screen.queryByText("件の未読")).toBeNull());
+    await waitFor(() => expect(screen.getByRole("button", { name: "通知" })).toBeInTheDocument());
   });
 
   it("すべて既読にするときは、ids を送らない", async () => {

@@ -47,6 +47,18 @@ export interface ProjectSummary {
   last_activity_at: string | null;
   widget_connected: boolean;
   members: ProjectMember[];
+  /** おすすめの理由（GET /projects の一覧だけ） */
+  reason?: ProjectReason;
+}
+
+/** no_reviews：レビューがまだない、improving：レビューをもとに直している */
+export type ProjectReason = "no_reviews" | "improving" | null;
+
+/** GET /users の1件（作品一覧の検索で出すアカウント） */
+export interface AccountHit {
+  id: string;
+  display_name: string;
+  project_count: number;
 }
 
 /** GET /projects/{slug}。widget_key と origins はメンバーにだけ返る */
@@ -59,7 +71,7 @@ export interface ProjectDetail extends ProjectSummary {
   origins?: string[];
 }
 
-export type ProjectSort = "new" | "needs_review" | "recently_updated";
+export type ProjectSort = "new" | "needs_review" | "recently_updated" | "recommended";
 
 /** POST /projects、PATCH /projects/{slug} の本文 */
 export interface ProjectInput {

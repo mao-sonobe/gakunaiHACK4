@@ -1,6 +1,7 @@
 import { Link } from "react-router-dom";
 import { Icon } from "../../components/Icon";
 import { Thumbnail } from "../../components/Thumbnail";
+import { usePickTo } from "../../features/home/PickSheet";
 import { useMyReviews, useMyUnlockStatus } from "../../features/me/useMe";
 import { authorStatusLabels } from "../../features/reviews/ReviewCard";
 import { relativeTime } from "../../lib/time";
@@ -73,6 +74,7 @@ function MyProjects() {
 }
 
 function MyReviews() {
+  const pickTo = usePickTo();
   const { data, isPending, error } = useMyReviews();
   const stats = data?.stats;
   return (
@@ -106,8 +108,8 @@ function MyReviews() {
       ) : data.reviews.length === 0 ? (
         <p>
           まだレビューを書いていません。
-          <Link to="/?sort=needs_review" className="link">
-            レビューを待っている作品を見る
+          <Link to={pickTo} className="link">
+            レビューする作品を選ぶ
           </Link>
         </p>
       ) : (

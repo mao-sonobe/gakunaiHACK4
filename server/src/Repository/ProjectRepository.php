@@ -134,10 +134,14 @@ final class ProjectRepository
      * @param array{0: string, 1: string, 2: int}|null $after 前のページの最後のsort_key、created_at、id
      * @return list<array<string, mixed>> projectsの列とsort_key
      */
-    public function listPublic(string $sort, array $tagSlugs, ?string $originType, ?string $q, int $limit, ?array $after = null): array
+    public function listPublic(string $sort, array $tagSlugs, ?string $originType, ?string $q, int $limit, ?array $after = null, ?int $memberId = null): array
     {
         $where = ["p.visibility = 'public'", 'p.deleted_at IS NULL'];
         $args = [];
+        if ($memberId !== null) {
+            $where[] = 'EXISTS (SELECT 1 FROM project_members m WHERE m.project_id = p.id AND m.user_id = ?)';
+            $args[] = $memberId;
+        }
         foreach ($tagSlugs as $slug) {
             $where[] = 'EXISTS (SELECT 1 FROM project_tags pt JOIN tags t ON t.id = pt.tag_id WHERE pt.project_id = p.id AND t.slug = ?)';
             $args[] = $slug;
@@ -156,6 +160,10 @@ final class ProjectRepository
         [$key, $op, $direction] = match ($sort) {
             'needs_review' => ['p.review_count', '>', 'ASC'],
             'recently_updated' => ["GREATEST(COALESCE(p.last_commit_at, '1970-01-01'), COALESCE(p.last_update_log_at, '1970-01-01'))", '<', 'DESC'],
+            // レビューがない作品(2)、レビューをもとに直している作品(1)、ほか(0)。同じ組の中は最近動いた順。
+            // 1つの文字列にして大きい順に並べる（カーソルで続きを取れるように）
+            'recommended' => ["CONCAT(CASE WHEN p.review_count = 0 THEN '2' WHEN " . self::IMPROVING_SQL . " THEN '1' ELSE '0' END, ' ',
+                DATE_FORMAT(GREATEST(p.created_at, COALESCE(p.last_commit_at, '1970-01-01'), COALESCE(p.last_update_log_at, '1970-01-01')), '%Y-%m-%d %H:%i:%s.%f'))", '<', 'DESC'],
             default => ['p.created_at', '<', 'DESC'],
         };
         if ($after !== null) {
@@ -166,6 +174,44 @@ final class ProjectRepository
             . " ORDER BY {$key} {$direction}, p.created_at DESC, p.id DESC LIMIT " . $limit);
         $st->execute($args);
         return $st->fetchAll();
+    }
+
+    /** 作者がレビューをもとに直している作品か（p.idを使う） */
+    private const IMPROVING_SQL = "(EXISTS (SELECT 1 FROM reviews r WHERE r.project_id = p.id AND r.status = 'submitted' AND r.author_status IN ('planned', 'done'))
+        OR EXISTS (SELECT 1 FROM update_logs ul JOIN update_log_reviews ulr ON ulr.update_log_id = ul.id WHERE ul.project_id = p.id))";
+
+    /** @param list<int> $projectIds @return list<int> レビューをもとに直している作品のID */
+    public function improvingIds(array $projectIds): array
+    {
+        if ($projectIds === []) {
+            return [];
+        }
+        $st = $this->pdo->prepare('SELECT p.id FROM projects p WHERE p.id IN (' . implode(',', array_fill(0, count($projectIds), '?')) . ') AND ' . self::IMPROVING_SQL);
+        $st->execute($projectIds);
+        return array_map('intval', $st->fetchAll(\PDO::FETCH_COLUMN));
+    }
+
+    /** 自分がレビューを送った公開の作品。送った日が新しい順 @return list<array<string, mixed>> */
+    public function reviewedBy(int $userId): array
+    {
+        $st = $this->pdo->prepare("SELECT p.* FROM projects p
+            JOIN (SELECT project_id, MAX(submitted_at) AS last_at FROM reviews WHERE reviewer_id = ? AND status = 'submitted' GROUP BY project_id) r
+              ON r.project_id = p.id
+            WHERE p.visibility = 'public' AND p.deleted_at IS NULL ORDER BY r.last_at DESC, p.id DESC");
+        $st->execute([$userId]);
+        return $st->fetchAll();
+    }
+
+    /** 公開の作品がある人を、表示名の部分一致で探す @return list<array{id: int, display_name: string, project_count: int}> */
+    public function searchMembers(string $q, int $limit): array
+    {
+        $st = $this->pdo->prepare("SELECT u.id, u.display_name, COUNT(DISTINCT p.id) AS project_count FROM users u
+            JOIN project_members m ON m.user_id = u.id
+            JOIN projects p ON p.id = m.project_id AND p.visibility = 'public' AND p.deleted_at IS NULL
+            WHERE u.deleted_at IS NULL AND u.display_name LIKE ?
+            GROUP BY u.id, u.display_name ORDER BY project_count DESC, u.id LIMIT " . max(1, $limit));
+        $st->execute(['%' . addcslashes($q, '%_\\') . '%']);
+        return array_map(static fn (array $r) => ['id' => (int)$r['id'], 'display_name' => $r['display_name'], 'project_count' => (int)$r['project_count']], $st->fetchAll());
     }
 
     /** @param list<int> $projectIds @return array<int, list<array{slug: string, name: string}>> */

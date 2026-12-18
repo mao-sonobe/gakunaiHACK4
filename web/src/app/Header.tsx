@@ -3,11 +3,12 @@ import { Avatar } from "../components/Avatar";
 import { Dropdown } from "../components/Dropdown";
 import { Icon } from "../components/Icon";
 import { useLogout, useMe } from "../features/auth/useAuth";
-import { useNotifications } from "../features/me/useMe";
+import { NotificationBell } from "../features/home/NotificationBell";
+import { usePickTo } from "../features/home/PickSheet";
 import { AiConnectButton } from "../features/me/AiConnectMenu";
 
 const navClass = ({ isActive }: { isActive: boolean }) =>
-  `flex min-h-11 items-center text-sm hover:text-link ${isActive ? "font-bold" : ""}`;
+  `flex min-h-11 items-center text-sm hover:text-link ${isActive ? "font-bold underline underline-offset-4" : "text-gray-600"}`;
 const menuItem =
   "flex min-h-11 w-full items-center rounded px-3 text-left text-sm hover:bg-gray-100";
 
@@ -27,13 +28,22 @@ export function ServiceName() {
   );
 }
 
-/** 共通のヘッダー（docs/05_screens.md の3章） */
+const tabs = (loggedIn: boolean) => [
+  { to: "/", label: "作品の一覧", end: true },
+  ...(loggedIn
+    ? [
+        { to: "/supporting", label: "応援したい作品", end: false },
+        { to: "/mypage", label: "自分の作品", end: false },
+      ]
+    : []),
+];
+
+/** 共通のヘッダー（docs/05_screens.md の3章、FigmaのA1） */
 export function Header() {
   const { data: user } = useMe();
   const logout = useLogout();
   const navigate = useNavigate();
-  const notifications = useNotifications(Boolean(user));
-  const unread = notifications.data?.unread ?? 0;
+  const pickTo = usePickTo();
 
   const onLogout = async () => {
     // 先にトップへ移る。守られたページのままログアウトすると、ログイン画面が
@@ -47,41 +57,35 @@ export function Header() {
       <div className="mx-auto flex h-[67px] max-w-page items-center gap-3 px-4 sm:gap-5">
         <ServiceName />
         <nav aria-label="メイン" className="hidden items-center gap-7 md:flex">
-          <NavLink to="/" end className={navClass}>
-            作品一覧
-          </NavLink>
-          <NavLink to="/guide/deploy" className={navClass}>
-            デプロイガイド
-          </NavLink>
-          {user && (
-            <NavLink to="/mypage" className={navClass}>
-              自分の作品
+          {tabs(Boolean(user)).map((t) => (
+            <NavLink key={t.to} to={t.to} end={t.end} className={navClass}>
+              {t.label}
             </NavLink>
-          )}
+          ))}
         </nav>
         <div className="ml-auto flex items-center gap-2">
           <Link
-            to="/?sort=needs_review"
+            to={pickTo}
             className="btn btn-ink hidden min-h-[41px] w-[139px] px-2 py-0 text-sm md:inline-flex"
           >
             レビューを書く
           </Link>
+          {user && (
+            <Link
+              to={pickTo}
+              aria-label="レビューを書く"
+              className="flex size-11 items-center justify-center rounded-full bg-ink text-white md:hidden"
+            >
+              <Icon name="pen" size={18} />
+            </Link>
+          )}
           {user ? (
             <>
-              <AiConnectButton />
-              <NavLink
-                to="/notifications"
-                className="relative flex h-11 w-11 items-center justify-center rounded-full hover:bg-gray-100"
-              >
-                <span className="sr-only">通知</span>
-                <Icon name="bell" size={22} />
-                {unread > 0 && (
-                  <span className="absolute right-[3px] top-1.5 min-w-[18px] rounded-full bg-accent px-1 text-center text-[10px] font-bold leading-[17px] text-white">
-                    {unread}
-                    <span className="sr-only">件の未読</span>
-                  </span>
-                )}
-              </NavLink>
+              {/* スマートフォンでは幅が足りないので、AIをつなぐのはマイページから */}
+              <div className="hidden sm:block">
+                <AiConnectButton />
+              </div>
+              <NotificationBell />
               <Dropdown
                 button={<Avatar name={user.display_name} />}
                 buttonLabel="メニュー"
@@ -90,15 +94,6 @@ export function Header() {
                 closeOnSelect
               >
                 <div className="flex w-56 flex-col">
-                  <Link to="/" className={`${menuItem} md:hidden`}>
-                    作品一覧
-                  </Link>
-                  <Link to="/guide/deploy" className={`${menuItem} md:hidden`}>
-                    デプロイガイド
-                  </Link>
-                  <Link to="/?sort=needs_review" className={`${menuItem} md:hidden`}>
-                    レビューを書く
-                  </Link>
                   <Link to="/mypage" className={menuItem}>
                     マイページ（{user.display_name}）
                   </Link>
@@ -123,16 +118,39 @@ export function Header() {
             </>
           ) : (
             <>
-              <NavLink to="/login" className={navClass}>
+              <NavLink to="/login" className={(a) => `${navClass(a)} whitespace-nowrap`}>
                 ログイン
               </NavLink>
-              <Link to="/register" className="btn btn-outline min-h-[41px] px-4 py-0 text-sm">
+              <Link
+                to="/register"
+                className="btn btn-outline min-h-[41px] whitespace-nowrap px-4 py-0 text-sm"
+              >
                 登録
               </Link>
             </>
           )}
         </div>
       </div>
+      {/* スマートフォンでは、タブをヘッダーの下に横に並べる */}
+      <nav
+        aria-label="メイン（スマートフォン）"
+        className="flex gap-6 overflow-x-auto px-4 md:hidden"
+      >
+        {tabs(Boolean(user)).map((t) => (
+          <NavLink
+            key={t.to}
+            to={t.to}
+            end={t.end}
+            className={({ isActive }) =>
+              `flex min-h-11 shrink-0 items-center border-b-2 text-[15px] ${
+                isActive ? "border-ink font-bold" : "border-transparent text-gray-600"
+              }`
+            }
+          >
+            {t.label}
+          </NavLink>
+        ))}
+      </nav>
     </header>
   );
 }

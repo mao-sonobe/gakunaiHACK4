@@ -4,6 +4,7 @@ import type { LockedReview, ProjectReview, ReviewPin, UnlockedReview } from "../
 import mosaic from "../../assets/mosaic.svg";
 import { Icon } from "../../components/Icon";
 import { StickyPaper } from "../../components/StickyPaper";
+import { usePickTo } from "../home/PickSheet";
 import { relativeTime } from "../../lib/time";
 import { PinShot, pinRatio, placeLabel } from "./PinPlace";
 import { deviceLabels } from "./ReviewCard";
@@ -103,6 +104,7 @@ export function VoiceBoard({
   onReviewFixed,
   onReadAll,
 }: Props) {
+  const pickTo = usePickTo();
   const voices = toVoices(reviews);
   const locked = reviews.filter((r): r is LockedReview => r.locked);
   // 開いた束。押した束の声だけを開く（同じ画面でも、黄色の束と緑の束は別々に開く）。
@@ -175,7 +177,7 @@ export function VoiceBoard({
             <p className="text-[15px] font-medium">
               {nextAction ?? "モザイクの付箋は、ほかの作品にレビューを1件書くと読めます。"}
             </p>
-            <Link to="/?sort=needs_review" className="btn btn-ink">
+            <Link to={pickTo} className="btn btn-ink">
               レビューを書く
             </Link>
           </div>
@@ -311,6 +313,7 @@ function BundleNote({
 
 /** まだ読めない声。文の代わりにモザイクを出す（文そのものは受け取っていない） */
 function LockedNote({ review, tilt }: { review: LockedReview; tilt: number }) {
+  const pickTo = usePickTo();
   return (
     <div
       className="relative aspect-square w-full max-w-[244px]"
@@ -327,7 +330,7 @@ function LockedNote({ review, tilt }: { review: LockedReview; tilt: number }) {
         <img src={mosaic} alt="" className="mt-4 h-auto w-full max-w-[192px]" />
       </NoteFace>
       <Link
-        to="/?sort=needs_review"
+        to={pickTo}
         aria-label="ほかの作品にレビューを書いて読めるようにする"
         title="レビューを書く"
         className="absolute right-4 top-3.5 flex size-9 items-center justify-center rounded-full bg-white/55 text-ink hover:bg-white/80"

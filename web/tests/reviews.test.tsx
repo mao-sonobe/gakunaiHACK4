@@ -345,9 +345,9 @@ describe("S-08 レビュータブ", () => {
     expect(screen.queryByText(/トップの説明文が/)).not.toBeInTheDocument();
     expect(within(todo).getByText(/まだ読めない声/)).toBeInTheDocument();
     expect(within(todo).getByText(/もう1件読めます/)).toBeInTheDocument();
-    expect(within(todo).getByRole("link", { name: "レビューを書く" })).toHaveAttribute(
-      "href",
-      "/?sort=needs_review",
+    // 今の画面のまま、おまかせで作品を選ぶ半分の画面を開く
+    expect(within(todo).getByRole("link", { name: "レビューを書く" }).getAttribute("href")).toMatch(
+      /pick=1$/,
     );
     const done = screen.getByRole("heading", { name: /直した/ }).closest("section")!;
     expect(within(done).getByText("0枚")).toBeInTheDocument();
