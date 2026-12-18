@@ -284,6 +284,7 @@ final class MemberServiceTest extends DbTestCase
             'invited_by' => ['id' => (string)$owner['id'], 'display_name' => 'まお'],
             'expires_at' => '2026-12-23T00:00:00.000Z',
         ]], $this->service()->pending($p['slug'], $owner));
+        self::assertSame(6, $this->service()->maxMembers());
         // 期限が切れたものは出さない
         self::assertSame([], $this->service('2026-12-23 00:00:01')->pending($p['slug'], $owner));
 
