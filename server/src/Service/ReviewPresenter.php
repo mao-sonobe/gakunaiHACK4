@@ -223,7 +223,7 @@ final class ReviewPresenter
         ];
     }
 
-    /** @param array<string, mixed> $r @return array{id: string|null, display_name: string} */
+    /** @param array<string, mixed> $r @return array{id: string|null, display_name: string, affiliation?: string} */
     private static function reviewer(array $r): array
     {
         if ((int)$r['is_anonymous'] === 1) {
@@ -232,7 +232,12 @@ final class ReviewPresenter
         if ($r['reviewer_deleted_at'] !== null) {
             return ['id' => null, 'display_name' => '退会したユーザー'];
         }
-        return ['id' => (string)$r['reviewer_id'], 'display_name' => $r['reviewer_name']];
+        $out = ['id' => (string)$r['reviewer_id'], 'display_name' => $r['reviewer_name']];
+        // 学内かOB・OGかで、アイコンの縁取りを変える（匿名と退会した人には出さない）
+        if (isset($r['reviewer_affiliation'])) {
+            $out['affiliation'] = (string)$r['reviewer_affiliation'];
+        }
+        return $out;
     }
 
     /** 未解放のレビューの長さの目安。モザイクの行数に使う。中身が分からないよう、3段階だけにする @param array<string, mixed> $r @param list<array<string, mixed>> $pins */

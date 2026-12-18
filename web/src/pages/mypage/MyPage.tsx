@@ -6,6 +6,7 @@ import { usePickTo } from "../../features/home/PickSheet";
 import { useMyReviews, useMyUnlockStatus } from "../../features/me/useMe";
 import { authorStatusLabels } from "../../features/reviews/ReviewCard";
 import { relativeTime } from "../../lib/time";
+import { AffiliationSection } from "./AffiliationSection";
 import { LoginMethods } from "./LoginMethods";
 import { TeamSection } from "./TeamSection";
 
@@ -13,7 +14,13 @@ import { TeamSection } from "./TeamSection";
 export function MyPage() {
   return (
     <div className="flex flex-col gap-12">
-      <h1 className="text-2xl font-black">マイページ</h1>
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <h1 className="text-2xl font-black">マイページ</h1>
+        <Link to="/account" className="link">
+          アカウント情報
+        </Link>
+      </div>
+      <AffiliationSection />
       <MyProjects />
       <MyReviews />
       <LoginMethods />
@@ -35,13 +42,6 @@ function MyProjects() {
         <p>読み込んでいます</p>
       ) : error ? (
         <p className="text-danger">作品を読み込めませんでした。</p>
-      ) : data.length === 0 ? (
-        <p>
-          まだ作品がありません。
-          <Link to="/projects/new" className="link">
-            作品を登録する
-          </Link>
-        </p>
       ) : (
         <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {data.map((p) => (
@@ -82,6 +82,9 @@ function MyProjects() {
               </div>
             </li>
           ))}
+          <li className="flex">
+            <AddProjectCard first={data.length === 0} />
+          </li>
         </ul>
       )}
       {teamProject && (
@@ -110,6 +113,20 @@ function MyProjects() {
         </section>
       )}
     </section>
+  );
+}
+
+/** 作品の並びの最後に置く、点線の枠の「作品を追加」。押すと作品の登録（S-06）へ進む */
+function AddProjectCard({ first }: { first: boolean }) {
+  return (
+    <Link
+      to="/projects/new"
+      className="flex min-h-40 w-full flex-col items-center justify-center gap-2 rounded-lg border-2 border-dashed border-gray-400 p-5 text-center text-gray-700 hover:border-ink hover:text-ink focus-visible:border-ink"
+    >
+      <Icon name="plus" size={28} />
+      <span className="font-bold">作品を追加</span>
+      {first && <span className="text-hint text-gray-600">まだ作品がありません</span>}
+    </Link>
   );
 }
 

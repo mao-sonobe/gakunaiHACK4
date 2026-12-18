@@ -15,6 +15,8 @@ final class AuthService
 {
     private const USER_KEY = 'user_id';
     private const VERSION_KEY = 'auth_version';
+    /** ログインした時刻（UNIX秒）。パスワードのない人の本人の確かめ直しに使う（docs/04_api.mdのアカウント情報） */
+    private const LOGIN_AT_KEY = 'login_at';
     /** users.display_nameの列の長さ（VARCHAR(50)）。設定がこれより大きくても、保存できない長さは通さない */
     private const DISPLAY_NAME_COLUMN = 50;
 
@@ -28,8 +30,13 @@ final class AuthService
     ) {
     }
 
-    /** @return array<string, mixed> */
-    public function register(string $email, string $password, string $displayName): array
+    /**
+     * メールとパスワードで登録する。所属は承認待ちで作り、学内は確認のリンクで、OB・OGは運営の承認で決める（docs/09_security_privacy.mdの2.1）
+     * @param bool $requireCampus 在学中を選んだ人。大学のアドレスでなければ断る
+     * @param array<string, string> $extraErrors ほかの欄（卒業年度など）の誤り。まとめて返す
+     * @return array<string, mixed>
+     */
+    public function register(string $email, string $password, string $displayName, bool $requireCampus = false, array $extraErrors = []): array
     {
         $email = strtolower(trim($email));
         $displayName = trim($displayName);
@@ -45,6 +52,10 @@ final class AuthService
         if ($displayName === '' || mb_strlen($displayName) > $nameMax) {
             $errors['display_name'] = "表示名は1〜{$nameMax}字で書いてください";
         }
+        if ($requireCampus && !isset($errors['email']) && $this->affiliationFor($email) !== 'campus') {
+            $errors['email'] = '在学中の人は大学のメールアドレスで登録してください';
+        }
+        $errors += $extraErrors;
         if ($errors !== []) {
             throw HttpException::validation($errors);
         }
@@ -52,7 +63,8 @@ final class AuthService
         if ($this->users->emailExists($email)) {
             throw $conflict;
         }
-        $id = $this->users->create($email, password_hash($password, PASSWORD_DEFAULT), $displayName, $this->affiliationFor($email))
+        // メールの持ち主をまだ確かめていないので、大学のアドレスでも学内にはしない（S-12cで確かめる）
+        $id = $this->users->create($email, password_hash($password, PASSWORD_DEFAULT), $displayName, 'pending')
             ?? throw $conflict;
         $this->startSession($id);
         return $this->requireUser($id);
@@ -177,11 +189,30 @@ final class AuthService
         return $this->requireUser($userId);
     }
 
+    /** ログインしてから$seconds秒のうちか（パスワードのない人が、メールアドレスやパスワードを変えるとき） */
+    public function loggedInWithin(int $seconds): bool
+    {
+        $at = $this->session->get(self::LOGIN_AT_KEY);
+        return is_int($at) && $this->clock->now()->getTimestamp() - $at <= $seconds;
+    }
+
+    /**
+     * パスワードを変えて auth_version が増えたあと、今のセッションだけは続ける。
+     * IDを作り直し、新しい auth_version を覚える。ログインした時刻は変えない
+     */
+    public function keepSessionAfterReset(int $userId): void
+    {
+        $loginAt = $this->session->get(self::LOGIN_AT_KEY);
+        $this->startSession($userId);
+        $this->session->set(self::LOGIN_AT_KEY, $loginAt);
+    }
+
     private function startSession(int $userId): void
     {
         $this->session->regenerate();
         $this->session->set(self::USER_KEY, $userId);
         $this->session->set(self::VERSION_KEY, (int)$this->requireUser($userId)['auth_version']);
+        $this->session->set(self::LOGIN_AT_KEY, $this->clock->now()->getTimestamp());
         // ログイン前のCSRFトークンは使わせない
         $this->session->set('csrf_token', null);
     }

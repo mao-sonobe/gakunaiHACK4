@@ -26,6 +26,7 @@ final class AdminManageService
         'tracking.retention_days' => ['type' => 'int', 'label' => '行動の記録を残す日数', 'min' => 7, 'max' => 730],
         'reminder.days_since_update' => ['type' => 'int', 'label' => '更新が止まったと知らせるまでの日数', 'min' => 7, 'max' => 365],
         'mcp.per_minute' => ['type' => 'int', 'label' => 'Claudeから1人が1分に呼べる回数', 'min' => 1, 'max' => 600],
+        'badge.popular_reviews' => ['type' => 'int', 'label' => 'アイコンを青く光らせる、届いたレビューの数', 'min' => 1, 'max' => 1000],
     ];
 
     private const PAGE = 50;

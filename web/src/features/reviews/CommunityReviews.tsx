@@ -28,7 +28,7 @@ export function CommunityReviews({
         );
         return (
           <li key={r.id} className="flex gap-3 py-5 first:pt-0">
-            <Avatar name={r.reviewer.display_name} />
+            <Avatar name={r.reviewer.display_name} affiliation={r.reviewer.affiliation} />
             <div className="flex min-w-0 flex-1 flex-col gap-2.5">
               <p className="flex flex-wrap items-baseline gap-x-2 text-sm">
                 <span className="font-bold">{r.reviewer.display_name}</span>

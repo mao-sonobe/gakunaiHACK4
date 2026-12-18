@@ -28,15 +28,14 @@ export function ServiceName() {
   );
 }
 
-const tabs = (loggedIn: boolean) => [
-  { to: "/", label: "作品の一覧", end: true },
-  ...(loggedIn
+/** 作品の一覧へはロゴで戻る。ログインしていない人にはタブを出さない */
+const tabs = (loggedIn: boolean) =>
+  loggedIn
     ? [
         { to: "/supporting", label: "応援したい作品", end: false },
-        { to: "/mypage", label: "自分の作品", end: false },
+        { to: "/mypage", label: "マイページ", end: false },
       ]
-    : []),
-];
+    : [];
 
 /** 共通のヘッダー（docs/05_screens.md の3章、FigmaのA1） */
 export function Header() {
@@ -56,13 +55,15 @@ export function Header() {
     <header className="border-b border-gray-200">
       <div className="mx-auto flex h-[67px] max-w-page items-center gap-2 px-4 sm:gap-5">
         <ServiceName />
-        <nav aria-label="メイン" className="hidden items-center gap-7 md:flex">
-          {tabs(Boolean(user)).map((t) => (
-            <NavLink key={t.to} to={t.to} end={t.end} className={navClass}>
-              {t.label}
-            </NavLink>
-          ))}
-        </nav>
+        {user && (
+          <nav aria-label="メイン" className="hidden items-center gap-7 md:flex">
+            {tabs(Boolean(user)).map((t) => (
+              <NavLink key={t.to} to={t.to} end={t.end} className={navClass}>
+                {t.label}
+              </NavLink>
+            ))}
+          </nav>
+        )}
         <div className="ml-auto flex items-center gap-0.5 sm:gap-2">
           <Link
             to={pickTo}
@@ -84,13 +85,23 @@ export function Header() {
               <AiConnectButton />
               <NotificationBell />
               <Dropdown
-                button={<Avatar name={user.display_name} />}
+                button={
+                  <Avatar
+                    name={user.display_name}
+                    src={user.avatar_url}
+                    affiliation={user.affiliation}
+                    popular={user.popular}
+                  />
+                }
                 buttonLabel="メニュー"
                 buttonClassName="flex h-11 w-11 items-center justify-center rounded-full hover:bg-gray-100"
                 align="right"
                 closeOnSelect
               >
                 <div className="flex w-56 flex-col">
+                  <Link to="/account" className={menuItem}>
+                    アカウント情報
+                  </Link>
                   <Link to="/mypage" className={menuItem}>
                     マイページ（{user.display_name}）
                   </Link>
@@ -129,25 +140,27 @@ export function Header() {
         </div>
       </div>
       {/* スマートフォンでは、タブをヘッダーの下に横に並べる */}
-      <nav
-        aria-label="メイン（スマートフォン）"
-        className="flex gap-6 overflow-x-auto px-4 md:hidden"
-      >
-        {tabs(Boolean(user)).map((t) => (
-          <NavLink
-            key={t.to}
-            to={t.to}
-            end={t.end}
-            className={({ isActive }) =>
-              `flex min-h-11 shrink-0 items-center border-b-2 text-[15px] ${
-                isActive ? "border-ink font-bold" : "border-transparent text-gray-600"
-              }`
-            }
-          >
-            {t.label}
-          </NavLink>
-        ))}
-      </nav>
+      {user && (
+        <nav
+          aria-label="メイン（スマートフォン）"
+          className="flex gap-6 overflow-x-auto px-4 md:hidden"
+        >
+          {tabs(Boolean(user)).map((t) => (
+            <NavLink
+              key={t.to}
+              to={t.to}
+              end={t.end}
+              className={({ isActive }) =>
+                `flex min-h-11 shrink-0 items-center border-b-2 text-[15px] ${
+                  isActive ? "border-ink font-bold" : "border-transparent text-gray-600"
+                }`
+              }
+            >
+              {t.label}
+            </NavLink>
+          ))}
+        </nav>
+      )}
     </header>
   );
 }

@@ -110,7 +110,7 @@ export function AiConnectButton() {
 
 /**
  * 窓の中身。つないでいるAIと切るボタン、ほかのAIのつなぎ方、つないだあとに頼めること。
- * AIを選ぶと、URLをコピーする、そのAIの設定を開く、許可するの3つの手順を出す
+ * AIを選ぶと、URLをコピーする、そのAIの設定を開く、（AIによっては最後の接続を押す、）許可するの手順を出す
  */
 export function AiConnectMenu({ onClose }: { onClose?: () => void }) {
   const { data: connections = [] } = useMcpConnections();
@@ -120,7 +120,7 @@ export function AiConnectMenu({ onClose }: { onClose?: () => void }) {
   const [selected, setSelected] = useState<string | null>(null);
   const app = others.find((a) => a.id === selected) ?? null;
   const local = isLocalHost(window.location.hostname);
-  // AIの設定を開いたあと、このタブに戻ってきたか。まだつながっていなければ押し忘れを知らせる
+  // AIの設定を開いたあと、このタブに戻ってきたか。まだつながっていなければ押し忘れを知らせる（#144）
   const [opened, setOpened] = useState<string | null>(null);
   const [returned, setReturned] = useState(false);
   useEffect(() => {
@@ -208,32 +208,23 @@ export function AiConnectMenu({ onClose }: { onClose?: () => void }) {
               </button>
             ))}
           </div>
+          {app?.id === "gemini" && (
+            <p className="note text-sm font-bold text-danger">
+              Geminiは、学校や仕事のGoogleアカウントでは使えません。個人のアカウントで使ってください。
+            </p>
+          )}
           {app && (
-            <div className="flex flex-col gap-3 pt-2">
-              {app.id === "gemini" && (
-                <p className="note text-sm font-bold text-danger">
-                  Geminiは、学校や仕事のGoogleアカウントでは使えません。個人のアカウントで使ってください。
-                </p>
-              )}
-              <p className="rounded border-2 border-danger bg-white px-3 py-2 text-sm font-bold text-danger">
-                最後に{app.clicks[2]}を押すまで、つながりません。
-              </p>
-              <div className="flex flex-col gap-2">
+            <ol className="flex flex-col gap-3 pt-2" aria-label={`${app.name}とのつなぎ方`}>
+              <li className="flex flex-col gap-2">
                 <p className="text-sm font-bold">1. このURLをコピーします</p>
                 <code className="block break-all rounded bg-gray-100 px-3 py-2 text-sm">{url}</code>
                 <div>
                   <CopyButton text={url} label="URLをコピー" />
                 </div>
-              </div>
-              <div className="flex flex-col gap-2">
-                <p className="text-sm font-bold">2. {app.name}の画面で、この順に押します</p>
-                <ol className="flex flex-col gap-1 text-sm" aria-label={`${app.name}で押す順`}>
-                  {app.clicks.map((c, i) => (
-                    <li key={c} className={i === 2 ? "font-bold text-danger" : ""}>
-                      {i + 1}）{c}
-                    </li>
-                  ))}
-                </ol>
+              </li>
+              <li className="flex flex-col gap-2">
+                <p className="text-sm font-bold">2. {app.name}の設定に貼ります</p>
+                <p className="text-sm">{app.steps}</p>
                 <div>
                   <a
                     href={app.settingsUrl}
@@ -248,17 +239,29 @@ export function AiConnectMenu({ onClose }: { onClose?: () => void }) {
                     {app.name}の設定を開く
                   </a>
                 </div>
-              </div>
-              <p className="text-sm">
-                <span className="font-bold">3. 許可の画面で「許可する」を押します。</span>
-                許可すると、ここに✓が付きます。
-              </p>
-              {returned && opened === app.id && (
-                <p role="status" className="note text-sm font-bold text-danger">
-                  まだつながっていません。{app.name}の画面で、{app.clicks[2]}を押しましたか？
-                </p>
+              </li>
+              {app.connect && (
+                <li className="note flex flex-col gap-1">
+                  <p className="text-sm font-bold">3. 最後に「{app.connect.button}」を押します</p>
+                  <p className="text-sm">{app.connect.text}</p>
+                </li>
               )}
-            </div>
+              <li className="flex flex-col gap-1">
+                <p className="text-sm font-bold">
+                  {app.connect ? 4 : 3}. 許可の画面で「許可する」を押します
+                </p>
+                <p className="text-sm">
+                  このサイトの許可の画面が開きます。許可すると、ここに✓が付きます。
+                </p>
+              </li>
+            </ol>
+          )}
+          {app && returned && opened === app.id && (
+            <p role="status" className="note text-sm font-bold text-danger">
+              {app.connect
+                ? `まだつながっていません。${app.name}の画面で、最後に「${app.connect.button}」を押しましたか？`
+                : `まだつながっていません。${app.name}の画面で、許可の画面まで進みましたか？`}
+            </p>
           )}
           {app && (
             <>

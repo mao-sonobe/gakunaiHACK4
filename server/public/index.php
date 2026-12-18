@@ -5,6 +5,9 @@ declare(strict_types=1);
 // すべての /api/* の入口（docs/02_architecture.mdの5.1）
 use Fbp\Controller\AuthController;
 use Fbp\Controller\PasswordResetController;
+use Fbp\Controller\AffiliationController;
+use Fbp\Repository\AffiliationRepository;
+use Fbp\Service\AffiliationService;
 use Fbp\Controller\DashboardController;
 use Fbp\Controller\ExportController;
 use Fbp\Controller\MemberController;
@@ -20,6 +23,7 @@ use Fbp\Controller\AdminManageController;
 use Fbp\Controller\ReportController;
 use Fbp\Controller\FeedbackController;
 use Fbp\Controller\ExternalLoginController;
+use Fbp\Controller\AccountController;
 use Fbp\Controller\McpController;
 use Fbp\Controller\McpOAuthController;
 use Fbp\Controller\WidgetSettingsController;
@@ -44,6 +48,7 @@ use Fbp\OAuth\ProviderFactory;
 use Fbp\OAuth\StreamHttpClient;
 use Fbp\Repository\DashboardRepository;
 use Fbp\Repository\ExportRepository;
+use Fbp\Repository\EmailChangeRepository;
 use Fbp\Repository\InviteRepository;
 use Fbp\Repository\PasswordResetRepository;
 use Fbp\Repository\ProjectRepository;
@@ -82,6 +87,7 @@ use Fbp\Service\ReportService;
 use Fbp\Service\FeedbackService;
 use Fbp\Service\ExternalLoginService;
 use Fbp\Service\McpOAuthService;
+use Fbp\Service\AccountService;
 use Fbp\Service\McpServer;
 use Fbp\Service\McpTokenService;
 use Fbp\Service\WidgetSettingsService;
@@ -163,7 +169,6 @@ try {
         $passwordPolicy,
     );
     $system = new SystemController(new SystemRepository($pdo));
-    $authController = new AuthController($auth, $csrf);
     $externalLogin = new ExternalLoginController(
         new ExternalLoginService(ProviderFactory::make($config, new StreamHttpClient()), new IdentityRepository($pdo), new UserRepository($pdo), $auth, $session, $config, $clock),
         $auth,
@@ -183,11 +188,35 @@ try {
         $config,
         $clock,
     ));
+    $accountController = new AccountController(new AccountService(
+        new UserRepository($pdo),
+        new EmailChangeRepository($pdo),
+        new PasswordResetRepository($pdo),
+        $auth,
+        $passwordPolicy,
+        new RateLimiter(new RateLimitRepository($pdo), $clock),
+        $mailer,
+        $config,
+        $clock,
+        $root . '/storage/uploads',
+    ), $auth);
     $notificationService = new NotificationService(new NotificationRepository($pdo), $mailer, $config, $clock);
+    $affiliationService = new AffiliationService(
+        new AffiliationRepository($pdo),
+        new UserRepository($pdo),
+        $notificationService,
+        new SettingsRepository($pdo),
+        new RateLimiter(new RateLimitRepository($pdo), $clock),
+        $mailer,
+        $config,
+        $clock,
+    );
+    $authController = new AuthController($auth, $csrf, $affiliationService);
+    $affiliationController = new AffiliationController($affiliationService, $auth);
     $github = new HttpGitHubClient((string)$config->get('github.token', ''));
-    $projectService = new ProjectService($projectRepository, $config, $github);
-    $projectController = new ProjectController($projectService, $auth);
     $settingsRepository = new SettingsRepository($pdo);
+    $projectService = new ProjectService($projectRepository, $config, $github, (int)$settingsRepository->get('badge.popular_reviews', 10));
+    $projectController = new ProjectController($projectService, $auth);
     $unlockService = new UnlockService(new UnlockRepository($pdo), $settingsRepository);
     $memberController = new MemberController(
         new MemberService($projectRepository, new InviteRepository($pdo), $mailer, $config, $clock, new RateLimiter(new RateLimitRepository($pdo), $clock), $unlockService),
@@ -337,6 +366,13 @@ try {
     $router->add('POST', '/oauth/token', [$mcpOAuthController, 'token']);
     $router->add('GET', '/oauth/authorize', [$mcpOAuthController, 'describe']);
     $router->add('POST', '/oauth/authorize', [$mcpOAuthController, 'decide']);
+    $router->add('POST', '/me/campus-verification', [$affiliationController, 'sendCampus']);
+    $router->add('POST', '/campus-verification/confirm', [$affiliationController, 'confirmCampus']);
+    $router->add('GET', '/me/alumni-application', [$affiliationController, 'myApplication']);
+    $router->add('POST', '/me/alumni-application', [$affiliationController, 'apply']);
+    $router->add('GET', '/admin/alumni-applications', [$affiliationController, 'applications']);
+    $router->add('POST', '/admin/alumni-applications/{id}/approve', [$affiliationController, 'approve']);
+    $router->add('POST', '/admin/alumni-applications/{id}/reject', [$affiliationController, 'reject']);
     $router->add('GET', '/me/mcp-connections', [$mcpOAuthController, 'connections']);
     $router->add('DELETE', '/me/mcp-connections/{id}', [$mcpOAuthController, 'disconnect']);
     $router->add('POST', '/me/mcp-tokens', [$mcpController, 'issueToken']);
@@ -354,6 +390,12 @@ try {
     $router->add('GET', '/notifications', [$notificationController, 'index']);
     $router->add('POST', '/notifications/read', [$notificationController, 'read']);
     $router->add('PATCH', '/me', [$notificationController, 'updateMe']);
+    $router->add('POST', '/me/email', [$accountController, 'requestEmailChange']);
+    $router->add('POST', '/email-change/confirm', [$accountController, 'confirmEmailChange']);
+    $router->add('POST', '/me/password', [$accountController, 'changePassword']);
+    $router->add('POST', '/me/avatar', [$accountController, 'uploadAvatar']);
+    $router->add('DELETE', '/me/avatar', [$accountController, 'removeAvatar']);
+    $router->add('GET', '/files/avatars/{name}', [$accountController, 'avatarFile']);
     $router->add('POST', '/projects/{slug}/review-sessions', [$widgetController, 'startSession']);
     $router->add('POST', '/reviews/{id}/pins', [$widgetController, 'createOverlayPin']);
     $router->add('PUT', '/reviews/{id}/pins/order', [$widgetController, 'reorderPins']);

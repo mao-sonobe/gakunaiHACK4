@@ -1,3 +1,5 @@
+import { AdminAlumniPage } from "../pages/admin/AdminAlumniPage";
+import { VerifyCampusPage } from "../pages/verify/VerifyCampusPage";
 import { createBrowserRouter, Navigate, useParams, type RouteObject } from "react-router-dom";
 import { DeployGuidePage } from "../pages/guide/DeployGuidePage";
 import { HomePage } from "../pages/home/HomePage";
@@ -8,6 +10,8 @@ import { LoginPage } from "../pages/login/LoginPage";
 import { ConnectPage } from "../pages/connect/ConnectPage";
 import { DashboardPage } from "../pages/dashboard/DashboardPage";
 import { MyPage } from "../pages/mypage/MyPage";
+import { AccountPage } from "../pages/account/AccountPage";
+import { EmailChangeConfirmPage } from "../pages/account/EmailChangeConfirmPage";
 import { NotFoundPage } from "../pages/not-found/NotFoundPage";
 import { NotificationsPage } from "../pages/notifications/NotificationsPage";
 import { ProjectDetailPage } from "../pages/project-detail/ProjectDetailPage";
@@ -154,6 +158,22 @@ export const routes: RouteObject[] = [
         ),
       },
       {
+        path: "/account",
+        element: (
+          <RequireAuth>
+            <AccountPage />
+          </RequireAuth>
+        ),
+      },
+      {
+        path: "/email-change/confirm",
+        element: (
+          <RequireAuth>
+            <EmailChangeConfirmPage />
+          </RequireAuth>
+        ),
+      },
+      {
         path: "/mypage",
         element: (
           <RequireAuth>
@@ -183,6 +203,22 @@ export const routes: RouteObject[] = [
           <RequireAdmin>
             <AdminReportsPage />
           </RequireAdmin>
+        ),
+      },
+      {
+        path: "/admin/alumni",
+        element: (
+          <RequireAdmin>
+            <AdminAlumniPage />
+          </RequireAdmin>
+        ),
+      },
+      {
+        path: "/verify/campus",
+        element: (
+          <RequireAuth>
+            <VerifyCampusPage />
+          </RequireAuth>
         ),
       },
       {
