@@ -1,6 +1,6 @@
-import { screen, waitFor } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { ProjectDetail, Suggestion, UnlockedReview } from "../src/api/types";
 import { checkUpdateLogInput } from "../src/pages/update-log-form/UpdateLogFormPage";
 import { mockFetch, renderAt, sampleUser } from "./helpers";
@@ -240,6 +240,62 @@ describe("S-08 改善タブ", () => {
     expect(await screen.findByText(/つながっています（Claude Code）/)).toBeInTheDocument();
     expect(screen.queryByText(/^claude mcp add/)).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "文をコピー" })).toBeInTheDocument();
+  });
+});
+
+describe("S-08 改善タブ：つないだAIを選ぶ", () => {
+  it("2つ以上つないでいれば使うAIを選べ、選んだAIの呼び出し方と開くボタンを出す", async () => {
+    const c = (id: string, name: string) => ({
+      id,
+      name,
+      host: "",
+      last_used_at: null,
+      created_at: "",
+    });
+    mockFetch({
+      "GET /auth/me": loggedIn,
+      "GET /projects/ofukuro": () => ({ status: 200, body: { data: project } }),
+      "GET /projects/ofukuro/suggestions": () => ({
+        status: 200,
+        body: { data: [], meta: { remaining_today: 0, limit_reason: "daily" } },
+      }),
+      "GET /projects/ofukuro/update-logs": () => ({ status: 200, body: { data: [] } }),
+      "GET /me/mcp-connections": () => ({
+        status: 200,
+        body: { data: [c("1", "Claude"), c("2", "ChatGPT")] },
+      }),
+    });
+    const user = userEvent.setup();
+    renderAt("/projects/ofukuro/dashboard?tab=improve");
+
+    const group = await screen.findByRole("group", { name: "使うAI" });
+    expect(within(group).getByRole("button", { name: "Claude" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    expect(screen.getByRole("heading", { name: "次の文をClaudeに貼る" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Claudeを開く" })).toHaveAttribute(
+      "href",
+      "https://claude.ai/new",
+    );
+
+    await user.click(within(group).getByRole("button", { name: "ChatGPT" }));
+    expect(screen.getByRole("heading", { name: "次の文をChatGPTに貼る" })).toBeInTheDocument();
+    expect(screen.getByText(/＠を打ち、作ったプラグインを選んで/)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "ChatGPTを開く" })).toHaveAttribute(
+      "href",
+      "https://chatgpt.com/",
+    );
+    await user.click(screen.getByRole("button", { name: "文をコピー" }));
+    expect(await navigator.clipboard.readText()).toContain(
+      "学内フィードバック（gakunai-feedback）",
+    );
+
+    const opened = vi.fn();
+    window.addEventListener("open-ai-menu", opened);
+    await user.click(screen.getByRole("button", { name: "つながりを見る" }));
+    expect(opened).toHaveBeenCalled();
+    window.removeEventListener("open-ai-menu", opened);
   });
 });
 

@@ -14,6 +14,8 @@ export const mcpApps: {
   where: string;
   /** コネクターを足す設定の画面 */
   settingsUrl: string;
+  /** 新しいチャットを開くURL */
+  chatUrl: string;
   /** 設定の画面で、どこを押してURLを貼るか */
   steps: string;
   /** つないだあと、チャットでどう呼び出すか */
@@ -26,6 +28,7 @@ export const mcpApps: {
     name: "Claude",
     where: "claude.ai、Claude Desktop",
     settingsUrl: "https://claude.ai/settings/connectors",
+    chatUrl: "https://claude.ai/new",
     steps:
       "開いた画面で「カスタムコネクターを追加」を押し、名前（たとえば学内フィードバック）とURLを入れて「追加」を押します。",
     use: "チャットの入力欄の＋から、学内フィードバックがオンになっているのを確かめて、そのまま頼みます。",
@@ -41,6 +44,7 @@ export const mcpApps: {
     name: "ChatGPT",
     where: "chatgpt.com",
     settingsUrl: "https://chatgpt.com/plugins",
+    chatUrl: "https://chatgpt.com/",
     steps:
       "開いたプラグインの画面で「＋」（または「追加」）から「Add custom MCP server」を選びます。名前とURLを入れ、認証はOAuthにして作り、できたプラグインをインストールします。",
     use: "チャットの入力欄で＠を打ち、作ったプラグインを選んでから頼みます。",
@@ -52,6 +56,7 @@ export const mcpApps: {
     name: "Gemini",
     where: "ブラウザのGemini",
     settingsUrl: "https://gemini.google.com/customize/connectors",
+    chatUrl: "https://gemini.google.com/app",
     steps:
       "開いたコネクターの画面で「＋カスタム」（または「カスタムアプリを追加」）を押し、URLを貼って「次へ」を押します。",
     use: "ふつうのチャット（一時チャットでないもの）の入力欄で＠を打ち、つないだアプリを選んでから頼みます。",
