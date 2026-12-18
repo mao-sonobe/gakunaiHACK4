@@ -12,18 +12,25 @@ const navClass = ({ isActive }: { isActive: boolean }) =>
 const menuItem =
   "flex min-h-11 w-full items-center rounded px-3 text-left text-sm hover:bg-gray-100";
 
-/** 左上の付箋の印と名前 */
+/** サービスの名前。ロゴと同じく、patch を緑、note を黄にする（ロゴの文字なので、色の対比の決まりの外） */
+export function Wordmark() {
+  return (
+    <span className="tracking-tight">
+      <span className="text-[#89c438]">patch</span> <span className="text-[#ffbe24]">note</span>
+    </span>
+  );
+}
+
+/** 左上のアイコンと名前 */
 export function ServiceName() {
   return (
     <Link
       to="/"
-      className="flex min-h-11 items-center gap-2 whitespace-nowrap text-[15px] font-black sm:text-[19px]"
+      aria-label="patch note"
+      className="flex min-h-11 items-center gap-2 whitespace-nowrap text-[17px] font-black sm:text-[21px]"
     >
-      <span
-        aria-hidden="true"
-        className="h-[23px] w-[23px] -rotate-[7deg] rounded-[4px] bg-note shadow-[1px_0_0_theme(colors.ink.DEFAULT)]"
-      />
-      学内フィードバック
+      <img src="/logo.png" alt="" width={28} height={28} className="h-7 w-7" />
+      <Wordmark />
     </Link>
   );
 }

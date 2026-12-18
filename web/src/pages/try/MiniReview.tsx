@@ -7,7 +7,7 @@ import { Icon } from "../../components/Icon";
 import { PlaceMark, StickyPaper } from "../../components/StickyPaper";
 import { CommunityReviews } from "../../features/reviews/CommunityReviews";
 import { useCommunityReviews } from "../../features/reviews/useReviews";
-import { ServiceName } from "../../app/Header";
+import { ServiceName, Wordmark } from "../../app/Header";
 import { openMiniWindow } from "../../features/overlay/miniWindow";
 import { useOverlayPins } from "../../features/overlay/useOverlayPins";
 import { useWorkTab, type Frame } from "../../features/overlay/useWorkTab";
@@ -58,7 +58,7 @@ export function MiniReview({ review, slug, pip: opened, work }: Props) {
   // この作品に、前に送ったレビュー。みんなのレビューのうち、自分のもの
   const community = useCommunityReviews(slug, true);
   const sent = (community.data?.reviews ?? []).filter((r) => r.mine && r.id !== review.id);
-  // 小窓の後ろのタブも、S-09と同じ見た目（上に「学内フィードバック｜作品名」、薄い灰色の地）にそろえる。作品名はリンクにしない
+  // 小窓の後ろのタブも、S-09と同じ見た目（上に「patch note｜作品名」、薄い灰色の地）にそろえる。作品名はリンクにしない
   return (
     <div className="min-h-screen bg-gray-50 font-sans leading-body text-gray-900">
       <header className="border-b border-gray-200">
@@ -195,7 +195,7 @@ function MiniWindow({ win, review, work, blocked, onFinish }: MiniWindowProps) {
     void tab.start(win);
   };
 
-  // 学内フィードバックに戻る。開いた作品のタブを閉じ、共有も止める。小窓はそのまま残し、また作品を開ける
+  // patch noteに戻る。開いた作品のタブを閉じ、共有も止める。小窓はそのまま残し、また作品を開ける
   const back = () => {
     workTab.current?.close();
     workTab.current = null;
@@ -382,12 +382,12 @@ function MiniWindow({ win, review, work, blocked, onFinish }: MiniWindowProps) {
         <button
           type="button"
           onClick={back}
-          aria-label="学内フィードバックに戻る"
-          title="作品のタブを閉じて、学内フィードバックに戻ります"
+          aria-label="patch noteに戻る"
+          title="作品のタブを閉じて、patch noteに戻ります"
           className="flex h-11 items-center gap-1 rounded px-2 text-sm font-bold hover:bg-gray-100"
         >
           <Icon name="chevronLeft" size={16} />
-          学内フィードバック
+          <Wordmark />
         </button>
         <span aria-hidden="true" className="text-gray-300">
           ｜

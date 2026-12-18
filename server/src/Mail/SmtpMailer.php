@@ -27,7 +27,7 @@ final class SmtpMailer implements Mailer
             $m->Password = (string)($this->cfg['password'] ?? '');
         }
         $m->SMTPSecure = (string)($this->cfg['secure'] ?? PHPMailer::ENCRYPTION_STARTTLS);
-        $m->setFrom($this->cfg['from'], (string)($this->cfg['from_name'] ?? '学内フィードバック'));
+        $m->setFrom($this->cfg['from'], (string)($this->cfg['from_name'] ?? 'patch note'));
         $m->addAddress($to);
         $m->Subject = $subject;
         $m->Body = $body;

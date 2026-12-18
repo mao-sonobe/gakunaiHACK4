@@ -166,7 +166,7 @@ return [
             'password' => '',
             'secure' => 'tls',
             'from' => 'no-reply@example.com',
-            'from_name' => '学内フィードバック',
+            'from_name' => 'patch note',
         ],
     ],
     // 通知メールは、同じ人・同じ種類で、この秒数に1通まで

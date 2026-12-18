@@ -124,9 +124,7 @@ describe("右上のAIとつなぐボタン", () => {
     fireEvent.error(video);
     const steps = within(panel).getByRole("list", { name: "ChatGPTの画面での操作" });
     expect(within(steps).getByText(/カスタム MCP サーバーを追加/)).toBeVisible();
-    expect(
-      within(steps).getByText("2. 最後に「学内フィードバック に進む」を押します"),
-    ).toBeVisible();
+    expect(within(steps).getByText("2. 最後に「patch note に進む」を押します")).toBeVisible();
     expect(within(steps).getByText("3. 許可の画面で「許可する」を押します")).toBeVisible();
 
     expect(within(dialog).getByRole("heading", { name: "つないだら、こう頼めます" })).toBeVisible();

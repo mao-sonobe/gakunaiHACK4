@@ -161,7 +161,7 @@ final class NotificationService
         $subject = count($rows) === 1 ? $first : $first . ' ほか' . (count($rows) - 1) . '件';
         $body = $rows[0]['display_name'] . "さん\n\n" . implode("\n", $lines)
             . "\n\nメールでのお知らせは、マイページの設定で止められます。\n";
-        return ['【学内フィードバック】' . $subject, $body];
+        return ['【patch note】' . $subject, $body];
     }
 
     /** まだ見ていない「レビューが届いた」の数（作品のslug => 件数） @param array<string, mixed> $user @return array<string, int> */

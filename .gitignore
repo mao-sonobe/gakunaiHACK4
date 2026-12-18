@@ -10,6 +10,10 @@ server/public/assets/
 # web/public/videos/ からビルドで写される動画（元はweb/public/videos/に置く）
 server/public/videos/
 server/public/widget.js
+# web/public/ からビルドで写されるアイコン（元はweb/public/に置く）
+server/public/logo.png
+server/public/favicon.png
+server/public/apple-touch-icon.png
 server/public/widget-shot.js
 dist/
 web/dist/

@@ -1,6 +1,6 @@
 # 5分おきに ops/auto-deploy.sh を動かす
 [Unit]
-Description=学内フィードバック：5分おきに新しいイメージを見に行く
+Description=patch note：5分おきに新しいイメージを見に行く
 
 [Timer]
 OnBootSec=2min

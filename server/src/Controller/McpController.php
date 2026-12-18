@@ -43,7 +43,7 @@ final class McpController
         if ($user === null) {
             // resource_metadataを見たアプリは、ブラウザを開いてログインと許可に進む（docs/07_ai.mdの9.6）
             return Response::json(McpServer::error(null, -32001, 'ブラウザでログインしてつなぐか、マイページで発行したトークンをAuthorization: Bearerで送ってください'), 401)
-                ->withHeaders(['WWW-Authenticate' => 'Bearer realm="gakunai-feedback"' . ($auth === '' ? '' : ', error="invalid_token"')
+                ->withHeaders(['WWW-Authenticate' => 'Bearer realm="patch-note"' . ($auth === '' ? '' : ', error="invalid_token"')
                     . ', resource_metadata="' . $this->oauth->resourceMetadataUrl() . '"']);
         }
         try {

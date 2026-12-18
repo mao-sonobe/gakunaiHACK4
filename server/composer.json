@@ -1,6 +1,6 @@
 {
   "name": "gakunai-hack4/fbp-server",
-  "description": "学内フィードバックプラットフォームのAPI",
+  "description": "patch noteのAPI",
   "type": "project",
   "license": "MIT",
   "require": {

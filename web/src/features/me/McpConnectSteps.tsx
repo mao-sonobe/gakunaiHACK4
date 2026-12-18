@@ -34,16 +34,16 @@ export const mcpApps: McpApp[] = [
     settingsUrl: "https://claude.ai/settings/connectors",
     chatUrl: "https://claude.ai/new",
     steps:
-      "開いた画面で「カスタムコネクターを追加」を押し、名前（たとえば学内フィードバック）とURLを入れて「追加」を押します。",
+      "開いた画面で「カスタムコネクターを追加」を押し、名前（たとえばpatch note）とURLを入れて「追加」を押します。",
     connect: {
       button: "接続する",
-      text: "追加しただけでは、まだつながっていません。一覧に出た学内フィードバックの「接続する」（または「連携」）を押してください。",
+      text: "追加しただけでは、まだつながっていません。一覧に出たpatch noteの「接続する」（または「連携」）を押してください。",
     },
-    use: "チャットの入力欄の＋から、学内フィードバックがオンになっているのを確かめて、そのまま頼みます。",
+    use: "チャットの入力欄の＋から、patch noteがオンになっているのを確かめて、そのまま頼みます。",
     note: null,
     terminal: {
       name: "Claude Code",
-      command: (url) => `claude mcp add --transport http gakunai-feedback ${url}`,
+      command: (url) => `claude mcp add --transport http patch-note ${url}`,
       after: "Claudeの中で/mcpを開くと、ブラウザで許可の画面が開きます。",
     },
   },
@@ -56,8 +56,8 @@ export const mcpApps: McpApp[] = [
     steps:
       "開いたプラグインの画面で、右上の「追加」から「カスタム MCP サーバーを追加」を選びます。名前とURLを入れ、認証はOAuthのまま、「理解したうえで続けます」にチェックを入れて「プラグインとして作成」を押します。",
     connect: {
-      button: "学内フィードバック に進む",
-      text: "作成のあとに出る「学内フィードバック に進む」を押してください。押さないと、プラグインはできてもつながりません。",
+      button: "patch note に進む",
+      text: "作成のあとに出る「patch note に進む」を押してください。押さないと、プラグインはできてもつながりません。",
     },
     use: "チャットの入力欄で＠を打ち、作ったプラグインを選んでから頼みます。",
     note: "スマホのアプリからは足せません。プランによっては「カスタム MCP サーバーを追加」が出ないことがあります。",
@@ -76,8 +76,8 @@ export const mcpApps: McpApp[] = [
     note: "今は、アメリカの18歳以上の個人のGoogleアカウントで、英語の設定のときだけ使えます。大学のアカウントでは使えません。",
     terminal: {
       name: "Gemini CLI",
-      command: (url) => `gemini mcp add --transport http gakunai-feedback ${url}`,
-      after: "Geminiの中で/mcp auth gakunai-feedbackを入れると、ブラウザで許可の画面が開きます。",
+      command: (url) => `gemini mcp add --transport http patch-note ${url}`,
+      after: "Geminiの中で/mcp auth patch-noteを入れると、ブラウザで許可の画面が開きます。",
     },
   },
 ];

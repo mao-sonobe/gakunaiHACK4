@@ -10,7 +10,7 @@ export function fixPinPrompt(slug: string, kind: "pin" | "review", id: string, p
       : `レビュー ${id}（付箋のない声）`;
   const key = kind === "pin" ? "pin_id" : "review_id";
   const ids = kind === "pin" ? "pin_ids" : "review_ids";
-  return `学内フィードバック（gakunai-feedback）で、作品「${slug}」の${what}を直したいです。
+  return `patch noteで、作品「${slug}」の${what}を直したいです。
 get_reviews でこの指摘を読み、get_improvement_context で使われ方も見て、何をどう直すとよいかを提案してください。手元のコードを見られるなら、それも見てください。直すかどうかは私が決めます。私が選ぶまでコードは変えないでください。
 私に1回答えるたびに、save_improvement_chat で、私の発言とあなたの答えをそのまま記録してください（${key} は ${id}。2回目からは前の結果の chat_id を入れる）。
 直し終わったら、save_update_log_draft で、${ids} に ${id} を入れて改善の記録の下書きを書いてください。公開は私が画面で確かめてから行います。
