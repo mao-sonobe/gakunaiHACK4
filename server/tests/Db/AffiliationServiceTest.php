@@ -122,6 +122,21 @@ final class AffiliationServiceTest extends DbTestCase
         self::assertSame('pending', (new UserRepository($this->pdo))->findById((int)$u['id'])['affiliation']);
     }
 
+    public function testメールを開いたブラウザでログインしていなくてもトークンだけで本人のアカウントを確かめる(): void
+    {
+        $u = $this->user('mao@gmail.com');
+        $this->service()->sendCampusVerification($u, 's2512345@stu.example.ac.jp');
+        $after = $this->service()->confirmCampus(null, $this->tokenFromMail());
+        self::assertSame((int)$u['id'], (int)$after['id']);
+        self::assertSame('campus', (new UserRepository($this->pdo))->findById((int)$u['id'])['affiliation']);
+        try {
+            $this->service()->confirmCampus(null, $this->tokenFromMail());
+            self::fail('同じリンクを2回使えました');
+        } catch (HttpException $e) {
+            self::assertSame(400, $e->status);
+        }
+    }
+
     public function test確認のメールは1時間に3回まで(): void
     {
         $u = $this->user('mao@gmail.com');

@@ -26,10 +26,14 @@ final class AffiliationController
 
     public function confirmCampus(Request $request): Response
     {
-        $user = $this->auth->requireCurrentUser();
+        // メールを開いたブラウザでログインしていなくても、トークンだけで確かめられる
+        $user = $this->auth->currentUser();
         $b = $request->json();
         $updated = $this->affiliation->confirmCampus($user, is_string($b['token'] ?? null) ? $b['token'] : '');
-        return Response::data(['user' => AuthController::present($updated)]);
+        // ログインしていなければ、メールアドレスなどは返さず、名前と学内になったことだけを返す
+        return Response::data(['user' => $user === null
+            ? ['display_name' => $updated['display_name'], 'affiliation' => $updated['affiliation']]
+            : AuthController::present($updated)]);
     }
 
     public function myApplication(Request $request): Response

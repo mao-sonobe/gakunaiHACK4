@@ -112,7 +112,7 @@
 | POST | `/oauth/register` | なし | つなぐアプリの登録（RFC 7591） |
 | POST | `/oauth/token` | なし | コードやリフレッシュトークンをトークンに換える |
 | POST | `/me/campus-verification` | 要 | 大学のアドレスに確認のメールを送る |
-| POST | `/campus-verification/confirm` | 要 | 確認のトークンで学内にする |
+| POST | `/campus-verification/confirm` | 不要 | 確認のトークンで学内にする |
 | GET | `/me/alumni-application` | 要 | 自分のOB・OGの申請（なければ`null`） |
 | POST | `/me/alumni-application` | 要 | OB・OGとして申請する |
 | GET | `/me/mcp-connections` | 要 | つないでいるアプリの一覧 |
@@ -819,7 +819,7 @@ S-01の帯とS-09の提出後に出す、レビューを待っている作品で
 ### 学内の確認とOB・OGの申請
 
 - `POST /me/campus-verification`：`{ "email": "..." }`。大学のドメインでなければ422（`fields.email`）。すでに学内なら409。送りすぎは429。送ったら202で`{ "data": { "email": "...", "expires_at": "..." } }`
-- `POST /campus-verification/confirm`：`{ "token": "..." }`。期限切れ、使用済み、ほかの人のトークンは400（`invalid_token`）。確かめたら200で自分のユーザー（`affiliation: "campus"`）
+- `POST /campus-verification/confirm`：`{ "token": "..." }`。ログインしていなくても、トークンを送ったアカウントを確かめる（大学のメールを、ログインしていないブラウザで開くことが多いため）。期限切れ、使用済み、ログインしていてほかの人のトークンは400（`invalid_token`）。確かめたら200で、ログインしていれば自分のユーザー（`affiliation: "campus"`）、していなければ`display_name`と`affiliation`だけ
 - `POST /me/alumni-application`：`{ "name": "...", "graduation_year": 2024 }`。名前は1〜50字、卒業年度は大学ができた年から今年まで。学内かOB・OGの人、申請中の人は409。201で申請を返す
 - `GET /admin/alumni-applications`：申請した人（表示名、メールアドレス）、`name`、`graduation_year`、`status`、`created_at`。50件ずつ、新しい順
 - `POST /admin/alumni-applications/{id}/approve`・`/reject`：申請中のものだけ（ほかは409）。断る理由は1〜300字で、本人に見せる。どちらも本人に通知する
