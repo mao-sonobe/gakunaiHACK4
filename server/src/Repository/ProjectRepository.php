@@ -95,6 +95,28 @@ final class ProjectRepository
         }
     }
 
+    /** サムネイルを決めた結果。画像がなければpathとsourceはnull（docs/04_api.mdの「サムネイル」） */
+    public function setThumbnail(int $id, ?string $path, ?string $source, string $checkedAt): void
+    {
+        $this->pdo->prepare('UPDATE projects SET thumbnail_path = ?, thumbnail_source = ?, thumbnail_checked_at = ? WHERE id = ?')
+            ->execute([$path, $source, $checkedAt, $id]);
+    }
+
+    /** デプロイ先URLかGitHubリポジトリを変えたとき、定期処理にサムネイルを取り直させる */
+    public function resetThumbnailCheck(int $id): void
+    {
+        $this->pdo->prepare('UPDATE projects SET thumbnail_checked_at = NULL WHERE id = ?')->execute([$id]);
+    }
+
+    /** まだサムネイルを探していない作品（作者が画像を選んだ作品は除く）。古い順 @return list<array<string, mixed>> */
+    public function pendingThumbnails(int $limit): array
+    {
+        $st = $this->pdo->prepare("SELECT * FROM projects WHERE thumbnail_checked_at IS NULL AND deleted_at IS NULL
+            AND (thumbnail_source IS NULL OR thumbnail_source <> 'upload') ORDER BY id LIMIT " . max(1, $limit));
+        $st->execute();
+        return $st->fetchAll();
+    }
+
     /** @return array<string, mixed>|null */
     public function findBySlug(string $slug): ?array
     {

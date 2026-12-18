@@ -67,6 +67,12 @@ return [
         'screenshot_max_width' => 1280,
         // 画像を開くと1画素で4バイト使う。800万画素なら約32MB
         'screenshot_max_pixels' => 8000000,
+        // 作品のサムネイル（docs/04_api.mdの「サムネイル」）。保存する幅、作者が選ぶ画像の上限（画面で縮めてから送る）、
+        // 外から読む画像の上限、取り直しの回数（作品ごと、1時間に）
+        'thumbnail_width' => 736,
+        'thumbnail_upload_max_bytes' => 2 * 1024 * 1024,
+        'thumbnail_fetch_max_bytes' => 5 * 1024 * 1024,
+        'thumbnail_refresh_per_hour' => 10,
         'widget_per_minute' => 120,
         'events_per_request' => 50,
         'events_per_session' => 500,
@@ -170,6 +176,9 @@ return [
         'repo_sync_stale_sec' => 6 * 3600,
         // 止まりそうな作品への通知（docs/08_business_rules.mdの4.1）
         'project_reminder_interval_sec' => 86400,
+        // 作品のサムネイル：登録したばかりの作品と、URLを変えた作品を、1回にこの数まで
+        'thumbnail_interval_sec' => 60,
+        'thumbnail_per_run' => 5,
     ],
     // 大学のメールのドメイン（docs/04_api.mdのPOST /auth/register）
     'campus_email_domains' => ['stu.example.ac.jp'],

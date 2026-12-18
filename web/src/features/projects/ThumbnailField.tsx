@@ -1,0 +1,174 @@
+import { useEffect, useRef, useState } from "react";
+import type { ProjectDetail, ThumbnailSource } from "../../api/types";
+import { FieldNote } from "../../components/FieldNote";
+import { Thumbnail } from "../../components/Thumbnail";
+import { fieldErrors, formMessage } from "../../lib/errors";
+import { useThumbnail } from "./useThumbnail";
+
+const ACCEPT = "image/jpeg,image/png,image/webp";
+const AUTO = "選ばなければ、作品のページ、GitHub、READMEの画像から自動で取ります";
+
+const fromLabels: Record<ThumbnailSource, string> = {
+  upload: "選んだ画像を使っています",
+  og: "作品のページの画像（og:image）から取りました",
+  github: "GitHubのSocial previewの画像から取りました",
+  readme: "READMEの最初の画像から取りました",
+};
+
+/** 選んだファイルを、送る前に見せるためのURL */
+function usePreview(file: File | null): string | null {
+  const [url, setUrl] = useState<string | null>(null);
+  useEffect(() => {
+    if (!file) {
+      setUrl(null);
+      return;
+    }
+    const u = URL.createObjectURL(file);
+    setUrl(u);
+    return () => URL.revokeObjectURL(u);
+  }, [file]);
+  return url;
+}
+
+interface Layout {
+  slug: string;
+  url: string | null;
+  status: string;
+  onPick: (file: File) => void;
+  /** 送っている、探しているときの文。なければ止まっている */
+  busy?: string;
+  secondary?: { label: string; onClick: () => void };
+  error?: string | null;
+}
+
+function Frame({ slug, url, status, onPick, busy, secondary, error }: Layout) {
+  const input = useRef<HTMLInputElement>(null);
+  return (
+    <div className="flex flex-col gap-2">
+      <span id="thumbnail-label" className="font-bold">
+        サムネイル<FieldNote>任意</FieldNote>
+      </span>
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-start">
+        <Thumbnail
+          slug={slug}
+          url={url}
+          kind="large"
+          className="aspect-[765/430] w-full shrink-0 rounded-lg border border-gray-200 sm:w-64"
+        />
+        <div className="flex flex-col items-start gap-3">
+          <p className="text-sm text-gray-700" aria-live="polite">
+            {busy ?? status}
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              className="btn btn-outline min-h-11"
+              disabled={busy !== undefined}
+              aria-describedby="thumbnail-label"
+              onClick={() => input.current?.click()}
+            >
+              画像を選ぶ
+            </button>
+            {secondary && (
+              <button
+                type="button"
+                className="btn btn-outline min-h-11"
+                disabled={busy !== undefined}
+                onClick={secondary.onClick}
+              >
+                {secondary.label}
+              </button>
+            )}
+          </div>
+          <input
+            ref={input}
+            type="file"
+            accept={ACCEPT}
+            className="hidden"
+            aria-label="サムネイルの画像"
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              e.target.value = "";
+              if (file) onPick(file);
+            }}
+          />
+          {error && (
+            <p role="alert" className="text-sm text-danger">
+              {error}
+            </p>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** 登録のとき（S-06）。作品ができてから送るので、ここでは選んだファイルを持っておくだけ */
+export function NewThumbnailField({
+  file,
+  onChange,
+}: {
+  file: File | null;
+  onChange: (file: File | null) => void;
+}) {
+  const preview = usePreview(file);
+  return (
+    <Frame
+      slug=""
+      url={preview}
+      status={file ? "この画像をサムネイルにします" : AUTO}
+      onPick={onChange}
+      secondary={file ? { label: "選んだ画像を外す", onClick: () => onChange(null) } : undefined}
+    />
+  );
+}
+
+/** 編集のとき（S-06）。選ぶ、外す、取り直すは、その場でサーバーに送る */
+export function ThumbnailField({ project }: { project: ProjectDetail }) {
+  const { upload, remove, refresh } = useThumbnail(project.slug);
+  const [tried, setTried] = useState(false);
+  const source = project.thumbnail_source ?? null;
+  const last = [upload, remove, refresh].find((m) => m.isError);
+  const error = last ? (fieldErrors(last.error).image ?? formMessage(last.error)) : null;
+
+  let status = source ? fromLabels[source] : `まだ画像がありません。${AUTO}`;
+  if (!source && tried) status = "ページやREADMEに画像が見つかりませんでした";
+
+  const reset = () => [upload, remove, refresh].forEach((m) => m.reset());
+  return (
+    <Frame
+      slug={project.slug}
+      url={project.thumbnail_url}
+      status={status}
+      busy={
+        upload.isPending
+          ? "画像を送っています"
+          : remove.isPending || refresh.isPending
+            ? "画像を探しています"
+            : undefined
+      }
+      error={error}
+      onPick={(file) => {
+        reset();
+        upload.mutate(file);
+      }}
+      secondary={
+        source === "upload"
+          ? {
+              label: "選んだ画像を外す",
+              onClick: () => {
+                reset();
+                remove.mutate(undefined, { onSuccess: () => setTried(true) });
+              },
+            }
+          : {
+              label: "自動で取り直す",
+              onClick: () => {
+                reset();
+                refresh.mutate(undefined, { onSuccess: () => setTried(true) });
+              },
+            }
+      }
+    />
+  );
+}

@@ -54,6 +54,12 @@ final class ProjectService
         }
         [$fields, $tagIds, $origin] = $this->validate($b, false, $p['repo_url'] === null ? null : (string)$p['repo_url']);
         $this->projects->update((int)$p['id'], $fields, $tagIds, self::originOf((string)$p['deploy_url']), $origin);
+        foreach (['deploy_url', 'repo_url'] as $k) {
+            if (array_key_exists($k, $fields) && $fields[$k] !== $p[$k]) {
+                $this->projects->resetThumbnailCheck((int)$p['id']);
+                break;
+            }
+        }
         return $this->detail($slug, $user);
     }
 
@@ -75,6 +81,7 @@ final class ProjectService
             // widget_keyは作者にだけ返す
             $out['widget_key'] = $p['widget_key'];
             $out['origins'] = $this->projects->origins((int)$p['id']);
+            $out['thumbnail_source'] = $p['thumbnail_source'];
         }
         return $out;
     }
@@ -170,7 +177,7 @@ final class ProjectService
                 'title' => $p['title'],
                 'summary' => $p['summary'],
                 'deploy_url' => $p['deploy_url'],
-                'thumbnail_url' => null, // スクリーンショットは次の段で入れる
+                'thumbnail_url' => ThumbnailService::urlFor($p),
                 'tags' => $tags[$id] ?? [],
                 'origin' => ['type' => $p['origin_type'], 'label' => $p['origin_label']],
                 'review_count' => (int)$p['review_count'],
