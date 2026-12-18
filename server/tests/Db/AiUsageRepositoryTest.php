@@ -69,7 +69,7 @@ final class AiUsageRepositoryTest extends TestCase
     {
         $settings = new SettingsRepository($this->pdo);
         self::assertSame(3, $settings->get('ai.daily_limit_per_project'));
-        self::assertSame(['admin'], $settings->get('unlock.exempt_roles'));
+        self::assertSame([], $settings->get('unlock.exempt_roles'));
         self::assertSame('x', $settings->get('no.such.key', 'x'));
     }
 }

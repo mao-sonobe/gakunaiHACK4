@@ -28,7 +28,7 @@ final class UnlockService
     /** 書かれた時点で解放するレビューか（1.3） @param array<string, mixed> $reviewer usersの行 */
     public function isExempt(array $reviewer): bool
     {
-        $roles = (array)$this->settings->get('unlock.exempt_roles', ['admin']);
+        $roles = (array)$this->settings->get('unlock.exempt_roles', []);
         if (in_array($reviewer['role'] ?? '', $roles, true)) {
             return true;
         }

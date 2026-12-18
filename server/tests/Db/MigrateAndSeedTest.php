@@ -39,9 +39,10 @@ final class MigrateAndSeedTest extends DbTestCase
             '0016_improvement_chats.sql',
             '0017_improvement_chats_per_pin.sql',
             '0018_unlock_one_for_one.sql',
+            '0019_unlock_no_exempt.sql',
         ], $migrations->migrate($root . '/migrations'));
         self::assertSame([], $migrations->migrate($root . '/migrations'));
-        self::assertSame('0018_unlock_one_for_one', (new SystemRepository($this->pdo))->schemaVersion());
+        self::assertSame('0019_unlock_no_exempt', (new SystemRepository($this->pdo))->schemaVersion());
 
         $seed = new SeedRepository($this->pdo);
         for ($i = 0; $i < 2; $i++) {
