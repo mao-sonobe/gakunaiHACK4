@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../../api/client";
 import type {
+  ImprovementChat,
   Suggestion,
   SuggestionDecision,
   SuggestionItem,
@@ -104,6 +105,8 @@ export type UpdateLogDraft = {
   body: string;
   change_url: string | null;
   review_ids: string[];
+  /** もとにした付箋。公開すると「直した」になる */
+  pin_ids?: string[];
   client_name: string | null;
   created_at: string;
 };
@@ -123,5 +126,28 @@ export function useDeleteUpdateLogDraft(slug: string) {
       await api.delete(`/update-log-drafts/${id}`);
     },
     onSuccess: () => qc.invalidateQueries({ queryKey: ["update-log-drafts", slug] }),
+  });
+}
+
+const chatsKey = (slug: string) => ["improvement-chats", slug];
+
+/** 作品について自分がAIと話したやり取りの記録。付箋を開いたときだけ読み、付箋の画面ごとに分けて出す */
+export function useImprovementChats(slug: string) {
+  return useQuery({
+    queryKey: chatsKey(slug),
+    queryFn: async () =>
+      (await api.get<ImprovementChat[]>(`/projects/${slug}/improvement-chats`)).data,
+    // AIは別のタブで話すので、戻ってきたら取り直す
+    refetchOnWindowFocus: "always",
+  });
+}
+
+export function useDeleteImprovementChat(slug: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (id: string) => {
+      await api.delete(`/improvement-chats/${id}`);
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: chatsKey(slug) }),
   });
 }

@@ -136,4 +136,32 @@ final class FeedbackServiceTest extends ReviewTestCase
             self::assertSame(404, $e->status);
         }
     }
+
+    public function test更新ログで付箋を選ぶとその付箋が直したになり書いた人に届く(): void
+    {
+        [$author, $ids, [$r1, $r2]] = $this->setUpReviews();
+        $pinId = (int)$this->pdo->query("SELECT id FROM review_pins WHERE review_id = {$ids[1]}")->fetchColumn();
+        $out = $this->feedback()->postUpdateLog('a', $author, ['title' => '完了メッセージを出した', 'body' => 'b', 'pin_ids' => [(string)$pinId]]);
+        self::assertSame(1, $out['notified_reviewers']);
+        self::assertContains('update_log.published', $this->notificationsOf($r2));
+        self::assertNotContains('update_log.published', $this->notificationsOf($r1));
+        self::assertNotNull($this->pdo->query("SELECT fixed_at FROM review_pins WHERE id = {$pinId}")->fetchColumn());
+        self::assertSame((string)$pinId, (string)$this->pdo->query('SELECT pin_id FROM update_log_pins')->fetchColumn());
+    }
+
+    public function test読めない付箋は更新ログに選べない(): void
+    {
+        $author = $this->user('Author');
+        $this->project('a', [$author]);
+        $locked = (int)$this->review('a', $this->user('R'));
+        $pinId = (int)$this->pdo->query("SELECT id FROM review_pins WHERE review_id = {$locked}")->fetchColumn();
+        try {
+            $this->feedback()->postUpdateLog('a', $author, ['title' => 't', 'body' => 'b', 'pin_ids' => [$pinId]]);
+            self::fail('例外が出ませんでした');
+        } catch (HttpException $e) {
+            self::assertSame(422, $e->status);
+            self::assertArrayHasKey('pin_ids', $e->fields);
+        }
+        self::assertNull($this->pdo->query("SELECT fixed_at FROM review_pins WHERE id = {$pinId}")->fetchColumn());
+    }
 }

@@ -2,7 +2,6 @@ import { useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import type { UnlockedReview } from "../../api/types";
 import { ApiError } from "../../api/client";
-import { ImproveTab } from "../../features/improve/ImproveTab";
 import { DataTab } from "../../features/insights/DataTab";
 import { useProject } from "../../features/projects/useProjects";
 import { ReviewCard } from "../../features/reviews/ReviewCard";
@@ -10,10 +9,10 @@ import { useProjectReviews, useReviewFeedback } from "../../features/reviews/use
 import { VoiceBoard } from "../../features/reviews/VoiceBoard";
 import { NotFoundPage } from "../not-found/NotFoundPage";
 
+// 前の改善タブのAIと直すことは、レビュータブの付箋の中に移した（docs/05_screens.mdのS-08）
 const tabs = [
   { id: "reviews", label: "レビュー" },
   { id: "data", label: "データ" },
-  { id: "improve", label: "改善" },
 ] as const;
 type TabId = (typeof tabs)[number]["id"];
 
@@ -22,7 +21,7 @@ export function DashboardPage() {
   const { slug = "" } = useParams();
   const [params, setParams] = useSearchParams();
   const asked = params.get("tab");
-  const tab: TabId = asked === "improve" || asked === "data" ? asked : "reviews";
+  const tab: TabId = asked === "data" ? asked : "reviews";
   const project = useProject(slug);
   const isMember = Boolean(project.data?.my_role);
 
@@ -62,13 +61,7 @@ export function DashboardPage() {
         ))}
       </div>
       <div role="tabpanel" id={`panel-${tab}`} aria-labelledby={`tab-${tab}`}>
-        {tab === "reviews" ? (
-          <ReviewsTab slug={slug} />
-        ) : tab === "data" ? (
-          <DataTab slug={slug} />
-        ) : (
-          <ImproveTab slug={slug} repoUrl={project.data.repo_url} />
-        )}
+        {tab === "reviews" ? <ReviewsTab slug={slug} /> : <DataTab slug={slug} />}
       </div>
     </div>
   );
@@ -108,6 +101,7 @@ function ReviewsTab({ slug }: { slug: string }) {
   return (
     <div className="flex flex-col gap-14">
       <VoiceBoard
+        slug={slug}
         reviews={list}
         nextAction={unlock?.next_action ?? null}
         busy={busy}

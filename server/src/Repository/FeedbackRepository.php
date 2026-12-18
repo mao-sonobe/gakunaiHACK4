@@ -77,6 +77,24 @@ final class FeedbackRepository
     }
 
     /** 付箋の「直した」の印。$at が null なら外す */
+    /** 更新ログで直した付箋を残す（update_log_pins） @param list<int> $pinIds */
+    public function linkPins(int $logId, array $pinIds): void
+    {
+        $st = $this->pdo->prepare('INSERT IGNORE INTO update_log_pins (update_log_id, pin_id) VALUES (?, ?)');
+        foreach ($pinIds as $pid) {
+            $st->execute([$logId, $pid]);
+        }
+    }
+
+    /** まだ印のない付箋にだけ「直した」を付ける（前に付けた時刻は変えない） @param list<int> $pinIds */
+    public function markPinsFixed(array $pinIds, string $at): void
+    {
+        $st = $this->pdo->prepare('UPDATE review_pins SET fixed_at = ? WHERE id = ? AND fixed_at IS NULL');
+        foreach ($pinIds as $pid) {
+            $st->execute([$at, $pid]);
+        }
+    }
+
     public function setPinFixed(int $pinId, ?string $at): void
     {
         $this->pdo->prepare('UPDATE review_pins SET fixed_at = ? WHERE id = ?')->execute([$at, $pinId]);

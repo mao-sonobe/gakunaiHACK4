@@ -62,6 +62,18 @@ final class FeedbackService
                 break;
             }
         }
+        // もとにした付箋（AIと直したときなど）。読める付箋だけ。付箋のレビューも知らせる相手に足す
+        $pinIds = array_values(array_unique(array_map('intval', array_filter((array)($b['pin_ids'] ?? []), 'is_numeric'))));
+        foreach ($pinIds as $pid) {
+            $pin = $this->reviews->findPinWithReview($pid);
+            $r = $pin === null ? null : $this->reviews->findById((int)$pin['review_id']);
+            if ($r === null || (int)$r['project_id'] !== (int)$project['id'] || !$this->unlock->canRead($r, $state)) {
+                $errors['pin_ids'] = '選べるのは、この作品の読めるレビューの付箋だけです';
+                break;
+            }
+            $ids[] = (int)$r['id'];
+        }
+        $ids = array_values(array_unique($ids));
         if ($errors !== []) {
             throw HttpException::validation($errors);
         }
@@ -69,9 +81,11 @@ final class FeedbackService
         // 選ばれたレビューを書いた人に「あなたのレビューをもとに更新されました」（メールあり）
         $reviewers = array_values(array_unique(array_map(fn (int $rid) => (int)$this->reviews->findById($rid)['reviewer_id'], $ids)));
         // 知らせるところまで1つのトランザクションにする（更新ログだけ残ると、送り直したときに2件になる）
-        $logId = $this->feedback->transaction(function () use ($project, $user, $title, $body, $url, $now, $ids, $reviewers): int {
+        $logId = $this->feedback->transaction(function () use ($project, $user, $title, $body, $url, $now, $ids, $pinIds, $reviewers): int {
             $logId = $this->feedback->createUpdateLog((int)$project['id'], (int)$user['id'], $title, $body, $url === '' ? null : $url, $now);
             $this->feedback->linkReviews($logId, $ids);
+            $this->feedback->linkPins($logId, $pinIds);
+            $this->feedback->markPinsFixed($pinIds, $now);
             $this->feedback->setAuthorStatus($ids, 'done');
             $this->notifications->notify($reviewers, 'update_log.published', [
                 'project_slug' => $project['slug'],

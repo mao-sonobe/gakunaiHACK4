@@ -24,7 +24,7 @@ export function SuggestionPage() {
     <div className="flex flex-col gap-6">
       <header className="flex flex-col gap-1">
         <h1 className="text-2xl font-black">AI改善提案</h1>
-        <Link to={`/projects/${slug}/dashboard?tab=improve`} className="link">
+        <Link to={`/projects/${slug}/dashboard`} className="link">
           ダッシュボードに戻る
         </Link>
       </header>
