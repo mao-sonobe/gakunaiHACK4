@@ -288,6 +288,47 @@ describe("S-08 付箋ごとにAIと直す", () => {
     open.mockRestore();
   });
 
+  it("2つ以上つないでいれば、AIごとにボタンを並べ、押したAIで開く", async () => {
+    mockFetch(
+      improveRoutes({
+        "GET /me/mcp-connections": () => ({
+          status: 200,
+          body: { data: [conn("1", "Claude"), conn("2", "ChatGPT")] },
+        }),
+      }),
+    );
+    const open = vi.spyOn(window, "open").mockImplementation(() => null);
+    const user = userEvent.setup();
+    renderAt("/projects/ofukuro/dashboard");
+    const note = await openNote(user, /^\/register：登録ボタンを押しても何も出ないを開く$/);
+    expect(
+      (await within(note).findAllByRole("button", { name: /^AI改善提案/ })).map(
+        (b) => b.textContent,
+      ),
+    ).toEqual(["AI改善提案（Claude）↗", "AI改善提案（ChatGPT）↗"]);
+    expect(within(note).getByRole("button", { name: "ほかのAIとつなぐ" })).toBeInTheDocument();
+    await user.click(within(note).getByRole("button", { name: "AI改善提案（ChatGPT）↗" }));
+    expect(String(open.mock.calls[0][0]).startsWith("https://chatgpt.com/?q=")).toBe(true);
+    expect(within(note).getByRole("status")).toHaveTextContent("ChatGPTを開きました");
+    open.mockRestore();
+  });
+
+  it("全部のAIをつないでいれば、ほかのAIとつなぐは出さない", async () => {
+    mockFetch(
+      improveRoutes({
+        "GET /me/mcp-connections": () => ({
+          status: 200,
+          body: { data: [conn("1", "Claude"), conn("2", "ChatGPT"), conn("3", "Gemini")] },
+        }),
+      }),
+    );
+    const user = userEvent.setup();
+    renderAt("/projects/ofukuro/dashboard");
+    const note = await openNote(user, /^\/register：登録ボタンを押しても何も出ないを開く$/);
+    expect(await within(note).findAllByRole("button", { name: /^AI改善提案/ })).toHaveLength(3);
+    expect(within(note).queryByRole("button", { name: "ほかのAIとつなぐ" })).toBeNull();
+  });
+
   it("付箋のない声にもボタンを出し、レビューのIDで頼む", async () => {
     mockFetch(
       improveRoutes({
