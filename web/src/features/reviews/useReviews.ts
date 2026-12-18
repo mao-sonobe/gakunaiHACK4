@@ -132,5 +132,13 @@ export function useReviewFeedback(slug: string) {
       api.patch(`/reviews/${id}/author-status`, { author_status: value }),
     onSuccess: refresh,
   });
-  return { helpful, status };
+  // 付箋ごとの「直した」の印。まとめて付けるときは、付箋の数だけ送る
+  const fixed = useMutation({
+    mutationFn: async ({ ids, on }: { ids: string[]; on: boolean }) =>
+      Promise.all(
+        ids.map((id) => (on ? api.put(`/pins/${id}/fixed`) : api.delete(`/pins/${id}/fixed`))),
+      ),
+    onSettled: refresh,
+  });
+  return { helpful, status, fixed };
 }

@@ -291,44 +291,86 @@ describe("S-08 レビュータブ", () => {
     },
   ];
 
-  it("読めるレビューと読めないレビューを分けて出し、役に立ったを付けられる", async () => {
+  const reviewsResponse = () => ({
+    status: 200,
+    body: {
+      data: reviews,
+      meta: {
+        unlock: {
+          mode: "one_for_one",
+          locked_count: 1,
+          available_credits: 0,
+          next_action: "他の作品に1件レビューを書くと、もう1件読めます",
+        },
+      },
+    },
+  });
+
+  it("届いた声を画面ごとの付箋で出し、読めない声はモザイクにする", async () => {
+    mockFetch({
+      "GET /auth/me": loggedIn,
+      "GET /projects/ofukuro": () => ({
+        status: 200,
+        body: { data: { ...project, my_role: "owner" } },
+      }),
+      "GET /projects/ofukuro/reviews": reviewsResponse,
+    });
+    renderAt("/projects/ofukuro/dashboard");
+    const todo = (await screen.findByRole("heading", { name: /まだ直していない/ })).closest(
+      "section",
+    )!;
+    // 読める付箋1枚と、読めないレビューの付箋2枚
+    expect(within(todo).getByText("3枚")).toBeInTheDocument();
+    expect(
+      within(todo).getByRole("button", {
+        name: "/register：ここを押しても反応がない（1枚）を開く",
+      }),
+    ).toBeInTheDocument();
+    // 読めない声の文は出さない
+    expect(screen.queryByText(/トップの説明文が/)).not.toBeInTheDocument();
+    expect(within(todo).getByText(/まだ読めない声/)).toBeInTheDocument();
+    expect(within(todo).getByText(/もう1件読めます/)).toBeInTheDocument();
+    expect(within(todo).getByRole("link", { name: "レビューを書く" })).toHaveAttribute(
+      "href",
+      "/?sort=needs_review",
+    );
+    const done = screen.getByRole("heading", { name: /直した/ }).closest("section")!;
+    expect(within(done).getByText("0枚")).toBeInTheDocument();
+  });
+
+  it("付箋を開いて直したの印を付け、全文では役に立ったを付けられる", async () => {
     const calls = mockFetch({
       "GET /auth/me": loggedIn,
       "GET /projects/ofukuro": () => ({
         status: 200,
         body: { data: { ...project, my_role: "owner" } },
       }),
-      "GET /projects/ofukuro/reviews": () => ({
-        status: 200,
-        body: {
-          data: reviews,
-          meta: {
-            unlock: {
-              mode: "one_for_one",
-              locked_count: 1,
-              available_credits: 0,
-              next_action: "他の作品に1件レビューを書くと、もう1件読めます",
-            },
-          },
-        },
-      }),
+      "GET /projects/ofukuro/reviews": reviewsResponse,
+      "PUT /pins/301/fixed": () => ({ status: 200, body: { data: { id: "301", fixed: true } } }),
       "PUT /reviews/88/helpful": () => ({ status: 204 }),
     });
+    const user = userEvent.setup();
     renderAt("/projects/ofukuro/dashboard");
-    expect(await screen.findByText(/読めるレビュー1件／届いたレビュー2件/)).toBeInTheDocument();
-    expect(screen.getByText(/もう1件読めます/)).toBeInTheDocument();
-    expect(
-      within(screen.getByRole("main")).getByRole("link", { name: "レビューを書く" }),
-    ).toHaveAttribute("href", "/?sort=needs_review");
+    await user.click(await screen.findByRole("button", { name: /^\/register：.*を開く$/ }));
 
+    const open = screen.getByRole("region", { name: "ここを押しても反応がない" });
+    expect(within(open).getByText(/匿名・.*・スマートフォン/)).toBeInTheDocument();
+    await user.click(
+      within(open).getByRole("checkbox", { name: "直した：ここを押しても反応がない" }),
+    );
+    await waitFor(() => expect(calls.some((c) => c.key === "PUT /pins/301/fixed")).toBe(true));
+
+    await user.click(within(open).getByRole("button", { name: "レビューの全文を読む" }));
     const card = screen.getByText("登録のあと何も表示されない").closest("article")!;
-    expect(within(card).getByText("匿名")).toBeInTheDocument();
+    expect(card).toBeVisible();
     expect(within(card).getByText(/\/ → \/register（5分12秒）/)).toBeInTheDocument();
-    expect(screen.getByText("まだ読めません")).toBeInTheDocument();
-    expect(screen.getByText("付箋2件")).toBeInTheDocument();
-
-    await userEvent.setup().click(within(card).getByRole("button", { name: "役に立った" }));
+    await user.click(within(card).getByRole("button", { name: "役に立った" }));
     await waitFor(() => expect(calls.some((c) => c.key === "PUT /reviews/88/helpful")).toBe(true));
+
+    await user.click(within(open).getByRole("button", { name: "付箋を閉じる" }));
+    expect(
+      screen.queryByRole("region", { name: "ここを押しても反応がない" }),
+    ).not.toBeInTheDocument();
   });
 
   it("メンバーでなければ、レビューを取りに行かない", async () => {

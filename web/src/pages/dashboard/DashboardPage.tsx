@@ -1,10 +1,13 @@
+import { useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
+import type { UnlockedReview } from "../../api/types";
 import { ApiError } from "../../api/client";
 import { ImproveTab } from "../../features/improve/ImproveTab";
 import { DataTab } from "../../features/insights/DataTab";
 import { useProject } from "../../features/projects/useProjects";
-import { LockedReviewCard, ReviewCard } from "../../features/reviews/ReviewCard";
+import { ReviewCard } from "../../features/reviews/ReviewCard";
 import { useProjectReviews, useReviewFeedback } from "../../features/reviews/useReviews";
+import { VoiceBoard } from "../../features/reviews/VoiceBoard";
 import { NotFoundPage } from "../not-found/NotFoundPage";
 
 const tabs = [
@@ -76,65 +79,71 @@ export function DashboardPage() {
 
 function ReviewsTab({ slug }: { slug: string }) {
   const reviews = useProjectReviews(slug);
-  const { helpful, status } = useReviewFeedback(slug);
+  const { helpful, status, fixed } = useReviewFeedback(slug);
+  const [fullOpen, setFullOpen] = useState(false);
   const list = reviews.data?.reviews ?? [];
   const unlock = reviews.data?.unlock;
-  const readable = list.filter((r) => !r.locked).length;
-  const busy = helpful.isPending || status.isPending;
+  const readable = list.filter((r): r is UnlockedReview => !r.locked);
+  const busy = helpful.isPending || status.isPending || fixed.isPending;
+
+  // 開いた付箋から、そのレビューの全文へ移る
+  const readAll = (ids: string[]) => {
+    setFullOpen(true);
+    requestAnimationFrame(() => {
+      const el = document.getElementById(`review-${ids[0]}`);
+      el?.scrollIntoView?.({ behavior: "smooth", block: "start" });
+      el?.focus({ preventScroll: true });
+    });
+  };
+
+  if (reviews.isPending) return <p>読み込んでいます</p>;
+  if (reviews.error) {
+    return (
+      <p role="alert" className="text-danger">
+        レビューを読み込めませんでした。時間をおいて開き直してください。
+      </p>
+    );
+  }
+  if (list.length === 0) {
+    return <p>まだレビューは届いていません。作品のページを共有して、使ってもらいましょう。</p>;
+  }
 
   return (
-    <section className="flex flex-col gap-3" aria-labelledby="reviews-heading">
-      <h2 id="reviews-heading" className="text-xl font-black">
-        レビュー
-      </h2>
-      {reviews.isPending ? (
-        <p>読み込んでいます</p>
-      ) : reviews.error ? (
-        <p role="alert" className="text-danger">
-          レビューを読み込めませんでした。時間をおいて開き直してください。
-        </p>
-      ) : (
-        <>
-          <div
-            className={`flex flex-wrap items-center gap-4 justify-between rounded-lg p-5 ${(unlock?.locked_count ?? 0) > 0 ? "bg-note-light" : "bg-gray-100"}`}
-          >
-            <p>
-              読めるレビュー{readable}件／届いたレビュー{list.length}件
-              {unlock?.next_action && (
-                <>
-                  <br />
-                  {unlock.next_action}
-                </>
-              )}
-            </p>
-            {(unlock?.locked_count ?? 0) > 0 && (
-              <Link to="/?sort=needs_review" className="btn btn-ink">
-                レビューを書く
-              </Link>
-            )}
-          </div>
-          {list.length === 0 ? (
-            <p>まだレビューは届いていません。作品のページを共有して、使ってもらいましょう。</p>
-          ) : (
-            <ul className="flex flex-col gap-3">
-              {list.map((r) => (
-                <li key={r.id} id={`review-${r.id}`}>
-                  {r.locked ? (
-                    <LockedReviewCard review={r} />
-                  ) : (
-                    <ReviewCard
-                      review={r}
-                      busy={busy}
-                      onHelpful={(on) => helpful.mutate({ id: r.id, on })}
-                      onStatus={(value) => status.mutate({ id: r.id, value })}
-                    />
-                  )}
-                </li>
-              ))}
-            </ul>
-          )}
-        </>
+    <div className="flex flex-col gap-14">
+      <VoiceBoard
+        reviews={list}
+        nextAction={unlock?.next_action ?? null}
+        busy={busy}
+        onFixed={(ids, on) => fixed.mutate({ ids, on })}
+        onReviewFixed={(ids, on) =>
+          ids.forEach((id) => status.mutate({ id, value: on ? "done" : "none" }))
+        }
+        onReadAll={readAll}
+      />
+
+      {readable.length > 0 && (
+        <details
+          open={fullOpen}
+          onToggle={(e) => setFullOpen(e.currentTarget.open)}
+          className="flex flex-col gap-4"
+        >
+          <summary className="cursor-pointer text-lg font-bold">
+            レビューの全文（{readable.length}件）
+          </summary>
+          <ul className="mt-4 flex flex-col gap-3">
+            {readable.map((r) => (
+              <li key={r.id} id={`review-${r.id}`} tabIndex={-1} className="outline-none">
+                <ReviewCard
+                  review={r}
+                  busy={busy}
+                  onHelpful={(on) => helpful.mutate({ id: r.id, on })}
+                  onStatus={(value) => status.mutate({ id: r.id, value })}
+                />
+              </li>
+            ))}
+          </ul>
+        </details>
       )}
-    </section>
+    </div>
   );
 }

@@ -1,4 +1,4 @@
-import type { AuthorStatus, LockedReview, UnlockedReview } from "../../api/types";
+import type { AuthorStatus, UnlockedReview } from "../../api/types";
 import { PinPlace } from "./PinPlace";
 import { Icon } from "../../components/Icon";
 import { PinNumber } from "../../components/Thumbnail";
@@ -11,7 +11,7 @@ export const authorStatusLabels: Record<AuthorStatus, string> = {
   wontfix: "対応しない",
 };
 
-const deviceLabels = {
+export const deviceLabels = {
   pc: "PC",
   mobile: "スマートフォン",
   tablet: "タブレット",
@@ -116,23 +116,6 @@ export function ReviewCard({ review: r, onHelpful, onStatus, busy }: Props) {
           </select>
         </label>
       </div>
-    </article>
-  );
-}
-
-/** まだ読めないレビュー。冒頭をぼかし、鍵の印を付ける */
-export function LockedReviewCard({ review: r }: { review: LockedReview }) {
-  return (
-    <article className="flex flex-col gap-2 rounded-lg border border-dashed border-gray-400 p-5">
-      <p className="flex flex-wrap items-center gap-x-3 text-hint text-gray-600">
-        <Icon name="lock" size={16} />
-        <span>まだ読めません</span>
-        <span>{relativeTime(r.submitted_at)}</span>
-        {r.pin_count > 0 && <span>付箋{r.pin_count}件</span>}
-      </p>
-      <p className="select-none blur-sm" aria-hidden="true">
-        {r.teaser}
-      </p>
     </article>
   );
 }

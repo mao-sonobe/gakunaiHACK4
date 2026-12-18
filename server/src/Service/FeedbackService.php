@@ -141,6 +141,15 @@ final class FeedbackService
         return ['id' => (string)$reviewId, 'author_status' => $status];
     }
 
+    /** PUT・DELETE /pins/{id}/fixed：付箋ごとの「直した」の印。読めるレビューの付箋だけ @param array<string, mixed> $user @return array<string, mixed> */
+    public function setPinFixed(int $pinId, array $user, bool $on): array
+    {
+        $pin = $this->reviews->findPinWithReview($pinId) ?? throw HttpException::notFound();
+        $this->readableByAuthor((int)$pin['review_id'], $user);
+        $this->feedback->setPinFixed($pinId, $on ? $this->clock->now()->format('Y-m-d H:i:s.v') : null);
+        return ['id' => (string)$pinId, 'fixed' => $on];
+    }
+
     /**
      * GET /me/reviews：自分が書いたレビューと実績（S-12「あなたのレビューで直った作品」）
      * @param array<string, mixed> $user @return array{data: list<array<string, mixed>>, meta: array<string, int>}

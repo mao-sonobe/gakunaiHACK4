@@ -66,6 +66,7 @@ final class ReviewPresenter
                     'viewport_h' => (int)$p['viewport_h'],
                     'scroll_x' => (int)$p['scroll_x'],
                     'scroll_y' => (int)$p['scroll_y'],
+                    'fixed' => ($p['fixed_at'] ?? null) !== null,
                 ], $pins[$id] ?? []),
                 'helpful' => isset($helpful[$id]),
                 'author_status' => $r['author_status'],

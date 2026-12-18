@@ -88,6 +88,8 @@
 | PUT | `/reviews/{id}/helpful` | 作者 | 「役に立った」を付ける |
 | DELETE | `/reviews/{id}/helpful` | 作者 | 外す |
 | PATCH | `/reviews/{id}/author-status` | 作者 | 対応状況 |
+| PUT | `/pins/{id}/fixed` | 作者 | 付箋に「直した」の印を付ける |
+| DELETE | `/pins/{id}/fixed` | 作者 | 外す |
 | POST | `/reviews/{id}/reports` | 要 | 通報 |
 | GET | `/me/reviews` | 要 | 自分が書いたレビュー |
 | GET | `/me/projects` | 要 | 自分の作品 |
@@ -234,7 +236,7 @@
       "category": "usability",
       "device_type": "mobile",
       "pins": [
-        { "id": "301", "page_path": "/register", "comment": "ここを押しても反応がない", "screenshot_url": "...", "page_x": 120, "page_y": 640, "viewport_w": 390, "viewport_h": 844 }
+        { "id": "301", "page_path": "/register", "comment": "ここを押しても反応がない", "screenshot_url": "...", "page_x": 120, "page_y": 640, "viewport_w": 390, "viewport_h": 844, "fixed": false }
       ],
       "helpful": true,
       "author_status": "planned",
@@ -347,6 +349,11 @@
 - 作者（作品のメンバー）が、読める（解放済みの）レビューにだけ付けられる。読めないものは404
 - 「役に立った」は、初めて付けたときだけ、書いた人に`review.helpful`を通知する（メールなし）
 - `author_status`は`none`・`planned`・`done`・`wontfix`
+
+### PUT・DELETE /pins/{id}/fixed
+
+- 作者が、読める（解放済みの）レビューの付箋にだけ付けられる。読めないものは404
+- 返り値は`{ "id": "301", "fixed": true }`。作者に返すレビューの付箋には`fixed`（真偽値）が入る
 
 ### GET /me/reviews
 

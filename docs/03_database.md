@@ -249,6 +249,7 @@ erDiagram
 | comment | TEXT | 付箋のコメント（1字以上500字以下） |
 | screenshot_path | VARCHAR(255) NULL | スクリーンショット画像 |
 | sort_order | SMALLINT U | 貼った順 |
+| fixed_at | DATETIME(3) NULL | 作者が「直した」の印を付けた時刻。外したらNULL。0008で追加 |
 
 `INDEX(review_id)`
 

@@ -91,6 +91,8 @@ export interface ReviewPin {
   viewport_h: number;
   scroll_x?: number;
   scroll_y?: number;
+  /** 作者が「直した」の印を付けた付箋。作者に返すときだけ入る */
+  fixed?: boolean;
 }
 
 /** 作者が読めるレビュー */
