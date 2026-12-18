@@ -4,6 +4,7 @@ import { Dropdown } from "../components/Dropdown";
 import { Icon } from "../components/Icon";
 import { useLogout, useMe } from "../features/auth/useAuth";
 import { useNotifications } from "../features/me/useMe";
+import { AiConnectButton } from "../features/me/AiConnectMenu";
 
 const navClass = ({ isActive }: { isActive: boolean }) =>
   `flex min-h-11 items-center text-sm hover:text-link ${isActive ? "font-bold" : ""}`;
@@ -67,6 +68,7 @@ export function Header() {
           </Link>
           {user ? (
             <>
+              <AiConnectButton />
               <NavLink
                 to="/notifications"
                 className="relative flex h-11 w-11 items-center justify-center rounded-full hover:bg-gray-100"

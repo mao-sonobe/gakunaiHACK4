@@ -2,7 +2,7 @@ import { useState } from "react";
 import { CopyButton } from "../../components/CopyButton";
 
 /** 手元のパソコンの中のURLか。claude.ai、ChatGPT、Geminiは、インターネットに公開されたURLにしかつなげない */
-const isLocalHost = (host: string) =>
+export const isLocalHost = (host: string) =>
   host === "localhost" || host === "127.0.0.1" || host === "[::1]" || host.endsWith(".localhost");
 
 type Terminal = { name: string; command: (url: string) => string; after: string };
