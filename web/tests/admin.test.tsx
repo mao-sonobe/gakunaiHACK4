@@ -209,6 +209,26 @@ describe("S-18 運営：ユーザー、作品、設定", () => {
     expect(within(meRow).queryByRole("button", { name: /運営から外す/ })).toBeNull();
   });
 
+  it("ユーザーは確かめてから消し、自分には消すボタンを出さない", async () => {
+    const calls = mockFetch({
+      "GET /auth/me": as("admin"),
+      "GET /admin/users?page=1": () => ({ status: 200, body: { data: users, meta: page } }),
+      "DELETE /admin/users/8": () => ({ status: 200, body: { data: { deleted_projects: 0 } } }),
+    });
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+    renderAt("/admin/users");
+    const row = (await screen.findByText("hana@example.org（メール未確認）")).closest("li")!;
+    const meRow = screen.getByText("mao@stu.example.ac.jp").closest("li")!;
+    expect(within(meRow).queryByRole("button", { name: /消す/ })).toBeNull();
+    await userEvent.click(within(row).getByRole("button", { name: /消す/ }));
+    expect(confirm.mock.calls[0][0]).toContain("退会したユーザー");
+    expect(calls.some((c) => c.key === "DELETE /admin/users/8")).toBe(false);
+    confirm.mockReturnValue(true);
+    await userEvent.click(within(row).getByRole("button", { name: /消す/ }));
+    await waitFor(() => expect(calls.some((c) => c.key === "DELETE /admin/users/8")).toBe(true));
+    confirm.mockRestore();
+  });
+
   it("作品は確かめてから非公開にする", async () => {
     const calls = mockFetch({
       "GET /auth/me": as("admin"),
@@ -241,6 +261,43 @@ describe("S-18 運営：ユーザー、作品、設定", () => {
     confirm.mockReturnValue(true);
     await userEvent.click(button);
     await waitFor(() => expect(calls.some((c) => c.key === "PATCH /admin/projects/12")).toBe(true));
+    confirm.mockRestore();
+  });
+
+  it("作品は確かめてから消す", async () => {
+    const calls = mockFetch({
+      "GET /auth/me": as("admin"),
+      "GET /admin/projects?page=1": () => ({
+        status: 200,
+        body: {
+          data: [
+            {
+              id: "12",
+              slug: "ofukuro",
+              title: "おふくろの味",
+              visibility: "public",
+              review_count: 2,
+              widget_connected: false,
+              members: "けん",
+              last_activity_at: null,
+              created_at: "2026-12-01T00:00:00.000Z",
+            },
+          ],
+          meta: { ...page, total: 1 },
+        },
+      }),
+      "DELETE /admin/projects/12": () => ({ status: 204 }),
+    });
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+    renderAt("/admin/projects");
+    const button = await screen.findByRole("button", { name: /^消す/ });
+    await userEvent.click(button);
+    expect(calls.some((c) => c.key === "DELETE /admin/projects/12")).toBe(false);
+    confirm.mockReturnValue(true);
+    await userEvent.click(button);
+    await waitFor(() =>
+      expect(calls.some((c) => c.key === "DELETE /admin/projects/12")).toBe(true),
+    );
     confirm.mockRestore();
   });
 

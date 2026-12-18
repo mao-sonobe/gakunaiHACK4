@@ -136,11 +136,13 @@
 | POST | `/widget/pins/{id}/screenshot` | widget | 付箋のスクリーンショット |
 | GET | `/admin/users` | 運営 | |
 | PATCH | `/admin/users/{id}` | 運営 | 権限、所属の承認 |
+| DELETE | `/admin/users/{id}` | 運営 | ユーザーを消す（論理削除） |
 | GET | `/admin/alumni-applications` | 運営 | OB・OGの申請の一覧（`?status=pending`） |
 | POST | `/admin/alumni-applications/{id}/approve` | 運営 | 承認してOB・OGにする |
 | POST | `/admin/alumni-applications/{id}/reject` | 運営 | 断る（`{ "reason": "..." }`） |
 | GET | `/admin/projects` | 運営 | |
 | PATCH | `/admin/projects/{id}` | 運営 | 非公開化 |
+| DELETE | `/admin/projects/{id}` | 運営 | 作品を消す（論理削除） |
 | GET | `/admin/reports` | 運営 | 通報一覧 |
 | PATCH | `/admin/reports/{id}` | 運営 | 対応 |
 | GET | `/admin/dashboard` | 運営 | 継続率ダッシュボードのデータ |
@@ -529,6 +531,8 @@ S-01の帯とS-09の提出後に出す、レビューを待っている作品で
   - 自分の運営の権限は外せない（409）。運営が0人になる変更も409
 - `GET /admin/projects?q=&visibility=public&page=1`：作品名かslugの部分一致。1件：`id`、`slug`、`title`、`visibility`、`review_count`、`widget_connected`、`members`（表示名を「、」でつないだもの）、`last_activity_at`、`created_at`
 - `PATCH /admin/projects/{id}`：`{ "visibility": "private" }`で非公開、`"public"`で戻す
+- `DELETE /admin/projects/{id}`：作品を論理削除する（`deleted_at`）。届いたレビューは消さない。204。ないか削除済みなら404。`audit_logs`に`admin.project_delete`
+- `DELETE /admin/users/{id}`：ユーザーを論理削除する（`deleted_at`）。ログインできなくし、メールアドレスは`deleted-{id}@deleted.invalid`に置き換える（同じアドレスでまた登録できるように）。プロフィール画像は消す。書いたレビューは残し、名前は「退会したユーザー」と出す。この人のほかにメンバーがいない作品も一緒に論理削除する。返す形は`{ "deleted_projects": 1 }`。自分と、最後の運営は消せない（409）。ないか削除済みなら404。`audit_logs`に`admin.user_delete`
 - `GET /admin/settings`：画面から変えられる設定と、いまの値。1件：`key`、`value`、`type`（`int`、`bool`、`enum`）、`label`、`min`、`max`、`options`
 - `PATCH /admin/settings`：`{ "unlock.mode": "one_for_one", "review.edit_hours": 48 }`のようにまとめて送る。1つでも誤りがあれば何も変えずに422（`fields`にキーごとの理由）
   - 変えられるのは`unlock.mode`、`unlock.alumni_counts`、`review.edit_hours`、`ai.daily_limit_per_project`、`tracking.retention_days`、`reminder.days_since_update`、`mcp.per_minute`。範囲は`AdminManageService::SETTINGS`

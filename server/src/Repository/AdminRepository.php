@@ -126,6 +126,33 @@ final class AdminRepository
         return $st->fetch() ?: null;
     }
 
+    /** 作品を消す（論理削除）。届いたレビューは消さない（docs/08_business_rules.md の6章） */
+    public function deleteProject(int $id): void
+    {
+        $this->pdo->prepare('UPDATE projects SET deleted_at = CURRENT_TIMESTAMP(3) WHERE id = ? AND deleted_at IS NULL')->execute([$id]);
+    }
+
+    /** この人のほかに、消していないメンバーがいない作品（この人を消すと、だれも直せなくなる作品） @return list<int> */
+    public function soloProjectIds(int $userId): array
+    {
+        $st = $this->pdo->prepare('SELECT p.id FROM projects p JOIN project_members m ON m.project_id = p.id AND m.user_id = ?
+            WHERE p.deleted_at IS NULL AND NOT EXISTS (
+                SELECT 1 FROM project_members o JOIN users u ON u.id = o.user_id AND u.deleted_at IS NULL
+                WHERE o.project_id = p.id AND o.user_id <> ?)');
+        $st->execute([$userId, $userId]);
+        return array_map('intval', $st->fetchAll(PDO::FETCH_COLUMN));
+    }
+
+    /**
+     * ユーザーを消す（論理削除）。レビューは残し、名前は「退会したユーザー」と出す（docs/08_business_rules.md の6章）。
+     * 同じメールアドレスでまた登録できるよう、メールアドレスは使われない形に置き換え、ログインもできなくする
+     */
+    public function deleteUser(int $id): void
+    {
+        $this->pdo->prepare("UPDATE users SET deleted_at = CURRENT_TIMESTAMP(3), email = CONCAT('deleted-', id, '@deleted.invalid'),
+            password_hash = '', role = 'member', avatar_path = NULL WHERE id = ? AND deleted_at IS NULL")->execute([$id]);
+    }
+
     public function setProjectVisibility(int $id, string $visibility): void
     {
         $this->pdo->prepare('UPDATE projects SET visibility = ? WHERE id = ?')->execute([$visibility, $id]);

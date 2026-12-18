@@ -28,6 +28,11 @@ final class AdminManageController
         return Response::data($this->manage->updateUser((int)$request->param('id'), $this->auth->requireAdmin(), $request->json()));
     }
 
+    public function deleteUser(Request $request): Response
+    {
+        return Response::data($this->manage->deleteUser((int)$request->param('id'), $this->auth->requireAdmin()));
+    }
+
     public function projects(Request $request): Response
     {
         $this->auth->requireAdmin();
@@ -38,6 +43,12 @@ final class AdminManageController
     public function updateProject(Request $request): Response
     {
         return Response::data($this->manage->updateProject((int)$request->param('id'), $this->auth->requireAdmin(), $request->json()));
+    }
+
+    public function deleteProject(Request $request): Response
+    {
+        $this->manage->deleteProject((int)$request->param('id'), $this->auth->requireAdmin());
+        return Response::noContent();
     }
 
     public function settings(Request $request): Response

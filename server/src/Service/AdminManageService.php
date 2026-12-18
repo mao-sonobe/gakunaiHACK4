@@ -31,7 +31,8 @@ final class AdminManageService
 
     private const PAGE = 50;
 
-    public function __construct(private AdminRepository $repo)
+    /** @param string $uploadDir 消した人のプロフィール画像を消すための置き場所 */
+    public function __construct(private AdminRepository $repo, private string $uploadDir = '')
     {
     }
 
@@ -102,6 +103,40 @@ final class AdminManageService
         });
     }
 
+    /**
+     * DELETE /admin/users/{id}：ユーザーを消す。自分は消せない。運営が0人になる消し方も断る。
+     * この人だけがメンバーの作品も一緒に消す（だれも直せない作品が一覧に残らないように）
+     * @param array<string, mixed> $admin @return array{deleted_projects: int}
+     */
+    public function deleteUser(int $id, array $admin): array
+    {
+        if ($id === (int)$admin['id']) {
+            throw new HttpException(409, 'conflict', '自分は消せません。ほかの運営の人に頼んでください');
+        }
+        $avatar = null;
+        $projects = $this->repo->transaction(function () use ($id, $admin, &$avatar): array {
+            $user = $this->repo->lockUser($id) ?? throw HttpException::notFound();
+            if ($user['role'] === 'admin' && $this->repo->lockAdminCount() <= 1) {
+                throw new HttpException(409, 'conflict', '運営が1人もいなくなるので消せません');
+            }
+            $projects = $this->repo->soloProjectIds($id);
+            foreach ($projects as $pid) {
+                $this->repo->deleteProject($pid);
+            }
+            $this->repo->deleteUser($id);
+            $avatar = $user['avatar_path'] ?? null;
+            $this->repo->audit((int)$admin['id'], 'admin.user_delete', 'user', $id, [
+                'display_name' => $user['display_name'],
+                'deleted_projects' => $projects,
+            ]);
+            return $projects;
+        });
+        if (is_string($avatar) && $avatar !== '' && $this->uploadDir !== '') {
+            @unlink($this->uploadDir . '/' . $avatar);
+        }
+        return ['deleted_projects' => count($projects)];
+    }
+
     /** GET /admin/projects @param array<string, mixed> $q @return array{data: list<array<string, mixed>>, meta: array<string, int>} */
     public function projects(array $q): array
     {
@@ -141,6 +176,14 @@ final class AdminManageService
             $this->repo->audit((int)$admin['id'], 'admin.project_visibility', 'project', $id, ['before' => $p['visibility'], 'after' => $vis]);
         }
         return ['id' => (string)$id, 'visibility' => $vis];
+    }
+
+    /** DELETE /admin/projects/{id}：作品を消す。届いたレビューは消さない @param array<string, mixed> $admin */
+    public function deleteProject(int $id, array $admin): void
+    {
+        $p = $this->repo->findProject($id) ?? throw HttpException::notFound();
+        $this->repo->deleteProject($id);
+        $this->repo->audit((int)$admin['id'], 'admin.project_delete', 'project', $id, ['slug' => $p['slug']]);
     }
 
     /** GET /admin/settings：変えられる設定と、いまの値 @return list<array<string, mixed>> */

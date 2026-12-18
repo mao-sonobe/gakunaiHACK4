@@ -273,7 +273,7 @@ try {
     ), $auth);
     $reportController = new ReportController($reportService, $auth);
     $adminController = new AdminController($reportService, $auth);
-    $adminManage = new AdminManageController(new AdminManageService(new AdminRepository($pdo)), $auth);
+    $adminManage = new AdminManageController(new AdminManageService(new AdminRepository($pdo), $root . '/storage/uploads'), $auth);
     // AIがMCPで書く改善の記録の下書き（docs/07_ai.mdの9.2）
     $updateLogDraftRepo = new UpdateLogDraftRepository($pdo);
     $updateLogDrafts = new UpdateLogDraftService($updateLogDraftRepo, $projectRepository, $config);
@@ -408,8 +408,10 @@ try {
     $router->add('PATCH', '/admin/reviews/{id}', [$adminController, 'reviewStatus']);
     $router->add('GET', '/admin/users', [$adminManage, 'users']);
     $router->add('PATCH', '/admin/users/{id}', [$adminManage, 'updateUser']);
+    $router->add('DELETE', '/admin/users/{id}', [$adminManage, 'deleteUser']);
     $router->add('GET', '/admin/projects', [$adminManage, 'projects']);
     $router->add('PATCH', '/admin/projects/{id}', [$adminManage, 'updateProject']);
+    $router->add('DELETE', '/admin/projects/{id}', [$adminManage, 'deleteProject']);
     $router->add('GET', '/admin/settings', [$adminManage, 'settings']);
     $router->add('PATCH', '/admin/settings', [$adminManage, 'updateSettings']);
     $router->add('GET', '/notifications', [$notificationController, 'index']);

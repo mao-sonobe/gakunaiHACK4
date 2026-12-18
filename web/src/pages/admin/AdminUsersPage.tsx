@@ -2,7 +2,7 @@ import { useState } from "react";
 import type { Affiliation, AdminUser } from "../../api/types";
 import { FormAlert } from "../../components/FormAlert";
 import { useMe } from "../../features/auth/useAuth";
-import { useAdminUsers, useUpdateUser } from "../../features/admin/useAdmin";
+import { useAdminUsers, useDeleteUser, useUpdateUser } from "../../features/admin/useAdmin";
 import { formMessage } from "../../lib/errors";
 import { relativeTime } from "../../lib/time";
 import { AdminLayout } from "./AdminLayout";
@@ -14,7 +14,7 @@ export const affiliationLabels: Record<Affiliation, string> = {
   pending: "承認待ち",
 };
 
-/** S-18 運営：ユーザー。承認待ちの人の所属を決め、運営の権限を付け外しする */
+/** S-18 運営：ユーザー。承認待ちの人の所属を決め、運営の権限を付け外しし、消す */
 export function AdminUsersPage() {
   const [q, setQ] = useState("");
   const [affiliation, setAffiliation] = useState<Affiliation | "">("");
@@ -25,6 +25,7 @@ export function AdminUsersPage() {
     page,
   });
   const update = useUpdateUser();
+  const remove = useDeleteUser();
   const { data: me } = useMe();
 
   return (
@@ -59,7 +60,7 @@ export function AdminUsersPage() {
           </select>
         </label>
       </div>
-      <FormAlert message={formMessage(update.error)} />
+      <FormAlert message={formMessage(update.error ?? remove.error)} />
       {isPending ? (
         <p>読み込んでいます</p>
       ) : error || !data ? (
@@ -75,7 +76,7 @@ export function AdminUsersPage() {
                 key={u.id}
                 user={u}
                 isMe={u.id === me?.id}
-                busy={update.isPending}
+                busy={update.isPending || remove.isPending}
                 onAffiliation={(a) => update.mutate({ id: u.id, affiliation: a })}
                 onRole={(role) => {
                   const msg =
@@ -83,6 +84,14 @@ export function AdminUsersPage() {
                       ? `${u.display_name}さんを運営にします。運営の画面に入れるようになります。よろしいですか？`
                       : `${u.display_name}さんの運営の権限を外します。よろしいですか？`;
                   if (window.confirm(msg)) update.mutate({ id: u.id, role });
+                }}
+                onDelete={() => {
+                  if (
+                    window.confirm(
+                      `${u.display_name}さんを消します。ログインできなくなり、元に戻せません。書いたレビューは「退会したユーザー」として残ります。この人だけで作った作品も一緒に消えます。よろしいですか？`,
+                    )
+                  )
+                    remove.mutate(u.id);
                 }}
               />
             ))}
@@ -100,12 +109,14 @@ function UserRow({
   busy,
   onAffiliation,
   onRole,
+  onDelete,
 }: {
   user: AdminUser;
   isMe: boolean;
   busy: boolean;
   onAffiliation: (a: Affiliation) => void;
   onRole: (r: "admin" | "member") => void;
+  onDelete: () => void;
 }) {
   return (
     <li className="flex flex-wrap items-center gap-x-6 gap-y-3 px-5 py-4">
@@ -152,6 +163,17 @@ function UserRow({
           onClick={() => onRole(u.role === "admin" ? "member" : "admin")}
         >
           {u.role === "admin" ? "運営から外す" : "運営にする"}
+          <span className="sr-only">（{u.display_name}さん）</span>
+        </button>
+      )}
+      {!isMe && (
+        <button
+          type="button"
+          className="btn btn-outline min-h-11 px-4 text-sm text-danger"
+          disabled={busy}
+          onClick={onDelete}
+        >
+          消す
           <span className="sr-only">（{u.display_name}さん）</span>
         </button>
       )}
