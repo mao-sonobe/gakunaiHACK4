@@ -198,6 +198,7 @@ export function MobileOverlay({ review, frameable, stream, shareError, limits }:
             else setPlacing(true);
           }}
           onLongPress={() => setMenu(true)}
+          sendTo={`/reviews/${review.id}/edit`}
         />
       )}
 
