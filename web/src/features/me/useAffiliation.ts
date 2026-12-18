@@ -25,10 +25,18 @@ export function useSendCampusVerification() {
 export function useConfirmCampus() {
   const qc = useQueryClient();
   return useMutation({
+    // ログインしていなければ、名前と学内になったことだけが返る
     mutationFn: async (token: string) =>
-      (await api.post<{ user: User }>("/campus-verification/confirm", { token })).data.user,
+      (
+        await api.post<{ user: Pick<User, "display_name" | "affiliation"> & Partial<User> }>(
+          "/campus-verification/confirm",
+          { token },
+        )
+      ).data.user,
     onSuccess: (user) =>
-      qc.setQueryData(meKey, (prev: User | null | undefined) => ({ ...prev, ...user })),
+      qc.setQueryData(meKey, (prev: User | null | undefined) =>
+        prev ? { ...prev, ...user } : prev,
+      ),
   });
 }
 
