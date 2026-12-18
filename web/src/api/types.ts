@@ -153,7 +153,7 @@ export interface MyReview {
   submitted_at: string | null;
   editable_until: string | null;
   /** 画面の案内に使う決まり（GET /reviews/{id}だけ） */
-  rules?: { one_fix_min: number; edit_hours: number };
+  rules?: { edit_hours: number };
   /** 作品の上で貼った付箋（ウィジェットから） */
   pins?: WriterPin[];
 }
@@ -168,10 +168,23 @@ export type PinPosition = Pick<
   "page_x" | "page_y" | "viewport_w" | "viewport_h" | "scroll_x" | "scroll_y"
 >;
 
-/** PATCH /reviews/{id} の本文 */
-export type ReviewInput = Pick<
-  MyReview,
-  "one_fix" | "stuck_point" | "good_point" | "free_text" | "is_anonymous"
+/** 作品ページの「みんなのレビュー」の1件（GET /projects/{slug}/reviews、作者以外のログインした人） */
+export interface CommunityReview {
+  id: string;
+  reviewer: { id: string | null; display_name: string };
+  mine: boolean;
+  submitted_at: string | null;
+  device_type: string | null;
+  one_fix: string | null;
+  stuck_point: string | null;
+  good_point: string | null;
+  free_text: string | null;
+  pins: WriterPin[];
+}
+
+/** PATCH /reviews/{id} の本文。送った欄だけが変わる */
+export type ReviewInput = Partial<
+  Pick<MyReview, "one_fix" | "stuck_point" | "good_point" | "free_text" | "is_anonymous">
 >;
 
 // AI改善提案（docs/04_api.md の POST /projects/{slug}/suggestions、docs/07_ai.md の出力の形）

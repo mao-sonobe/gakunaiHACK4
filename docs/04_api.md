@@ -25,7 +25,7 @@
 失敗：
 
 ```json
-{ "error": { "code": "validation_failed", "message": "入力内容を確認してください", "fields": { "one_fix": "20字以上で書いてください" } } }
+{ "error": { "code": "validation_failed", "message": "入力内容を確認してください", "fields": { "pins": "付箋を1枚以上貼ってから送ってください" } } }
 ```
 
 | HTTP | code | 意味 |
@@ -207,9 +207,27 @@ S-05の画面が使う形です。
 - `repo_url`：`https://github.com/{owner}/{repo}`の形のみ。GitHub APIで公開かを確認し、非公開か見つからないなら422（`fields.repo_url = "公開リポジトリのみ登録できます"`）。GitHubにつながらないときは登録を止めない
 - 成功：201。`slug`と`widget_key`を含めて返す
 
+### GET /projects/{slug}/frame-check
+
+作品をプラットフォームの枠（iframe）に出せるかを返します。ログインが要ります。S-19を始めるボタン（S-01、S-02）が、押される前に呼んでおきます。
+
+```json
+{ "data": { "frameable": true } }
+```
+
+- サーバーが作品のURLに`HEAD`で問い合わせ、`Content-Security-Policy`の`frame-ancestors`と`X-Frame-Options`を見ます。`frame-ancestors`があればそちらを優先します
+- `https://`でない作品は`false`です。問い合わせに失敗したら`null`（分からない）を返し、画面は枠に出してみます
+- 問い合わせは`https://`だけ、リダイレクトはたどらず、3秒で打ち切ります。名前を引いた先が学内や手元のアドレス（プライベート、予約済みのIP）なら問い合わせません（SSRFを防ぐため）
+
 ### GET /projects/{slug}/reviews
 
-作者が呼んだ場合、解放状態によって中身が変わります。
+呼んだ人によって中身が変わります（[08_business_rules.md](08_business_rules.md)の1.6）。
+
+- 作品のメンバー：下のとおり、解放状態によって中身が変わります
+- メンバー以外で、学内か承認済みのOB・OGの人（`affiliation`が`campus`か`alumni`）：作品ページの「みんなのレビュー」。送られたレビューを新しい順に、`id`、`reviewer`（匿名なら`{ "id": null, "display_name": "匿名" }`）、`mine`（自分のレビューか）、`submitted_at`、`device_type`、`one_fix`、`stuck_point`、`good_point`、`free_text`、`pins`で返します。`meta.count`は件数です。付箋の写真（`GET /reviews/{id}/pins/{pin_id}/screenshot`）も、この人たちは開けます
+- ログインしていない人と承認待ちの人（`pending`）：`id`、`submitted_at`、`good_point_teaser`（冒頭20字）と`meta.count`だけです。承認待ちのアカウントは学外のアドレスですぐ作れるので、作者が別のアカウントで自分の作品のレビューを読めないようにするためです
+
+作者が呼んだ場合は、次のようになります。
 
 ```json
 {
@@ -265,17 +283,17 @@ S-05の画面が使う形です。
 
 ### GET /reviews/{id}
 
-書いた本人だけが見られます。レビューの中身と付箋のほかに、画面の案内に使う`rules`（`one_fix_min`は「1つ直すなら」の最低の文字数、`edit_hours`は提出してから直せる時間）を返します。
+書いた本人だけが見られます。レビューの中身と付箋のほかに、画面の案内に使う`rules`（`edit_hours`は提出してから直せる時間）を返します。
 
 ### POST /reviews/{id}/pins
 
 スクリプトを入れていない作品に、上から付箋を貼るときに呼びます（`docs/06_widget.md`の1.1）。提出する前の、自分のレビューだけに使えます。提出したあとは409を返します。
 
 ```json
-{ "comment": "文字が小さい", "page_path": "/recipes", "page_xy": [120, 80], "viewport": [390, 700] }
+{ "comment": "文字が小さい", "page_xy": [120, 80], "viewport": [390, 700] }
 ```
 
-`page_xy`は枠の左上からの位置、`viewport`は枠の大きさ（どちらもpx）です。枠の中の画面は読めないので、`page_path`はレビュアーが書きます（任意）。`/`で始まるパスだけを受け付け、クエリとハッシュは捨てて、登録してある作品のホストにつなぎます。`//`で始まるもの、空白や改行を含むもの、500字を超えるものは422（`page_path`）です。書かれていなければ、登録してある作品のURLにします。ほかのサイトのURLは送られても使いません。コメントの長さと枚数の上限は、`POST /widget/pins`と同じです。
+`page_xy`は枠の左上からの位置、`viewport`は枠の大きさ（どちらもpx）です。枠の中やほかのタブの画面のURLは読めないので、`page_path`は任意です。いまのプラットフォームの画面は送らず、登録してある作品のURLになります。`/`で始まるパスだけを受け付け、クエリとハッシュは捨てて、登録してある作品のホストにつなぎます。`//`で始まるもの、空白や改行を含むもの、500字を超えるものは422（`page_path`）です。書かれていなければ、登録してある作品のURLにします。ほかのサイトのURLは送られても使いません。コメントの長さと枚数の上限は、`POST /widget/pins`と同じです。
 
 ### POST /reviews/{id}/reports
 
@@ -298,7 +316,7 @@ S-05の画面が使う形です。
 
 ### POST /reviews/{id}/submit
 
-- `one_fix`が20字以上、`stuck_point`と`good_point`のどちらかが1字以上
+- 付箋が1枚以上あること。なければ422（`fields.pins`）。文章の欄（`one_fix`など）は求めない（[08_business_rules.md](08_business_rules.md)の1.1）
 - 自分の作品ならエラー（403）
 - 提出すると、次を1つのトランザクションで行います
   1. `status=submitted`、`submitted_at`、`editable_until`を入れる
@@ -357,7 +375,7 @@ S-01の帯とS-09の提出後に出す、レビューを待っている作品で
 - `PATCH /admin/projects/{id}`：`{ "visibility": "private" }`で非公開、`"public"`で戻す
 - `GET /admin/settings`：画面から変えられる設定と、いまの値。1件：`key`、`value`、`type`（`int`、`bool`、`enum`）、`label`、`min`、`max`、`options`
 - `PATCH /admin/settings`：`{ "unlock.mode": "one_for_one", "review.edit_hours": 48 }`のようにまとめて送る。1つでも誤りがあれば何も変えずに422（`fields`にキーごとの理由）
-  - 変えられるのは`unlock.mode`、`unlock.alumni_counts`、`review.min_one_fix_chars`、`review.edit_hours`、`ai.daily_limit_per_project`、`tracking.retention_days`、`reminder.days_since_update`、`mcp.per_minute`。範囲は`AdminManageService::SETTINGS`
+  - 変えられるのは`unlock.mode`、`unlock.alumni_counts`、`review.edit_hours`、`ai.daily_limit_per_project`、`tracking.retention_days`、`reminder.days_since_update`、`mcp.per_minute`。範囲は`AdminManageService::SETTINGS`
   - `unlock.exempt_roles`と`ai.model`は、間違えたときの影響が大きいので画面からは変えない
 
 ### PUT・DELETE /reviews/{id}/helpful、PATCH /reviews/{id}/author-status

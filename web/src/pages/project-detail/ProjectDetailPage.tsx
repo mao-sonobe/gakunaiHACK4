@@ -1,4 +1,4 @@
-import { Link, useParams } from "react-router-dom";
+import { Link, useLocation, useParams } from "react-router-dom";
 import { ApiError } from "../../api/client";
 import type { ProjectDetail } from "../../api/types";
 import { Avatar } from "../../components/Avatar";
@@ -6,8 +6,11 @@ import { Icon } from "../../components/Icon";
 import { Thumbnail } from "../../components/Thumbnail";
 import { UpdateTimeline } from "../../features/improve/UpdateTimeline";
 import { useProject } from "../../features/projects/useProjects";
-import { useVisitorReviews } from "../../features/reviews/useReviews";
-import { frameUrl } from "../../features/overlay/frame";
+import { CommunityReviews } from "../../features/reviews/CommunityReviews";
+import { useCommunityReviews, useVisitorReviews } from "../../features/reviews/useReviews";
+import { useMe } from "../../features/auth/useAuth";
+import { useFrameCheck, useReviewLauncher } from "../../features/overlay/launch";
+import { canTry } from "../../features/overlay/frame";
 import { WidgetReviewButton } from "../../features/widget/WidgetReviewButton";
 import { originLabels } from "../../lib/labels";
 import { NotFoundPage } from "../not-found/NotFoundPage";
@@ -15,6 +18,7 @@ import { NotFoundPage } from "../not-found/NotFoundPage";
 /** S-02 作品詳細 */
 export function ProjectDetailPage() {
   const { slug } = useParams();
+  const sent = (useLocation().state as { sent?: boolean } | null)?.sent === true;
   const { data: p, isPending, error } = useProject(slug);
 
   if (isPending) return <p>読み込んでいます</p>;
@@ -29,6 +33,15 @@ export function ProjectDetailPage() {
 
   return (
     <article className="flex flex-col">
+      {sent && (
+        <p
+          role="status"
+          className="mb-6 flex items-center gap-2 rounded-lg bg-note-light px-5 py-4 font-bold"
+        >
+          <Icon name="send" />
+          ありがとうございます。付箋を送りました
+        </p>
+      )}
       <Link
         to="/"
         className="-mt-4 mb-2.5 flex min-h-11 items-center gap-px self-start text-sm text-link hover:underline"
@@ -57,12 +70,12 @@ export function ProjectDetailPage() {
               <p className="whitespace-pre-wrap break-words">{p.description}</p>
             </section>
           )}
+          <Voices project={p} />
           <UpdateTimeline slug={p.slug} />
         </div>
 
         <div className="flex flex-col gap-6 lg:col-start-2">
-          <Voices project={p} />
-          {!p.my_role && (p.widget_connected || frameUrl(p.deploy_url)) && (
+          {!p.my_role && (p.widget_connected || canTry(p.deploy_url)) && (
             <div className="flex flex-wrap gap-x-5">
               <ProjectLinks project={p} />
             </div>
@@ -160,81 +173,101 @@ function OwnerActions({ project: p }: { project: ProjectDetail }) {
 }
 
 function ReviewActions({ project: p }: { project: ProjectDetail }) {
-  const form = (
-    <Link
-      to={`/projects/${p.slug}/review`}
-      className={`btn min-h-[50px] ${p.widget_connected ? "btn-outline" : "btn-brand"}`}
-    >
-      フォームでレビューする
-    </Link>
-  );
-
-  // ウィジェットのない作品は、枠の中に出して上から付箋を貼ってもらう
-  if (!p.widget_connected && frameUrl(p.deploy_url)) {
+  // ウィジェットのつながった作品は、作品の上に出るバーで付箋を貼る
+  if (p.widget_connected) {
     return (
       <div className="card flex flex-col gap-2.5 p-[19px]">
-        <Link to={`/projects/${p.slug}/try`} className="btn btn-brand min-h-[49px] text-base">
-          <Icon name="pin" />
-          使ってレビューする
-        </Link>
+        <WidgetReviewButton slug={p.slug} />
         <p className="text-hint text-gray-600">
-          作品が画面いっぱいに開きます。使いながら、気になった場所に付箋を貼れます。
-        </p>
-        <Link to={`/projects/${p.slug}/review`} className="btn btn-outline min-h-[50px]">
-          フォームでレビューする
-        </Link>
-      </div>
-    );
-  }
-  if (!p.widget_connected) {
-    return (
-      <div className="card flex flex-col gap-2.5 p-[19px]">
-        <ProjectLinks project={p} main />
-        {form}
-        <p className="text-hint text-gray-600">
-          作品を使ってみてから書いてください。レビューを書くと、自分の作品に届いたレビューが読めるようになります。
+          作品が新しいタブで開きます。使いながら、気になった場所に付箋を貼れます。
         </p>
       </div>
     );
   }
+  // ほかの作品は、上から付箋を貼る。押した時点で、枠に出すか小窓にするかを決めて、すぐ書ける状態にする
+  if (canTry(p.deploy_url)) return <StartReview project={p} />;
   return (
     <div className="card flex flex-col gap-2.5 p-[19px]">
-      <WidgetReviewButton slug={p.slug} />
-      <p className="text-hint text-gray-600">
-        作品が新しいタブで開きます。使いながら、気になった場所に付箋を貼れます。
-      </p>
-      {form}
+      <ProjectLinks project={p} main />
+      <p className="text-hint text-gray-600">この作品のURLでは、付箋を貼れません。</p>
     </div>
   );
 }
 
-/** レビューの件数と、良かったところの抜粋 */
+function StartReview({ project: p }: { project: ProjectDetail }) {
+  const { data: user } = useMe();
+  // 押す前に調べておく（押してから待つと、ブラウザが共有や小窓を許してくれない）
+  useFrameCheck(p.slug, p.deploy_url, !!user);
+  const { start } = useReviewLauncher(p);
+  return (
+    <button
+      type="button"
+      onClick={() => void start()}
+      className="btn btn-brand min-h-[52px] text-base"
+    >
+      <Icon name="pin" />
+      レビューする
+    </button>
+  );
+}
+
+/**
+ * みんなのレビュー（docs/08_business_rules.mdの1.6）。学内と承認済みのOB・OGで作者以外の人には、コメント欄のように中身を出す。
+ * 作者は、ダッシュボードで解放のルールどおりに読む。ログインしていない人と承認待ちの人には、件数と冒頭だけ
+ */
 function Voices({ project: p }: { project: ProjectDetail }) {
-  const visitor = useVisitorReviews(p.slug, p.my_role === null);
+  const { data: user } = useMe();
+  const member = p.my_role !== null;
+  // 承認待ちのアカウントには中身を見せない（作者が別のアカウントで自分の作品のレビューを読めないように）
+  const approved = !!user && user.affiliation !== "pending";
+  const community = useCommunityReviews(p.slug, approved && !member);
+  const visitor = useVisitorReviews(p.slug, !member && !approved);
   const teasers = (visitor.data?.reviews ?? [])
     .filter((r) => r.good_point_teaser !== "")
     .slice(0, 3);
+  const count = community.data?.length ?? p.review_count;
   return (
-    <section className="flex flex-col gap-3">
+    <section className="flex flex-col gap-4">
       <h2 className="text-xl font-black">
-        レビュー
-        <span className="ml-2 text-sm font-normal text-gray-600">{p.review_count}件</span>
+        みんなのレビュー
+        <span className="ml-2 text-sm font-normal text-gray-600">{count}件</span>
       </h2>
-      {teasers.length > 0 && (
+      {member ? (
+        <Link to={`/projects/${p.slug}/dashboard`} className="link self-start text-sm">
+          届いたレビューはダッシュボードで読めます
+        </Link>
+      ) : approved ? (
+        community.data && community.data.length > 0 && <CommunityReviews reviews={community.data} />
+      ) : (
         <>
-          <p className="text-hint text-gray-600">良かったところから抜粋しています。</p>
-          <ul className="flex flex-col gap-2.5" aria-label="良かったところ（冒頭）">
-            {teasers.map((r) => (
-              <li key={r.id} className="note text-sm">
-                {r.good_point_teaser}
-              </li>
-            ))}
-          </ul>
+          {teasers.length > 0 && (
+            <ul className="flex flex-col gap-2.5" aria-label="良かったところ（冒頭）">
+              {teasers.map((r) => (
+                <li key={r.id} className="note text-sm">
+                  {r.good_point_teaser}
+                </li>
+              ))}
+            </ul>
+          )}
+          {count > 0 && user && (
+            <p className="text-sm text-gray-600">
+              学内の人か、承認されたOB・OGになると、レビューの中身が読めます
+            </p>
+          )}
+          {count > 0 && !user && (
+            <Link
+              to="/login"
+              state={{ from: `/projects/${p.slug}` }}
+              className="link self-start text-sm"
+            >
+              ログインすると、レビューの中身が読めます
+            </Link>
+          )}
         </>
       )}
-      {p.review_count === 0 && (
+      {count === 0 && (
         <p className="text-hint text-gray-600">
-          {p.my_role
+          {member
             ? "まだ届いていません。作品のページを共有して、使ってもらいましょう。"
             : "まだありません。最初の1件を書いてみませんか。"}
         </p>

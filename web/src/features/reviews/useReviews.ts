@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { api } from "../../api/client";
 import type {
   AuthorStatus,
+  CommunityReview,
   MyReview,
   ProjectReview,
   ProjectSummary,
@@ -36,6 +37,15 @@ export function useVisitorReviews(slug: string | undefined, enabled: boolean) {
       const count = res.meta?.count;
       return { reviews: res.data, count: typeof count === "number" ? count : res.data.length };
     },
+    enabled: enabled && slug !== undefined,
+  });
+}
+
+/** 作品ページの「みんなのレビュー」（ログインしている作者以外の人。docs/08_business_rules.mdの1.6） */
+export function useCommunityReviews(slug: string | undefined, enabled: boolean) {
+  return useQuery({
+    queryKey: ["reviews", "community", slug],
+    queryFn: async () => (await api.get<CommunityReview[]>(`/projects/${slug}/reviews`)).data,
     enabled: enabled && slug !== undefined,
   });
 }
@@ -92,8 +102,9 @@ export function useSubmitReview(id: string) {
     mutationFn: async () => (await api.post<MyReview>(`/reviews/${id}/submit`)).data,
     onSuccess: (review) => {
       qc.setQueryData(reviewKey(id), review);
-      // 自分の作品の解放状態が変わる
+      // 自分の作品の解放状態と、作品ページの「みんなのレビュー」が変わる
       qc.invalidateQueries({ queryKey: ["reviews", "project"] });
+      qc.invalidateQueries({ queryKey: ["reviews", "community"] });
     },
   });
 }

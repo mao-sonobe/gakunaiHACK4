@@ -85,6 +85,7 @@ final class BehaviorServiceTest extends ReviewTestCase
         ]));
         $svc = $this->service();
         $svc->update((int)$draft['id'], $reviewer, ['one_fix' => '登録ボタンを押したあと何も出ず、登録できたか分からない', 'good_point' => '見た目']);
+        $this->pin((int)$draft['id']);
         $svc->submit((int)$draft['id'], $reviewer);
         $this->review($this->project('b', [$this->user('B')]), $author);
         $item = $this->service()->listForProject($slug, $author)['data'][0];

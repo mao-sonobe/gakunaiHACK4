@@ -76,8 +76,17 @@ abstract class ReviewTestCase extends DbTestCase
         $this->now = (new DateTimeImmutable($this->now))->modify('+1 minute')->format('Y-m-d H:i:s');
         $svc = $this->service();
         $draft = $svc->startDraft($slug, $user);
+        // 前に書かれたレビューと同じ形にするため、文章の欄も入れておく
         $svc->update((int)$draft['id'], $user, ['one_fix' => $oneFix, 'good_point' => '見た目が分かりやすい']);
+        $this->pin((int)$draft['id'], $oneFix);
         return $svc->submit((int)$draft['id'], $user)['id'];
+    }
+
+    /** 下書きに付箋を1枚貼る（提出には付箋が要る） */
+    protected function pin(int $reviewId, string $comment = '登録ボタンを押したあと何も出ない'): void
+    {
+        $this->pdo->prepare("INSERT INTO review_pins (review_id, page_url, page_path, selector, comment) VALUES (?, 'https://x.example/', '/', '', ?)")
+            ->execute([$reviewId, $comment]);
     }
 
     /** 作者から見て読めるレビューのID @param array<string, mixed> $author @return list<string> */
