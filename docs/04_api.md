@@ -69,7 +69,11 @@
 | POST | `/projects/{slug}/images` | 作者 | スクリーンショットの追加 |
 | DELETE | `/projects/{slug}/images/{id}` | 作者 | |
 | POST | `/projects/{slug}/invites` | owner | メンバー招待 |
+| GET | `/projects/{slug}/invites` | owner | 招待中（まだ受けていない、期限内）の一覧 |
+| DELETE | `/projects/{slug}/invites/{id}` | owner | 招待の取り消し |
+| GET | `/invites/{token}` | 任意 | S-20に出す招待の中身（作品名、招待した人、状態） |
 | POST | `/invites/{token}/accept` | 要 | 招待を受ける。招待したメールアドレスと同じアカウントだけが受けられる（違うときは404） |
+| DELETE | `/projects/{slug}/members/me` | 作者 | 自分でチームから抜ける。最後のownerは抜けられない（409） |
 | DELETE | `/projects/{slug}/members/{userId}` | owner | メンバーを外す |
 | GET | `/projects/{slug}/widget` | 作者 | 埋め込みコードと接続状況 |
 | PUT | `/projects/{slug}/origins` | 作者 | 許可するオリジンの設定 |
@@ -206,6 +210,57 @@ S-05の画面が使う形です。
 - 作品名からslugを作る。画面のパスと重なる`new`は使わず、後ろに文字を足す
 - `repo_url`：`https://github.com/{owner}/{repo}`の形のみ。GitHub APIで公開かを確認し、非公開か見つからないなら422（`fields.repo_url = "公開リポジトリのみ登録できます"`）。GitHubにつながらないときは登録を止めない
 - 成功：201。`slug`と`widget_key`を含めて返す
+
+### チームの招待（POST・GET /projects/{slug}/invites、GET /invites/{token}）
+
+チームのメンバーは、ownerがメールアドレスで招待します。招待を受けた人は、届いたレビューを解放のルールどおりに読めるようになります。決まりは[08_business_rules.md](08_business_rules.md)の3.1にあります。
+
+`POST /projects/{slug}/invites`
+
+```json
+{ "email": "hanako@example.ac.jp" }
+```
+
+- 成功：201。`{ "id": "5", "email": "hanako@example.ac.jp", "expires_at": "2026-12-25T03:00:00.000Z" }`
+- すでにメンバーなら409（`この人はすでにメンバーです`）
+- メンバーと招待中を合わせて`limits.max_members`（6人）に達していたら409（`チームは6人までです`）
+- 同じメールアドレスへの招待中のものがあれば、それを消してから作り直す（前のURLは使えなくなる）
+- 招待のURLはメールにだけ入れる（生のトークンをDBや通知に残さない。[03_database.md](03_database.md)の3.4）。そのため通知の一覧には出さず、メールは`notify_email`に関係なく送る
+- 1人1日`limits.invites_per_day`通まで（429）
+
+`GET /projects/{slug}/invites`：招待中の一覧。受けたもの、期限切れのものは返さない。
+
+```json
+{ "data": [{ "id": "5", "email": "hanako@example.ac.jp", "invited_by": { "id": "3", "display_name": "まお" }, "expires_at": "2026-12-25T03:00:00.000Z" }] }
+```
+
+`DELETE /projects/{slug}/invites/{id}`：招待の行を消す。204。ないか、この作品の招待でなければ404。
+
+`GET /invites/{token}`：ログインしていなくても読める。招待先のメールアドレスは返さない（URLを見ただけの人に知られないように）。
+
+```json
+{
+  "data": {
+    "status": "usable",
+    "project": { "slug": "ofukuro-no-aji", "title": "おふくろの味" },
+    "invited_by": { "display_name": "まお" },
+    "expires_at": "2026-12-25T03:00:00.000Z",
+    "matches_you": true
+  }
+}
+```
+
+- `status`：`usable`（受けられる）、`expired`（期限切れ）、`accepted`（受け取り済み）。`expired`と`accepted`のときは`project`と`invited_by`を返さない
+- `matches_you`：ログインしている人のメールアドレスが招待先と同じなら`true`、違えば`false`、ログインしていなければ`null`
+- トークンの形が違う、見つからない、作品が削除済みのときは404
+
+`POST /invites/{token}/accept`：成功は200で`{ "slug": "ofukuro-no-aji" }`。画面はS-08へ進む。
+
+`GET /projects/{slug}`の`members`には、`role`（`owner`、`member`）も入れる。
+
+```json
+"members": [{ "id": "3", "display_name": "まお", "role": "owner" }]
+```
 
 ### GET /projects/{slug}/frame-check
 
