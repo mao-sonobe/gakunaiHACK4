@@ -74,7 +74,8 @@ final class McpGrantRepository
     /** @return array<string, mixed>|null */
     public function userByAccess(string $hash, string $now): ?array
     {
-        return $this->one('SELECT u.*, g.id AS grant_id FROM mcp_grants g JOIN users u ON u.id = g.user_id
+        return $this->one('SELECT u.*, g.id AS grant_id, c.name AS mcp_client FROM mcp_grants g JOIN users u ON u.id = g.user_id
+            JOIN oauth_clients c ON c.id = g.client_id
             WHERE g.access_hash = ? AND g.access_expires_at > ? AND g.revoked_at IS NULL AND u.deleted_at IS NULL', [$hash, $now]);
     }
 

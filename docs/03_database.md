@@ -403,6 +403,24 @@ IPアドレスとユーザーエージェントの生の値は保存しません
 
 `update_log_reviews`：`update_log_id`、`review_id`。主キー`(update_log_id, review_id)`、`INDEX(review_id)`。
 
+### 3.15b update_log_drafts
+
+自分のAIからMCPで作る、更新ログの下書き（[07_ai.md](07_ai.md)の9.4の`draft_update_log`）。だれにも見せず、通知もしない。作者がS-10で投稿すると消す。
+
+| カラム | 型 | 説明 |
+| --- | --- | --- |
+| id | BIGINT U | |
+| project_id | BIGINT U | |
+| author_id | BIGINT U | AIをつないだ作者（`users.id`） |
+| title | VARCHAR(100) | |
+| body | TEXT | 「直したところ」「工夫したこと、考えたこと」の見出しでまとめたMarkdown |
+| change_url | VARCHAR(500) NULL | |
+| review_ids | VARCHAR(500) | 対応したレビューのID（カンマ区切り）。投稿のときに、読めるかをもう一度確かめる |
+| source | VARCHAR(100) | どのAIから来たか（つないだアプリの名前） |
+| created_at | DT(3) | |
+
+インデックス：`INDEX(project_id, created_at)`
+
 ### 3.16 ai_suggestions / ai_suggestion_items
 
 `ai_suggestions`

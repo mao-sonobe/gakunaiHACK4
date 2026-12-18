@@ -271,7 +271,7 @@ try {
     $reportController = new ReportController($reportService, $auth);
     $adminController = new AdminController($reportService, $auth);
     $adminManage = new AdminManageController(new AdminManageService(new AdminRepository($pdo)), $auth);
-    $feedbackController = new FeedbackController(new FeedbackService(
+    $feedbackService = new FeedbackService(
         new FeedbackRepository($pdo),
         $reviewRepository,
         $projectRepository,
@@ -279,7 +279,8 @@ try {
         $notificationService,
         $config,
         $clock,
-    ), $auth);
+    );
+    $feedbackController = new FeedbackController($feedbackService, $auth);
     $uploadDir = $root . '/storage/uploads';
     $widgetController = new WidgetController(new WidgetService(
         new WidgetRepository($pdo),
@@ -306,7 +307,8 @@ try {
     $mcpOAuth = new McpOAuthService(new McpGrantRepository($pdo), new RateLimiter(new RateLimitRepository($pdo), $clock), $config, $clock);
     $mcpOAuthController = new McpOAuthController($mcpOAuth, $auth);
     $mcpController = new McpController(
-        new McpServer($projectRepository, $reviewRepository, new ReviewPresenter($reviewRepository, $unlockService, new BehaviorRepository($pdo)), new BehaviorRepository($pdo), $mcpTokens),
+        new McpServer($projectRepository, $reviewRepository, new ReviewPresenter($reviewRepository, $unlockService, new BehaviorRepository($pdo)), new BehaviorRepository($pdo), $mcpTokens,
+            $feedbackService, rtrim((string)$config->get('app.url', ''), '/')),
         new McpTokenService($mcpTokens, $config, $clock),
         $mcpOAuth,
         $auth,
@@ -365,6 +367,8 @@ try {
     $router->add('POST', '/reviews/{id}/reports', [$reportController, 'create']);
     $router->add('GET', '/projects/{slug}/update-logs', [$feedbackController, 'updateLogs']);
     $router->add('POST', '/projects/{slug}/update-logs', [$feedbackController, 'postUpdateLog']);
+    $router->add('GET', '/projects/{slug}/update-log-drafts', [$feedbackController, 'drafts']);
+    $router->add('DELETE', '/projects/{slug}/update-log-drafts/{id}', [$feedbackController, 'deleteDraft']);
     $router->add('PUT', '/reviews/{id}/helpful', [$feedbackController, 'addHelpful']);
     $router->add('DELETE', '/reviews/{id}/helpful', [$feedbackController, 'removeHelpful']);
     $router->add('PATCH', '/reviews/{id}/author-status', [$feedbackController, 'authorStatus']);

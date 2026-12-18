@@ -5,6 +5,7 @@ import type {
   SuggestionDecision,
   SuggestionItem,
   UpdateLog,
+  UpdateLogDraft,
   UpdateLogInput,
 } from "../../api/types";
 
@@ -92,6 +93,26 @@ export function useCreateUpdateLog(slug: string) {
       qc.invalidateQueries({ queryKey: logsKey(slug) });
       // 選んだレビューの対応状況が「対応した」になる
       qc.invalidateQueries({ queryKey: ["reviews", "project", slug] });
+      qc.invalidateQueries({ queryKey: draftsKey(slug) });
     },
+  });
+}
+
+const draftsKey = (slug: string) => ["projects", slug, "update-log-drafts"];
+
+/** 自分のAIからMCPで作った更新ログの下書き（docs/07_ai.md の9.4） */
+export function useUpdateLogDrafts(slug: string) {
+  return useQuery({
+    queryKey: draftsKey(slug),
+    queryFn: async () =>
+      (await api.get<UpdateLogDraft[]>(`/projects/${slug}/update-log-drafts`)).data,
+  });
+}
+
+export function useDeleteUpdateLogDraft(slug: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => api.delete(`/projects/${slug}/update-log-drafts/${id}`),
+    onSuccess: () => qc.invalidateQueries({ queryKey: draftsKey(slug) }),
   });
 }

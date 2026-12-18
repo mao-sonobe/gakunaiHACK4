@@ -1,13 +1,18 @@
-import { useState, type FormEvent } from "react";
-import { Link, useParams } from "react-router-dom";
-import type { UnlockedReview, UpdateLogInput } from "../../api/types";
+import { useEffect, useState, type FormEvent } from "react";
+import { Link, useParams, useSearchParams } from "react-router-dom";
+import type { UnlockedReview, UpdateLogDraft, UpdateLogInput } from "../../api/types";
 import { Button } from "../../components/Button";
 import { FormAlert } from "../../components/FormAlert";
 import { TextArea } from "../../components/TextArea";
 import { TextField } from "../../components/TextField";
-import { useCreateUpdateLog } from "../../features/improve/useImprove";
+import {
+  useCreateUpdateLog,
+  useDeleteUpdateLogDraft,
+  useUpdateLogDrafts,
+} from "../../features/improve/useImprove";
 import { useProjectReviews } from "../../features/reviews/useReviews";
 import { fieldErrors, formMessage } from "../../lib/errors";
+import { relativeTime } from "../../lib/time";
 
 /** 送る前に分かる間違いだけを見る */
 export function checkUpdateLogInput(v: UpdateLogInput): Record<string, string> {
@@ -31,6 +36,31 @@ export function UpdateLogFormPage() {
     review_ids: [],
   });
   const [localErrors, setLocalErrors] = useState<Record<string, string>>({});
+  const drafts = useUpdateLogDrafts(slug);
+  const removeDraft = useDeleteUpdateLogDraft(slug);
+  const [params] = useSearchParams();
+  const [draftId, setDraftId] = useState<string | null>(null);
+
+  const applyDraft = (d: UpdateLogDraft) => {
+    setDraftId(d.id);
+    setLocalErrors({});
+    setValues({
+      title: d.title,
+      body: d.body,
+      change_url: d.change_url ?? "",
+      review_ids: d.review_ids,
+    });
+  };
+
+  // AIが返したURL（?draft=）で開いたときは、その下書きを最初から入れておく
+  const wanted = params.get("draft");
+  const [applied, setApplied] = useState(false);
+  useEffect(() => {
+    if (applied || !wanted || !drafts.data) return;
+    const d = drafts.data.find((x) => x.id === wanted);
+    if (d) applyDraft(d);
+    setApplied(true);
+  }, [applied, wanted, drafts.data]);
 
   // 読めるレビューのうち、まだ「対応した」になっていないもの
   const candidates = (reviews.data?.reviews ?? []).filter(
@@ -53,6 +83,7 @@ export function UpdateLogFormPage() {
       title: values.title.trim(),
       body: values.body.trim(),
       change_url: values.change_url.trim(),
+      ...(draftId ? { draft_id: draftId } : {}),
     });
   };
 
@@ -85,6 +116,56 @@ export function UpdateLogFormPage() {
         <h1 className="text-2xl font-black">更新ログを書く</h1>
         {back}
       </header>
+      {(drafts.data?.length ?? 0) > 0 && (
+        <section
+          className="card flex max-w-3xl flex-col gap-3 p-5 sm:p-8"
+          aria-labelledby="drafts-heading"
+        >
+          <h2 id="drafts-heading" className="font-bold">
+            AIが作った下書き
+          </h2>
+          <p className="text-sm">
+            自分のAIから送った下書きです。まだだれにも見えていません。使うとフォームに入るので、中身を確かめてから投稿してください。
+          </p>
+          <ul className="flex flex-col gap-2">
+            {drafts.data?.map((d) => (
+              <li
+                key={d.id}
+                className={`flex flex-wrap items-center gap-x-3 gap-y-1 rounded border p-3 ${
+                  draftId === d.id ? "border-ink bg-note-light" : "border-gray-200"
+                }`}
+              >
+                <span className="min-w-0 flex-1">
+                  <span className="block font-bold">{d.title}</span>
+                  <span className="text-hint text-gray-600">
+                    {d.source || "AI"}から・{relativeTime(d.created_at)}
+                  </span>
+                </span>
+                <button
+                  type="button"
+                  className="btn btn-outline min-h-11 px-4"
+                  aria-label={`「${d.title}」の下書きを使う`}
+                  onClick={() => applyDraft(d)}
+                >
+                  {draftId === d.id ? "使っています" : "この下書きを使う"}
+                </button>
+                <button
+                  type="button"
+                  className="min-h-11 px-2 text-sm text-danger underline underline-offset-4"
+                  aria-label={`「${d.title}」の下書きを消す`}
+                  disabled={removeDraft.isPending}
+                  onClick={() => {
+                    if (draftId === d.id) setDraftId(null);
+                    removeDraft.mutate(d.id);
+                  }}
+                >
+                  消す
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       <form
         onSubmit={onSubmit}
         noValidate

@@ -8,7 +8,7 @@ export const isLocalHost = (host: string) =>
 type Terminal = { name: string; command: (url: string) => string; after: string };
 
 /** URLを貼るだけでつなげるAI。どれも貼ったあと、ブラウザで許可の画面（S-12b）が開く */
-export const mcpApps: {
+export interface McpApp {
   id: string;
   name: string;
   where: string;
@@ -24,7 +24,9 @@ export const mcpApps: {
   use: string;
   note: string | null;
   terminal: Terminal | null;
-}[] = [
+}
+
+export const mcpApps: McpApp[] = [
   {
     id: "claude",
     name: "Claude",
@@ -80,11 +82,12 @@ export const mcpApps: {
   },
 ];
 
-/** つないだあと、AIにこう頼める例。どれもMCPの読むだけの道具で答えられる（docs/07_ai.md の9.6） */
+/** つないだあと、AIにこう頼める例（docs/07_ai.md の9.4、9.6） */
 export const mcpExamples = [
   "届いたレビューをまとめて、次に直すところを3つ挙げて",
   "自分の作品は、どの画面で人が離れているか教えて",
   "まだレビューが少ない作品を教えて",
+  "いま直したところと工夫したことを、更新ログの下書きにして",
 ];
 
 /** AIとつなぐ手順。最初にAIを選び、そのAIでできることと貼り方を出す。ダッシュボードの改善タブで使う（docs/07_ai.md の9.6、9.7） */

@@ -7,6 +7,8 @@ server/config/config.php
 # ビルド結果
 server/public/index.html
 server/public/assets/
+# web/public/videos/ からビルドで写される動画（元はweb/public/videos/に置く）
+server/public/videos/
 server/public/widget.js
 server/public/widget-shot.js
 dist/

@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -25,7 +25,10 @@ function renderButton() {
   );
 }
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
 
 describe("右上のAIとつなぐボタン", () => {
   it("押すと窓が開き、つないでいるAIを切れる。ほかのAIだけをつなぐボタンに出す", async () => {
@@ -51,14 +54,17 @@ describe("右上のAIとつなぐボタン", () => {
     expect(rows).toHaveTextContent("Claude");
     expect(rows).toHaveTextContent("まだ使っていません");
     expect(within(dialog).getByRole("heading", { name: "ほかのAIもつなぐ" })).toBeVisible();
-    expect(within(dialog).queryByRole("button", { name: "Claude" })).not.toBeInTheDocument();
-    expect(within(dialog).getByRole("button", { name: "ChatGPT" })).toBeVisible();
+    // つないだAIには✓を付け、押せないようにする
+    expect(
+      within(dialog).getByRole("button", { name: "Claude （つないでいます）" }),
+    ).toBeDisabled();
+    expect(within(dialog).getByRole("button", { name: "ChatGPT" })).toBeEnabled();
 
     await user.click(within(dialog).getByRole("button", { name: "Claudeとのつながりを切る" }));
     await waitFor(() =>
       expect(calls.some((c) => c.key === "DELETE /me/mcp-connections/7")).toBe(true),
     );
-    expect(await within(dialog).findByRole("button", { name: "Claude" })).toBeVisible();
+    expect(await within(dialog).findByRole("button", { name: "Claude" })).toBeEnabled();
     expect(screen.getByRole("button", { name: "AIとつなぐ" })).toBeInTheDocument();
 
     await user.keyboard("{Escape}");
@@ -83,8 +89,9 @@ describe("右上のAIとつなぐボタン", () => {
     expect(dialog).not.toBeVisible();
   });
 
-  it("AIを選ぶと、URLのコピー、設定を開く、許可するの手順と、つないだあとの頼み方を出す", async () => {
+  it("AIを選ぶと、URLのコピーと設定を開くまでを1回で行い、許可するまでの動画を出す", async () => {
     mockFetch({ "GET /me/mcp-connections": () => ({ status: 200, body: { data: [] } }) });
+    const open = vi.spyOn(window, "open").mockReturnValue(null);
     const user = userEvent.setup();
     renderButton();
 
@@ -93,49 +100,55 @@ describe("右上のAIとつなぐボタン", () => {
     expect(within(dialog).getByRole("heading", { name: "使っているAIを選びます" })).toBeVisible();
     expect(within(dialog).queryByText(/claude mcp add/)).not.toBeInTheDocument();
     await user.click(within(dialog).getByRole("button", { name: "ChatGPT" }));
-    expect(within(dialog).getByRole("button", { name: "ChatGPT" })).toHaveAttribute(
-      "aria-pressed",
-      "true",
-    );
 
-    const steps = within(dialog).getByRole("list", { name: "ChatGPTとのつなぎ方" });
     const url = `${window.location.origin}/api/mcp`;
-    expect(within(steps).getByText(url)).toBeVisible();
-    await user.click(within(steps).getByRole("button", { name: "URLをコピー" }));
+    expect(open).toHaveBeenCalledWith(
+      "https://chatgpt.com/plugins",
+      "_blank",
+      "noopener,noreferrer",
+    );
     expect(await navigator.clipboard.readText()).toBe(url);
+    const panel = within(dialog).getByRole("group", { name: "ChatGPTとのつなぎ方" });
+    expect(
+      await within(panel).findByText("URLをコピーして、ChatGPTの設定を開きました。"),
+    ).toBeVisible();
+    // そのAIの画面での操作は、文でなく動画で見せる
+    const video = within(panel).getByLabelText("ChatGPTの画面で、許可するまでの操作の動画");
+    expect(video).toHaveAttribute("src", "/videos/connect-chatgpt.mp4");
+    expect(within(panel).queryByText(/カスタム MCP サーバーを追加/)).not.toBeInTheDocument();
+    expect(
+      within(panel).getByRole("link", { name: "ChatGPTの設定をもう一度開く" }),
+    ).toHaveAttribute("href", "https://chatgpt.com/plugins");
+
+    // 動画がまだないときは、文の手順を代わりに出す
+    fireEvent.error(video);
+    const steps = within(panel).getByRole("list", { name: "ChatGPTの画面での操作" });
     expect(within(steps).getByText(/カスタム MCP サーバーを追加/)).toBeVisible();
     expect(
-      within(steps).getByText("3. 最後に「学内フィードバック に進む」を押します"),
+      within(steps).getByText("2. 最後に「学内フィードバック に進む」を押します"),
     ).toBeVisible();
-    expect(within(steps).getByRole("link", { name: "ChatGPTの設定を開く" })).toHaveAttribute(
-      "href",
-      "https://chatgpt.com/plugins",
-    );
-    expect(within(steps).getByText("4. 許可の画面で「許可する」を押します")).toBeVisible();
+    expect(within(steps).getByText("3. 許可の画面で「許可する」を押します")).toBeVisible();
 
     expect(within(dialog).getByRole("heading", { name: "つないだら、こう頼めます" })).toBeVisible();
     expect(within(dialog).getByText(/＠を打ち、作ったプラグインを選んで/)).toBeVisible();
-    expect(within(dialog).getByText(/届いたレビューをまとめて/)).toBeVisible();
-
-    // Claudeは、追加のあとに一覧の「接続する」を押さないとつながらない
-    await user.click(within(dialog).getByRole("button", { name: "Claude" }));
-    const claude = within(dialog).getByRole("list", { name: "Claudeとのつなぎ方" });
-    expect(within(claude).getByText("3. 最後に「接続する」を押します")).toBeVisible();
-    expect(within(claude).getByText(/追加しただけでは、まだつながっていません/)).toBeVisible();
 
     await user.click(within(dialog).getByRole("button", { name: "Gemini" }));
-    const gemini = within(dialog).getByRole("list", { name: "Geminiとのつなぎ方" });
-    expect(within(gemini).getByText("3. 許可の画面で「許可する」を押します")).toBeVisible();
-    expect(within(dialog).getByText(/学校や仕事のGoogleアカウントでは使えません/)).toBeVisible();
-    expect(within(dialog).getByRole("link", { name: "Geminiの設定を開く" })).toHaveAttribute(
-      "href",
+    expect(open).toHaveBeenLastCalledWith(
       "https://gemini.google.com/customize/connectors",
+      "_blank",
+      "noopener,noreferrer",
     );
+    const gemini = within(dialog).getByRole("group", { name: "Geminiとのつなぎ方" });
+    expect(
+      within(gemini).getByLabelText("Geminiの画面で、許可するまでの操作の動画"),
+    ).toHaveAttribute("src", "/videos/connect-gemini.mp4");
+    expect(within(dialog).getByText(/学校や仕事のGoogleアカウントでは使えません/)).toBeVisible();
     expect(within(dialog).getByText(/アメリカの18歳以上/)).toBeVisible();
   });
 
   it("Claudeの設定を開いてから戻ると、まだつながっていなければ接続するの押し忘れを知らせる", async () => {
     mockFetch({ "GET /me/mcp-connections": () => ({ status: 200, body: { data: [] } }) });
+    vi.spyOn(window, "open").mockReturnValue(null);
     const user = userEvent.setup();
     renderButton();
 
@@ -144,9 +157,6 @@ describe("右上のAIとつなぐボタン", () => {
     await user.click(within(dialog).getByRole("button", { name: "Claude" }));
     expect(within(dialog).queryByRole("status")).not.toBeInTheDocument();
 
-    const link = within(dialog).getByRole("link", { name: "Claudeの設定を開く" });
-    link.addEventListener("click", (e) => e.preventDefault());
-    await user.click(link);
     document.dispatchEvent(new Event("visibilitychange"));
     expect(await within(dialog).findByRole("status")).toHaveTextContent(
       "まだつながっていません。Claudeの画面で、最後に「接続する」を押しましたか？",

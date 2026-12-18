@@ -385,6 +385,7 @@ describe("S-10 更新ログ", () => {
           ],
         },
       }),
+      "GET /projects/ofukuro/update-log-drafts": () => ({ status: 200, body: { data: [] } }),
       "POST /projects/ofukuro/update-logs": () => ({
         status: 201,
         body: { data: { id: "1", notified_reviewers: 1 } },
@@ -409,6 +410,68 @@ describe("S-10 更新ログ", () => {
         body: "登録のあとに表示を足しました",
         change_url: "",
         review_ids: ["88"],
+      });
+    });
+  });
+
+  it("自分のAIが作った下書きを出し、URLで開いた下書きを入れて、投稿のときに下書きのIDを送る", async () => {
+    let drafts = [
+      {
+        id: "5",
+        title: "完了の表示を足した",
+        body: "## 直したところ\n\n登録のあとに表示を足した\n\n## 工夫したこと、考えたこと\n\n押したことが分かるように",
+        change_url: "https://github.com/example/ofukuro/pull/3",
+        review_ids: ["88"],
+        source: "Claude",
+        created_at: "2026-12-17T08:00:00.000Z",
+      },
+      {
+        id: "6",
+        title: "古い下書き",
+        body: "前に作ったもの",
+        change_url: null,
+        review_ids: [],
+        source: "ChatGPT",
+        created_at: "2026-12-16T08:00:00.000Z",
+      },
+    ];
+    const calls = mockFetch({
+      "GET /auth/me": loggedIn,
+      "GET /projects/ofukuro/reviews": () => ({
+        status: 200,
+        body: { data: [review("88", "登録のあと何も出ない", "planned")] },
+      }),
+      "GET /projects/ofukuro/update-log-drafts": () => ({ status: 200, body: { data: drafts } }),
+      "DELETE /projects/ofukuro/update-log-drafts/6": () => {
+        drafts = drafts.filter((d) => d.id !== "6");
+        return { status: 204 };
+      },
+      "POST /projects/ofukuro/update-logs": () => ({
+        status: 201,
+        body: { data: { id: "1", notified_reviewers: 1 } },
+      }),
+    });
+    renderAt("/projects/ofukuro/update-logs/new?draft=5");
+    const user = userEvent.setup();
+
+    const list = await screen.findByRole("region", { name: "AIが作った下書き" });
+    expect(list).toHaveTextContent("Claudeから");
+    await waitFor(() =>
+      expect(screen.getByLabelText(/タイトル/)).toHaveValue("完了の表示を足した"),
+    );
+    expect(screen.getByLabelText(/^本文/)).toHaveValue(drafts[0].body);
+    expect(await screen.findByRole("checkbox", { name: /登録のあと何も出ない/ })).toBeChecked();
+
+    await user.click(screen.getByRole("button", { name: "「古い下書き」の下書きを消す" }));
+    await waitFor(() => expect(list).not.toHaveTextContent("古い下書き"));
+
+    await user.click(screen.getByRole("button", { name: "投稿する" }));
+    await waitFor(() => {
+      const sent = calls.find((c) => c.key === "POST /projects/ofukuro/update-logs");
+      expect(body(sent?.init)).toMatchObject({
+        title: "完了の表示を足した",
+        review_ids: ["88"],
+        draft_id: "5",
       });
     });
   });

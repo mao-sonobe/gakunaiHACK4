@@ -43,7 +43,7 @@ final class McpTokenRepository
     /** 有効なトークンの持ち主（退会していない人） @return array<string, mixed>|null */
     public function userByHash(string $hash): ?array
     {
-        $st = $this->pdo->prepare('SELECT u.*, t.id AS token_id FROM mcp_tokens t JOIN users u ON u.id = t.user_id
+        $st = $this->pdo->prepare('SELECT u.*, t.id AS token_id, t.name AS mcp_client FROM mcp_tokens t JOIN users u ON u.id = t.user_id
             WHERE t.token_hash = ? AND t.revoked_at IS NULL AND u.deleted_at IS NULL');
         $st->execute([$hash]);
         return $st->fetch() ?: null;

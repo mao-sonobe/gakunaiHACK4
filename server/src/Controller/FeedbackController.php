@@ -20,6 +20,17 @@ final class FeedbackController
         return Response::data($this->feedback->postUpdateLog($request->param('slug'), $this->auth->requireCurrentUser(), $request->json()), 201);
     }
 
+    public function drafts(Request $request): Response
+    {
+        return Response::data($this->feedback->drafts($request->param('slug'), $this->auth->requireCurrentUser()));
+    }
+
+    public function deleteDraft(Request $request): Response
+    {
+        $this->feedback->deleteDraft($request->param('slug'), $this->auth->requireCurrentUser(), (int)$request->param('id'));
+        return Response::noContent();
+    }
+
     public function updateLogs(Request $request): Response
     {
         return Response::data($this->feedback->updateLogs($request->param('slug'), $this->auth->currentUser()));

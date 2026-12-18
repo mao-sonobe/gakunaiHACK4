@@ -12,7 +12,7 @@ use Fbp\Repository\ReviewRepository;
 
 /**
  * MCPサーバー（docs/07_ai.mdの9章）。JSON-RPC 2.0を1回のPOSTで受けてJSONで答える（Streamable HTTP、常駐なし）。
- * 道具は読むだけ。レビューの本文はReviewPresenter（UnlockService::canRead()）を通すので、MCPから読んでも解放ルールは同じ
+ * 道具は読むだけ（書けるのは、だれにも見えない更新ログの下書きだけ）。レビューの本文はReviewPresenter（UnlockService::canRead()）を通すので、MCPから読んでも解放ルールは同じ
  */
 final class McpServer
 {
@@ -27,6 +27,8 @@ final class McpServer
         private ReviewPresenter $presenter,
         private BehaviorRepository $behavior,
         private McpTokenRepository $tokens,
+        private FeedbackService $feedback,
+        private string $appUrl,
     ) {
     }
 
@@ -51,7 +53,8 @@ final class McpServer
                 'protocolVersion' => in_array($params['protocolVersion'] ?? '', self::SUPPORTED_VERSIONS, true) ? $params['protocolVersion'] : self::SUPPORTED_VERSIONS[0],
                 'capabilities' => ['tools' => ['listChanged' => false]],
                 'serverInfo' => ['name' => 'gakunai-feedback', 'version' => '0.1.0'],
-                'instructions' => '学内フィードバックプラットフォームのデータを読む道具です。届いたレビュー（解放済みのものだけ）、作品の使われ方、改善の材料を読めます。コードは書き換えません。直すかどうかは作者が決めます。' . self::UNTRUSTED,
+                'instructions' => '学内フィードバックプラットフォームのデータを読む道具です。届いたレビュー（解放済みのものだけ）、作品の使われ方、改善の材料を読めます。コードは書き換えません。直すかどうかは作者が決めます。'
+                    . '作者が直したあとは、draft_update_logで、直したところと、工夫したこと、考えたことを更新ログの下書きにできます。下書きは作者がサイトで確かめてから投稿します。' . self::UNTRUSTED,
             ]),
             'ping' => self::result($id, (object)[]),
             'tools/list' => self::result($id, ['tools' => self::tools()]),
@@ -72,6 +75,7 @@ final class McpServer
                 'get_insights' => $this->insights($this->myProject($args, $user)),
                 'get_improvement_context' => $this->improvementContext($this->myProject($args, $user)),
                 'list_review_targets' => ['data' => $this->tokens->reviewTargets((int)$user['id'], (int)($args['limit'] ?? 10))],
+                'draft_update_log' => $this->draftUpdateLog($args, $user),
                 default => throw new \InvalidArgumentException("Unknown tool: {$name}"),
             };
         } catch (\InvalidArgumentException $e) {
@@ -138,6 +142,22 @@ final class McpServer
         ];
     }
 
+    /** 更新ログの下書きを作り、作者がサイトで確かめるためのURLを返す @param array<string, mixed> $args @param array<string, mixed> $user @return array<string, mixed> */
+    private function draftUpdateLog(array $args, array $user): array
+    {
+        $p = $this->myProject($args, $user);
+        try {
+            $d = $this->feedback->draftUpdateLog($p, $user, $args, (string)($user['mcp_client'] ?? ''));
+        } catch (HttpException $e) {
+            // 入力の誤りは、どこを直せばよいかをAIが読めるように返す
+            throw $e->fields === [] ? $e : new HttpException($e->status, $e->errorCode, implode(' / ', $e->fields));
+        }
+        return $d + [
+            'review_url' => $this->appUrl . '/projects/' . rawurlencode((string)$p['slug']) . '/update-logs/new?draft=' . $d['draft_id'],
+            'note' => '下書きを作りました。まだ公開されておらず、だれにも通知していません。review_urlを作者に伝え、サイトで中身を確かめて「投稿する」を押してもらってください。',
+        ];
+    }
+
     /** 自分がメンバーの作品だけ @param array<string, mixed> $args @param array<string, mixed> $user @return array<string, mixed> */
     private function myProject(array $args, array $user): array
     {
@@ -168,6 +188,18 @@ final class McpServer
                 'inputSchema' => $project, 'annotations' => $ro],
             ['name' => 'list_review_targets', 'title' => 'レビューを待っている作品', 'description' => '自分がレビューを書きに行ける作品（まだレビューを書いていないもの。レビューが少ない順）。レビューを書くと、自分の作品に届いたレビューが読めるようになる。' . self::UNTRUSTED,
                 'inputSchema' => ['type' => 'object', 'properties' => ['limit' => ['type' => 'integer', 'minimum' => 1, 'maximum' => 20]]], 'annotations' => $ro],
+            ['name' => 'draft_update_log', 'title' => '更新ログの下書き',
+                'description' => '作者がレビューをもとに作品を直したあと、直したところと、そのとき工夫したこと・考えたことを、更新ログの下書きとしてサイトに送る。'
+                    . '下書きはだれにも見えず、通知もしない。作者が返ってきたreview_urlで中身を確かめて投稿すると公開され、選んだレビューを書いた人に届く。作者に頼まれたときだけ使う。',
+                'inputSchema' => ['type' => 'object', 'properties' => [
+                    'project' => ['type' => 'string', 'description' => '作品のslug（list_my_projectsで分かる）'],
+                    'title' => ['type' => 'string', 'maxLength' => 100, 'description' => '何を直したかを一言で。例：登録のあとに完了のメッセージを出すようにした'],
+                    'changes' => ['type' => 'string', 'description' => '直したところ。画面でどう変わったか'],
+                    'thoughts' => ['type' => 'string', 'description' => '直すときに工夫したこと、考えたこと、迷ったこと'],
+                    'review_ids' => ['type' => 'array', 'items' => ['type' => 'string'], 'description' => '対応したレビューのID（get_reviewsで分かる、解放済みのものだけ）'],
+                    'change_url' => ['type' => 'string', 'description' => 'コミットやプルリクエストのURL（https://）'],
+                ], 'required' => ['project', 'title', 'changes', 'thoughts']],
+                'annotations' => ['readOnlyHint' => false, 'destructiveHint' => false, 'idempotentHint' => false, 'openWorldHint' => false]],
         ];
     }
 
