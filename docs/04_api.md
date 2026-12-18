@@ -473,9 +473,9 @@ S-01の帯とS-09の提出後に出す、レビューを待っている作品で
 
 作品のメンバーだけ（ほかの人は404）。行動ログを集計した数だけを返し、人ごとの記録は返しません。定義は[10_analytics.md](10_analytics.md)の2.1と6章です。
 
-クエリ：`days`（`7`、`30`、`all`。省略すると`30`）、`path`（ヒートマップの画面。省略するとセッション数がいちばん多い画面）、`device`（`pc`か`mobile`。省略すると`pc`。付箋の場所にも使う）、`pin_path`（付箋の場所の画面。省略すると付箋がいちばん多い画面）
+クエリ：`days`（`7`、`30`、`all`。省略すると`30`）、`path`（ヒートマップの画面。省略するとセッション数がいちばん多い画面）、`device`（`pc`か`mobile`。省略すると`pc`）
 
-ウィジェットのない作品のために、レビューと付箋から数えた`reviews`も返します（[10_analytics.md](10_analytics.md)の2.1と6.1）。
+ウィジェットのない作品のために、レビューと付箋から数えた`reviews`も返します（[10_analytics.md](10_analytics.md)の2.1）。
 
 ```json
 {
@@ -504,9 +504,7 @@ S-01の帯とS-09の提出後に出す、レビューを待っている作品で
       "median_duration_sec": 420,
       "flow": { "started": 8, "with_pins": 7, "sent": 6 },
       "daily": [ { "date": "2026-12-15", "reviews": 2 }, { "date": "2026-12-16", "reviews": 4 } ],
-      "screens": [ { "path": "/register", "pins": 8, "reviewers": 4, "fixed": 3 } ],
-      "pin_map": { "path": "/register", "device": "pc", "pins": 6, "points": [[0.412, 0.255], [0.5, 0.731]] },
-      "timing": [ { "until_sec": 60, "pins": 3 }, { "until_sec": 180, "pins": 6 }, { "until_sec": 600, "pins": 4 }, { "until_sec": null, "pins": 2 } ]
+      "screens": [ { "path": "/register", "pins": 8, "reviewers": 4, "fixed": 3 } ]
     }
   }
 }
@@ -521,8 +519,8 @@ S-01の帯とS-09の提出後に出す、レビューを待っている作品で
 - `heatmap`：画面を`grid`×`grid`のマスに分けたクリックの数（`[x, y, 回数]`）。タブレットはスマートフォンに入れます。背景の画像は、まだ返しません（付箋のスクリーンショットはレビューの一部なので、解放のルールを通さずには出せないため）
 - 集計表（`behavior_daily`、`behavior_click_cells`）を作る定期処理はまだないので、毎回生のイベントから数えます。1回に読むのは新しいほうから`insights.max_events`件までで、超えたら`truncated: true`
 - `tracking_enabled`が`false`なら、S-08は「行動ログを取っていません」と出します
-- `reviews`は、行動ログがなくても返します。`submitted`、`devices`、`pins`、`fixed_pins`、`daily`、`screens`、`pin_map`、`timing`は期間内に`submitted_at`がある提出済みレビューから、`drafts`と`flow`は期間内に作られたレビューから数えます
-- `median_duration_sec`は付箋のあるレビューがなければ`null`。`pin_map`は付箋が1枚もなければ`null`。`timing`の`until_sec`が`null`の段は、最後の区切りより後
+- `reviews`は、行動ログがなくても返します。`submitted`、`devices`、`pins`、`fixed_pins`、`daily`、`screens`は期間内に`submitted_at`がある提出済みレビューから、`drafts`と`flow`は期間内に作られたレビューから数えます
+- `median_duration_sec`は付箋のあるレビューがなければ`null`
 - `reviews`には文や書いた人を入れません。まだ読めないレビューも数に入れます
 
 ### GET /admin/dashboard

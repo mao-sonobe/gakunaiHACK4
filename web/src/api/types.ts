@@ -350,15 +350,6 @@ export interface InsightsReviews {
   flow: { started: number; with_pins: number; sent: number };
   daily: { date: string; reviews: number }[];
   screens: { path: string; pins: number; reviewers: number; fixed: number }[];
-  pin_map: {
-    path: string;
-    device: HeatmapDevice;
-    pins: number;
-    /** 見えていた範囲に対する [x, y] の割合 */
-    points: [number, number][];
-  } | null;
-  /** until_sec が null の段は、最後の区切りより後 */
-  timing: { until_sec: number | null; pins: number }[];
 }
 
 // 運営（docs/04_api.md の /admin/*）

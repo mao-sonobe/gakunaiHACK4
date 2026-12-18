@@ -48,17 +48,6 @@ final class Config
         return (int)($this->get($key) ?? self::$sample->require($key));
     }
 
-    /** 区切りなどの数値の並び。書いていなければ見本の値を使う @return list<int> */
-    public function ints(string $key): array
-    {
-        self::$sample ??= new self(require dirname(__DIR__, 2) . '/config/config.sample.php');
-        $v = $this->get($key) ?? self::$sample->require($key);
-        if (!is_array($v)) {
-            throw new \RuntimeException("設定 {$key}は数値の並びにしてください");
-        }
-        return array_values(array_map('intval', $v));
-    }
-
     public function require(string $key): mixed
     {
         $v = $this->get($key);

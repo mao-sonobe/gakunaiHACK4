@@ -213,16 +213,10 @@ final class InsightsServiceTest extends ReviewTestCase
         self::assertSame(['started' => 4, 'with_pins' => 3, 'sent' => 3], $r['flow']);
         self::assertSame(['/register', '/'], array_column($r['screens'], 'path'));
         self::assertSame(['path' => '/register', 'pins' => 3, 'reviewers' => 2, 'fixed' => 1], $r['screens'][0]);
-        // スクロールを引いて、見えていた範囲に対する割合にする。スマホの付箋は入れない
-        self::assertSame(['path' => '/register', 'device' => 'pc', 'pins' => 2, 'points' => [[0.5, 0.5], [0.1, 0.1]]], $r['pin_map']);
-        self::assertSame([[60, 1], [180, 0], [600, 2], [null, 1]], array_map(static fn ($t) => [$t['until_sec'], $t['pins']], $r['timing']));
         self::assertCount(8, $r['daily']);
         self::assertSame(3, array_sum(array_column($r['daily'], 'reviews')));
         // 文は返さない
         self::assertStringNotContainsString('ひみつの文', json_encode($r, JSON_UNESCAPED_UNICODE));
-
-        $m = $this->insights()->show('a', $this->author, ['days' => '7', 'device' => 'mobile', 'pin_path' => '/register'])['reviews']['pin_map'];
-        self::assertSame([[0.2, 0.8]], $m['points']);
     }
 
     public function testレビューがなければ空で返す(): void
@@ -230,8 +224,6 @@ final class InsightsServiceTest extends ReviewTestCase
         $r = $this->insights()->show('a', $this->author, ['days' => 'all'])['reviews'];
         self::assertSame(0, $r['submitted']);
         self::assertNull($r['median_duration_sec']);
-        self::assertNull($r['pin_map']);
         self::assertSame([], $r['daily']);
-        self::assertSame([], $r['timing']);
     }
 }
