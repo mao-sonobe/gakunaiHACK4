@@ -1,7 +1,9 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { Avatar } from "../src/components/Avatar";
+import { AffiliationSection } from "../src/pages/mypage/AffiliationSection";
 import { guestMe, mockFetch, renderAt, sampleUser } from "./helpers";
 
 describe("学内の認証とOB・OGの申請", () => {
@@ -37,6 +39,37 @@ describe("学内の認証とOB・OGの申請", () => {
       alumni_name: "佐藤 花子",
       graduation_year: 2024,
     });
+  });
+
+  it("承認待ちの人には、大学のGoogleアカウントで認証するボタンも出す（Googleの設定があるときだけ）", async () => {
+    for (const google of [true, false]) {
+      mockFetch({
+        "GET /auth/me": () => ({
+          status: 200,
+          body: { data: { user: { ...sampleUser, affiliation: "pending" }, csrf_token: "t" } },
+        }),
+        "GET /me/alumni-application": () => ({ status: 200, body: { data: null } }),
+        "GET /auth/providers": () => ({ status: 200, body: { data: { google, github: false } } }),
+      });
+      const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+      const { unmount } = render(
+        <QueryClientProvider client={client}>
+          <AffiliationSection />
+        </QueryClientProvider>,
+      );
+      expect(await screen.findByText("まだ認証されていません")).toBeInTheDocument();
+      if (google) {
+        expect(
+          await screen.findByRole("link", { name: "大学のGoogleアカウントで認証する" }),
+        ).toHaveAttribute("href", "/api/auth/google/start?return_to=%2Fmypage");
+      } else {
+        await waitFor(() =>
+          expect(screen.getByLabelText(/大学のメールアドレス/)).toBeInTheDocument(),
+        );
+        expect(screen.queryByRole("link", { name: /Googleアカウントで認証/ })).toBeNull();
+      }
+      unmount();
+    }
   });
 
   it("縁取りは読み上げ用の名前でも分かる。承認待ちには付けない", () => {
