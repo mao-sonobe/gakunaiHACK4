@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type PointerEvent } from "react";
+import { Link } from "react-router-dom";
 import { Icon } from "../../components/Icon";
 
 /**
@@ -13,6 +14,9 @@ const MARGIN = 12;
 /** これより動いたら、押したのではなく引いたとみなす */
 const DRAG_PX = 8;
 const LONG_PRESS_MS = 500;
+/** 付箋モードのあいだ、ボタンの上（上の端に近いときは下）に出す送るボタンの大きさと間 */
+const SEND_SIZE = 48;
+const SEND_GAP = 12;
 
 interface Place {
   side: "left" | "right";
@@ -49,9 +53,11 @@ interface Props {
   active: boolean;
   onPress: () => void;
   onLongPress: () => void;
+  /** 付箋を見直して送る画面（S-09）。付箋モードのあいだ、ボタンの上に紙飛行機の丸を出す */
+  sendTo: string;
 }
 
-export function FloatingNote({ count, active, onPress, onLongPress }: Props) {
+export function FloatingNote({ count, active, onPress, onLongPress, sendTo }: Props) {
   const [place, setPlace] = useState<Place>(loadPlace);
   // 引いているあいだの位置（画面の左上からのpx）
   const [drag, setDrag] = useState<{ x: number; y: number } | null>(null);
@@ -137,45 +143,73 @@ export function FloatingNote({ count, active, onPress, onLongPress }: Props) {
         top: `calc(${MARGIN}px + (100dvh - ${SIZE + MARGIN * 2}px) * ${place.y})`,
       };
 
+  // 送るボタンは、付箋のボタンの上に出す。上の端に近いときは下に出す
+  const sendBelow = place.y < 0.15;
+  const sendOffset = sendBelow ? SIZE + SEND_GAP : -(SEND_SIZE + SEND_GAP);
+  const sendStyle = {
+    [place.side]: MARGIN + (SIZE - SEND_SIZE) / 2,
+    top: `calc(${MARGIN}px + (100dvh - ${SIZE + MARGIN * 2}px) * ${place.y} + ${sendOffset}px)`,
+    width: SEND_SIZE,
+    height: SEND_SIZE,
+  };
+
   return (
-    <button
-      type="button"
-      aria-label={active ? "付箋モードをやめる" : `付箋を貼る（いま${count}枚）`}
-      aria-pressed={active}
-      title="押すと付箋を貼れます。長く押すとメニュー。引くと動かせます"
-      onPointerDown={onPointerDown}
-      onPointerMove={onPointerMove}
-      onPointerUp={onPointerUp}
-      onPointerCancel={onPointerUp}
-      onContextMenu={(e) => {
-        // 長押しで出るブラウザのメニューを止め、こちらのメニューを出す
-        e.preventDefault();
-        if (!longPressed.current) {
-          longPressed.current = true;
-          onLongPress();
-        }
-      }}
-      onClick={(e) => {
-        // キーボードで押したとき（detailが0）は、そのまま押したことにする
-        if (e.detail === 0) {
-          onPress();
-          return;
-        }
-        // 引いたあと、長く押したあとの離しは押したことにしない
-        if (dragged.current || longPressed.current) return;
-        onPress();
-      }}
-      style={{ ...style, width: SIZE, height: SIZE, touchAction: "none" }}
-      className={`fixed z-10 flex select-none items-center justify-center rounded-full shadow-lg ring-1 ring-black/10 transition-colors ${
-        active ? "bg-ink text-white" : "bg-note text-ink"
-      } ${drag ? "" : "transition-[left,right,top]"}`}
-    >
-      <Icon name={active ? "close" : "note"} size={24} />
-      {count > 0 && !active && (
-        <span className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-ink px-1 text-[11px] font-bold leading-none text-white ring-2 ring-white">
-          {count}
-        </span>
+    <>
+      {active && !drag && (
+        <Link
+          to={sendTo}
+          aria-label={`付箋${count}枚を見直して送る`}
+          title="見直して送る"
+          style={sendStyle}
+          className="fixed z-10 flex items-center justify-center rounded-full bg-brand text-white shadow-lg ring-1 ring-black/10 hover:bg-brand-dark"
+        >
+          <Icon name="send" size={20} />
+          {count > 0 && (
+            <span className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-note px-1 text-[11px] font-bold leading-none text-ink ring-2 ring-white">
+              {count}
+            </span>
+          )}
+        </Link>
       )}
-    </button>
+      <button
+        type="button"
+        aria-label={active ? "付箋モードをやめる" : `付箋を貼る（いま${count}枚）`}
+        aria-pressed={active}
+        title="押すと付箋を貼れます。長く押すとメニュー。引くと動かせます"
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={onPointerUp}
+        onPointerCancel={onPointerUp}
+        onContextMenu={(e) => {
+          // 長押しで出るブラウザのメニューを止め、こちらのメニューを出す
+          e.preventDefault();
+          if (!longPressed.current) {
+            longPressed.current = true;
+            onLongPress();
+          }
+        }}
+        onClick={(e) => {
+          // キーボードで押したとき（detailが0）は、そのまま押したことにする
+          if (e.detail === 0) {
+            onPress();
+            return;
+          }
+          // 引いたあと、長く押したあとの離しは押したことにしない
+          if (dragged.current || longPressed.current) return;
+          onPress();
+        }}
+        style={{ ...style, width: SIZE, height: SIZE, touchAction: "none" }}
+        className={`fixed z-10 flex select-none items-center justify-center rounded-full shadow-lg ring-1 ring-black/10 transition-colors ${
+          active ? "bg-ink text-white" : "bg-note text-ink"
+        } ${drag ? "" : "transition-[left,right,top]"}`}
+      >
+        <Icon name={active ? "close" : "note"} size={24} />
+        {count > 0 && !active && (
+          <span className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-ink px-1 text-[11px] font-bold leading-none text-white ring-2 ring-white">
+            {count}
+          </span>
+        )}
+      </button>
+    </>
   );
 }
