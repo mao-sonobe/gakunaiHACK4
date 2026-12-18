@@ -60,6 +60,12 @@
 | POST | `/auth/password/forgot` | なし | 再設定メールを送る |
 | POST | `/auth/password/reset` | なし | パスワードを再設定 |
 | PATCH | `/me` | 要 | プロフィールの更新 |
+| POST | `/me/email` | 要 | メールアドレスの変更を頼む。新しいアドレスに確認のメールを送る |
+| POST | `/email-change/confirm` | 要 | 確認のトークンでメールアドレスを変える |
+| POST | `/me/password` | 要 | パスワードを変える（まだ決めていない人は決める） |
+| POST | `/me/avatar` | 要 | プロフィール画像を変える |
+| DELETE | `/me/avatar` | 要 | プロフィール画像を外す |
+| GET | `/files/avatars/{userId}.jpg` | なし | プロフィール画像 |
 | GET | `/tags` | なし | 技術タグ一覧 |
 | GET | `/projects` | 任意 | 作品一覧 |
 | POST | `/projects` | 要 | 作品の登録 |
@@ -169,6 +175,30 @@ S-05の画面が使う形です。
   - 成功：200。トークンを使用済みにし（その人に前に送ったリンクも使えなくする）、その人のほかのログイン中のセッションとMCPのトークンを切る。ログインはさせない（画面がログインへ案内する）
   - パスワードが規則に合わない：422、`fields.password`
   - トークンが見つからない、期限切れ、使用済み：422、`fields.token`（画面は「メールを送り直す」を出す）
+
+### アカウント情報（POST /me/email、POST /email-change/confirm、POST /me/password、POST・DELETE /me/avatar）
+
+S-22の画面が使う形です。表示名は今までどおり`PATCH /me`（`display_name`、1〜50字）で変えます。
+
+`/auth/me`などで返す自分のユーザーには、`email`、`password_set`（自分でパスワードを決めたか）、`avatar_url`（なければ`null`）を付けます。ほかの人を返すところ（レビューを書いた人、チームのメンバーなど）には`avatar_url`だけを付け、メールアドレスは付けません。
+
+**本人の確かめ直し**：メールアドレスとパスワードを変えるときは、`current_password`（今のパスワード）を送ってもらいます。パスワードを決めていない人（`password_set`が`false`）は、送らない代わりに、ログインしてから`config.php`の`limits.reauth_window_sec`（10分）以内であることを確かめます。過ぎていれば403（`reauth_required`）で、画面はもう一度ログインするよう案内します。今のパスワードが違うときは422（`fields.current_password`）で、ログインの失敗と同じ回数に数えます（[08_business_rules.md](08_business_rules.md)の5章）。
+
+- `POST /me/email`：`{ "email": "...", "current_password": "..." }`
+  - 成功：202。新しいアドレスに`/email-change/confirm?token=<トークン>`へのリンクを送る。トークンは1時間使える。`{ "data": { "email": "...", "expires_at": "..." } }`
+  - メールの形でない、今と同じ：422、`fields.email`。ほかのアカウントが使っている：422、`fields.email`（「このメールアドレスはほかのアカウントで使われています」）
+  - 1人1時間に3回まで（`limits.email_change_max`、`limits.email_change_window_sec`）。超えたら429
+- `POST /email-change/confirm`：`{ "token": "..." }`。頼んだ本人がログインしているときだけ使える（ほかの人なら404）
+  - 成功：200で自分のユーザー。前のアドレスに「メールアドレスが（新しいアドレスの一部を伏せたもの）に変わりました。心当たりがなければ運営に知らせてください」と送る
+  - 期限切れ、使用済み：400（`invalid_token`）。その間にほかの人がそのアドレスで登録していたら409
+- `POST /me/password`：`{ "current_password": "...", "password": "..." }`
+  - 成功：200。`auth_version`を増やしてほかのログイン中のセッションとMCPのトークンを切り、今のセッションは作り直して続ける。`password_set`を`true`にする
+  - 新しいパスワードが規則に合わない：422、`fields.password`（登録と同じ規則。`limits.password_min`以上で、よく使われるパスワードでない）
+- `POST /me/avatar`：`multipart/form-data`の`image`。画面が正方形に切り抜き、256pxのJPEGに縮めてから送る
+  - サーバーが受け取るのはJPEGかPNGで、`limits.avatar_upload_max_bytes`（1MB）まで。GDで読み直して256×256のJPEGで保存するので、元の画像のメタデータは残らない
+  - 1人1時間に10回まで（`limits.avatar_per_hour`）。成功：200で`{ "data": { "avatar_url": "/api/files/avatars/12.jpg?v=1765950000" } }`
+- `DELETE /me/avatar`：画像を消して`avatar_path`を空にする。204
+- `GET /files/avatars/{userId}.jpg`：だれでも開ける（レビューを書いた人の丸として、ログインしていない人にも出すため）。退会した人と画像のない人は404
 
 ### GET /projects
 
@@ -480,7 +510,7 @@ S-01の帯とS-09の提出後に出す、レビューを待っている作品で
 
 - `GET /admin/users?q=&affiliation=pending&page=1`：表示名かメールアドレスの部分一致。50件ずつ、新しい順。`meta`に`total`、`page`、`per_page`
   - 1件：`id`、`email`、`display_name`、`role`、`affiliation`、`email_verified`、`project_count`、`review_count`（提出済み）、`last_login_at`、`created_at`
-- `PATCH /admin/users/{id}`：`{ "role": "admin" }`、`{ "affiliation": "campus" }`（承認待ちの人を学内やOB・OGにする）
+- `PATCH /admin/users/{id}`：`{ "role": "admin" }`、`{ "affiliation": "campus" }`（承認待ちの人を学内やOB・OGにする）、`{ "avatar": null }`（ふさわしくないプロフィール画像を外す。`audit_logs`に`admin.avatar_remove`）
   - 自分の運営の権限は外せない（409）。運営が0人になる変更も409
 - `GET /admin/projects?q=&visibility=public&page=1`：作品名かslugの部分一致。1件：`id`、`slug`、`title`、`visibility`、`review_count`、`widget_connected`、`members`（表示名を「、」でつないだもの）、`last_activity_at`、`created_at`
 - `PATCH /admin/projects/{id}`：`{ "visibility": "private" }`で非公開、`"public"`で戻す

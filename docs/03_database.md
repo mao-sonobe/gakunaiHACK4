@@ -42,6 +42,7 @@ erDiagram
   users ||--o{ mcp_tokens : ""
   users ||--o{ user_identities : ""
   users ||--o{ mcp_grants : ""
+  users ||--o{ email_changes : ""
   oauth_clients ||--o{ mcp_grants : ""
   events ||--o{ event_entries : ""
   projects ||--o{ event_entries : ""
@@ -91,6 +92,7 @@ erDiagram
 | | `jobs` | 定期処理の最終実行時刻 |
 | | `rate_limits` | 回数制限のカウンター |
 | | `audit_logs` | 運営の操作記録 |
+| | `email_changes` | メールアドレスの変更の確認のトークン（3.23） |
 
 ## 3. テーブル定義
 
@@ -109,6 +111,9 @@ erDiagram
 | grade | TINYINT U | YES | NULL | 学年（任意） |
 | bio | VARCHAR(300) | YES | NULL | 自己紹介 |
 | email_verified_at | DT(3) | YES | NULL | メール確認日時 |
+| password_set | TINYINT(1) | NO | 1 | 自分でパスワードを決めたか。GoogleやGitHubだけで登録した人は0（`password_hash`には使われない乱数が入っている）。S-22でパスワードを決めたら1 |
+| avatar_path | VARCHAR(255) | YES | NULL | プロフィール画像。`storage/uploads/`からの相対パス（`avatars/12.jpg`）。なければ頭文字の丸を出す |
+| avatar_updated_at | DT(3) | YES | NULL | プロフィール画像を変えた日時。画像のURLの`?v=`に使う（変えたらすぐ新しい画像が出るように） |
 | notify_email | TINYINT(1) | NO | 1 | メール通知を受け取るか |
 | last_login_at | DT(3) | YES | NULL | |
 | deleted_at | DT(3) | YES | NULL | 退会日時（論理削除） |
@@ -497,6 +502,24 @@ IPアドレスとユーザーエージェントの生の値は保存しません
 `UNIQUE(token_hash)`、`INDEX(user_id)`
 
 再設定すると、`users.auth_version`を増やしてほかのログイン中のセッションを切り、MCPのトークンも止めます（3.1）。メールのリンクを開けたので、`email_verified_at`が空なら埋めます。
+
+### 3.23 email_changes
+
+メールアドレスの変更（S-22、[04_api.md](04_api.md)の`POST /me/email`、`POST /email-change/confirm`）の確認のトークンです。新しいアドレスに届いたリンクを開くまで、`users.email`は変えません。
+
+| カラム | 型 | 説明 |
+| --- | --- | --- |
+| id | BIGINT U | |
+| user_id | BIGINT U | 変える人 |
+| new_email | VARCHAR(255) | 新しいアドレス（小文字にして保存） |
+| token_hash | CHAR(64) | トークンのSHA-256 |
+| expires_at | DT(3) | 使える期限。送ってから`config.php`の`limits.email_change_valid_min`（60分）後 |
+| used_at | DT(3) NULL | 使った日時。新しく頼んだら、その人の使っていない行をすべて埋める（前に送ったリンクを使えなくする） |
+| created_at | DT(3) | |
+
+`UNIQUE(token_hash)`、`INDEX(user_id)`
+
+変えたら`users.email`を新しいアドレスにし、`email_verified_at`を埋めます。その人の使っていない`password_resets`も使えなくします（前のアドレスに届いた再設定のリンクで入られないように）。所属（`affiliation`）は変えません。学内かどうかは、大学のメールの確認（3.22）で決めます。
 
 ## 4. マイグレーション
 

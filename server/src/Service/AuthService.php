@@ -15,6 +15,8 @@ final class AuthService
 {
     private const USER_KEY = 'user_id';
     private const VERSION_KEY = 'auth_version';
+    /** ログインした時刻（UNIX秒）。パスワードのない人の本人の確かめ直しに使う（docs/04_api.mdのアカウント情報） */
+    private const LOGIN_AT_KEY = 'login_at';
     /** users.display_nameの列の長さ（VARCHAR(50)）。設定がこれより大きくても、保存できない長さは通さない */
     private const DISPLAY_NAME_COLUMN = 50;
 
@@ -187,11 +189,30 @@ final class AuthService
         return $this->requireUser($userId);
     }
 
+    /** ログインしてから$seconds秒のうちか（パスワードのない人が、メールアドレスやパスワードを変えるとき） */
+    public function loggedInWithin(int $seconds): bool
+    {
+        $at = $this->session->get(self::LOGIN_AT_KEY);
+        return is_int($at) && $this->clock->now()->getTimestamp() - $at <= $seconds;
+    }
+
+    /**
+     * パスワードを変えて auth_version が増えたあと、今のセッションだけは続ける。
+     * IDを作り直し、新しい auth_version を覚える。ログインした時刻は変えない
+     */
+    public function keepSessionAfterReset(int $userId): void
+    {
+        $loginAt = $this->session->get(self::LOGIN_AT_KEY);
+        $this->startSession($userId);
+        $this->session->set(self::LOGIN_AT_KEY, $loginAt);
+    }
+
     private function startSession(int $userId): void
     {
         $this->session->regenerate();
         $this->session->set(self::USER_KEY, $userId);
         $this->session->set(self::VERSION_KEY, (int)$this->requireUser($userId)['auth_version']);
+        $this->session->set(self::LOGIN_AT_KEY, $this->clock->now()->getTimestamp());
         // ログイン前のCSRFトークンは使わせない
         $this->session->set('csrf_token', null);
     }

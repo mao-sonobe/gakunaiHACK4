@@ -23,6 +23,7 @@ use Fbp\Controller\AdminManageController;
 use Fbp\Controller\ReportController;
 use Fbp\Controller\FeedbackController;
 use Fbp\Controller\ExternalLoginController;
+use Fbp\Controller\AccountController;
 use Fbp\Controller\McpController;
 use Fbp\Controller\McpOAuthController;
 use Fbp\Controller\WidgetSettingsController;
@@ -47,6 +48,7 @@ use Fbp\OAuth\ProviderFactory;
 use Fbp\OAuth\StreamHttpClient;
 use Fbp\Repository\DashboardRepository;
 use Fbp\Repository\ExportRepository;
+use Fbp\Repository\EmailChangeRepository;
 use Fbp\Repository\InviteRepository;
 use Fbp\Repository\PasswordResetRepository;
 use Fbp\Repository\ProjectRepository;
@@ -85,6 +87,7 @@ use Fbp\Service\ReportService;
 use Fbp\Service\FeedbackService;
 use Fbp\Service\ExternalLoginService;
 use Fbp\Service\McpOAuthService;
+use Fbp\Service\AccountService;
 use Fbp\Service\McpServer;
 use Fbp\Service\McpTokenService;
 use Fbp\Service\WidgetSettingsService;
@@ -185,6 +188,18 @@ try {
         $config,
         $clock,
     ));
+    $accountController = new AccountController(new AccountService(
+        new UserRepository($pdo),
+        new EmailChangeRepository($pdo),
+        new PasswordResetRepository($pdo),
+        $auth,
+        $passwordPolicy,
+        new RateLimiter(new RateLimitRepository($pdo), $clock),
+        $mailer,
+        $config,
+        $clock,
+        $root . '/storage/uploads',
+    ), $auth);
     $notificationService = new NotificationService(new NotificationRepository($pdo), $mailer, $config, $clock);
     $affiliationService = new AffiliationService(
         new AffiliationRepository($pdo),
@@ -375,6 +390,12 @@ try {
     $router->add('GET', '/notifications', [$notificationController, 'index']);
     $router->add('POST', '/notifications/read', [$notificationController, 'read']);
     $router->add('PATCH', '/me', [$notificationController, 'updateMe']);
+    $router->add('POST', '/me/email', [$accountController, 'requestEmailChange']);
+    $router->add('POST', '/email-change/confirm', [$accountController, 'confirmEmailChange']);
+    $router->add('POST', '/me/password', [$accountController, 'changePassword']);
+    $router->add('POST', '/me/avatar', [$accountController, 'uploadAvatar']);
+    $router->add('DELETE', '/me/avatar', [$accountController, 'removeAvatar']);
+    $router->add('GET', '/files/avatars/{name}', [$accountController, 'avatarFile']);
     $router->add('POST', '/projects/{slug}/review-sessions', [$widgetController, 'startSession']);
     $router->add('POST', '/reviews/{id}/pins', [$widgetController, 'createOverlayPin']);
     $router->add('PUT', '/reviews/{id}/pins/order', [$widgetController, 'reorderPins']);

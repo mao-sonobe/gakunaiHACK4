@@ -35,6 +35,8 @@ export const sampleUser = {
   affiliation: "campus",
   grade: null,
   email_verified: false,
+  password_set: true,
+  avatar_url: null as string | null,
 };
 
 /** strict は、npm run dev と同じく StrictMode で包む */

@@ -80,6 +80,11 @@ describe("S-12 マイページ", () => {
       "href",
       "/projects/ofukuro/dashboard",
     );
+    // 作品の並びの最後に、点線の枠の「作品を追加」を置く
+    const add = within(projects).getByRole("link", { name: "作品を追加" });
+    expect(add).toHaveAttribute("href", "/projects/new");
+    const items = within(projects).getAllByRole("listitem");
+    expect(items[items.length - 1]).toContainElement(add);
 
     const reviews = screen.getByRole("region", { name: "自分が書いたレビュー" });
     expect(
@@ -88,6 +93,29 @@ describe("S-12 マイページ", () => {
     expect(within(reviews).getByText("作者の対応：対応した")).toBeInTheDocument();
     expect(within(reviews).getByText("更新につながった")).toBeInTheDocument();
     expect(within(reviews).getByText("下書き")).toBeInTheDocument();
+  });
+});
+
+describe("S-12 マイページ：作品がまだないとき", () => {
+  it("作品を追加の枠だけを出し、まだ作品がないことを添える", async () => {
+    mockFetch({
+      "GET /auth/me": loggedIn,
+      "GET /notifications": () => ({ status: 200, body: { data: [], meta: { unread_count: 0 } } }),
+      "GET /me/unlock-status": () => ({ status: 200, body: { data: [] } }),
+      "GET /me/reviews": () => ({
+        status: 200,
+        body: {
+          data: [],
+          meta: { written: 0, helpful: 0, led_to_update: 0, improved_projects: 0 },
+        },
+      }),
+    });
+    renderAt("/mypage");
+    const projects = await screen.findByRole("region", { name: "自分の作品" });
+    const add = await within(projects).findByRole("link", { name: /作品を追加/ });
+    expect(add).toHaveAttribute("href", "/projects/new");
+    expect(add).toHaveTextContent("まだ作品がありません");
+    expect(within(projects).getAllByRole("listitem")).toHaveLength(1);
   });
 });
 

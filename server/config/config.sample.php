@@ -54,6 +54,16 @@ return [
         'password_reset_window_sec' => 3600,
         'password_reset_valid_min' => 60,
         'password_min' => 10,
+        // アカウント情報（S-22）：メールアドレスの変更は1人この秒数のうちこの回数まで、リンクはこの分数だけ使える
+        'email_change_max' => 3,
+        'email_change_window_sec' => 3600,
+        'email_change_valid_min' => 60,
+        // パスワードのない人（GoogleやGitHubだけ）がメールアドレスやパスワードを変えられるのは、ログインしてからこの秒数のうち
+        'reauth_window_sec' => 600,
+        // プロフィール画像：受け取る大きさの上限、1人1時間に変えられる回数、保存する縦横の画素数
+        'avatar_upload_max_bytes' => 1024 * 1024,
+        'avatar_per_hour' => 10,
+        'avatar_size' => 256,
         // DBの列（VARCHAR(50)）に合わせる。これより大きくしても50字までになる
         'display_name_max' => 50,
         'bio_max' => 300,
