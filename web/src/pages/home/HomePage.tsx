@@ -2,31 +2,43 @@ import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { Avatar } from "../../components/Avatar";
 import { Button } from "../../components/Button";
+import { Dropdown } from "../../components/Dropdown";
 import { Icon } from "../../components/Icon";
 import { ProjectCard } from "../../components/ProjectCard";
 import { useMe } from "../../features/auth/useAuth";
 import { useProjects, useSearchSuggestions } from "../../features/projects/useProjects";
+import type { OriginType } from "../../api/types";
+import { originLabels } from "../../lib/labels";
 import { pastelFor } from "../../lib/pastel";
 import { relativeTime } from "../../lib/time";
+
+const ORIGINS = Object.keys(originLabels) as OriginType[];
+const filterButton =
+  "inline-flex h-11 shrink-0 items-center gap-2 whitespace-nowrap rounded-[22px] border border-gray-300 bg-white px-3.5 text-sm hover:border-ink sm:h-[41px]";
+const option = "flex min-h-11 items-center gap-2 rounded px-2 text-sm hover:bg-gray-100";
 
 /** S-01 トップ（作品一覧）。FigmaのA1「作品一覧：3つに分けて、おすすめ順」 */
 export function HomePage() {
   const [params, setParams] = useSearchParams();
   const q = params.get("q") ?? "";
   const userId = params.get("user") ?? "";
+  const originParam = params.get("origin") as OriginType | null;
+  const origin = originParam && ORIGINS.includes(originParam) ? originParam : null;
   const { data: me } = useMe();
-  const projects = useProjects({ sort: "recommended", q, user: userId });
+  const projects = useProjects({ sort: "recommended", q, user: userId, origin });
   const list = projects.data?.pages.flatMap((p) => p.items);
-  const filtered = q !== "" || userId !== "";
+  const filtered = q !== "" || userId !== "" || origin !== null;
   // 選んだ人の名前は、その人の作品のメンバーから取る（URLには名前を入れない）
   const userName = userId
     ? list?.flatMap((p) => p.members).find((m) => m.id === userId)?.display_name
     : undefined;
 
-  const update = (next: { q?: string; user?: string }) => {
+  // 出どころの絞り込みは、検索やアカウントを選んでも残す。「絞り込みを外す」ですべて外す
+  const update = (next: { q?: string; user?: string; origin?: OriginType | null }) => {
     const p = new URLSearchParams();
     if (next.q) p.set("q", next.q);
     if (next.user) p.set("user", next.user);
+    if (next.origin) p.set("origin", next.origin);
     setParams(p, { replace: true });
   };
 
@@ -34,18 +46,54 @@ export function HomePage() {
     <section aria-label="作品" className="flex flex-col gap-[29px] sm:pt-[9px]">
       <h1 className="sr-only">作品の一覧</h1>
       <div className="flex items-end justify-between gap-4 border-b border-gray-200 pb-[9px] sm:pb-0">
-        <SearchBox key={q} initial={q} onSubmit={(text) => update({ q: text })} />
-        {list && !projects.hasNextPage && (
-          <span className="hidden whitespace-nowrap pb-[13px] text-sm text-gray-600 sm:inline">
-            {list.length}件
-          </span>
-        )}
+        <SearchBox key={q} initial={q} onSubmit={(text) => update({ q: text, origin })} />
+        <div className="flex items-center gap-3 pb-[9px]">
+          <Dropdown
+            align="right"
+            button={
+              <>
+                絞り込み
+                {/* スマートフォンでは幅が足りないので、選んだものは下の行にだけ出す */}
+                {origin && <span className="hidden sm:inline">（{originLabels[origin]}）</span>}
+                <Icon name="chevronDown" size={13} />
+              </>
+            }
+            buttonClassName={filterButton}
+          >
+            <fieldset className="w-48">
+              <legend className="sr-only">出どころで絞り込む</legend>
+              {[null, ...ORIGINS].map((o) => (
+                <label key={o ?? "all"} className={option}>
+                  <input
+                    type="radio"
+                    name="origin"
+                    className="h-4 w-4 accent-ink"
+                    checked={origin === o}
+                    onChange={() => update({ q, user: userId, origin: o })}
+                  />
+                  {o ? originLabels[o] : "すべて"}
+                </label>
+              ))}
+            </fieldset>
+          </Dropdown>
+          {list && !projects.hasNextPage && (
+            <span className="hidden whitespace-nowrap text-sm text-gray-600 sm:inline">
+              {list.length}件
+            </span>
+          )}
+        </div>
       </div>
 
       {filtered ? (
         <div className="-mt-2 flex flex-wrap items-center gap-3 text-sm">
           <span className="font-bold">
-            {userId ? `${userName ?? "選んだ人"}さんの作品` : `「${q}」を含む作品`}
+            {`${[
+              origin && originLabels[origin],
+              userId && `${userName ?? "選んだ人"}さん`,
+              q && `「${q}」を含む`,
+            ]
+              .filter(Boolean)
+              .join("、")}${q ? "" : "の"}作品`}
           </span>
           <button type="button" className="link min-h-11" onClick={() => update({})}>
             絞り込みを外す

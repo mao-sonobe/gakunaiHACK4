@@ -82,9 +82,31 @@ describe("S-01 作品一覧", () => {
     expect(within(card).getByText("まお")).toBeInTheDocument();
     expect(screen.getByText("レビューをもとに直しています")).toBeInTheDocument();
     expect(screen.getByText("2件")).toBeInTheDocument();
-    // 並び替え、技術タグ、出どころは置かない
+    // 並び替えと技術タグの絞り込みは置かない
     expect(screen.queryByRole("button", { name: "新着" })).not.toBeInTheDocument();
     expect(screen.queryByText("技術タグ")).not.toBeInTheDocument();
+  });
+
+  it("「絞り込み」で出どころを選ぶと、その作品だけにして、外せる", async () => {
+    const calls = mockFetch({
+      "GET /auth/me": guestMe,
+      "GET /projects?sort=recommended": () => ({ status: 200, body: { data: [summary] } }),
+      "GET /projects?sort=recommended&origin=class": () => ({ status: 200, body: { data: [] } }),
+    });
+    const router = renderAt("/");
+    await screen.findByRole("link", { name: "おふくろの味" });
+    await userEvent.click(screen.getByRole("button", { name: /^絞り込み/ }));
+    await userEvent.click(screen.getByRole("radio", { name: "授業課題" }));
+
+    expect(await screen.findByText("この条件に合う作品はありません。")).toBeInTheDocument();
+    expect(router.state.location.search).toBe("?origin=class");
+    expect(calls.map((c) => c.key)).toContain("GET /projects?sort=recommended&origin=class");
+    expect(screen.getByText("授業課題の作品")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /絞り込み\s*（授業課題）/ })).toBeInTheDocument();
+
+    await userEvent.click(screen.getAllByRole("button", { name: "絞り込みを外す" })[0]);
+    expect(await screen.findByRole("link", { name: "おふくろの味" })).toBeInTheDocument();
+    expect(router.state.location.search).toBe("");
   });
 
   it("打つとアカウントと作品の候補を出し、アカウントを選ぶとその人の作品だけにする", async () => {
@@ -325,9 +347,7 @@ describe("S-06 作品の登録", () => {
       origin_label: "",
       visibility: "public",
     });
-    expect(Object.keys(e).sort()).toEqual(
-      ["deploy_url", "repo_url", "summary", "tag_ids", "title"].sort(),
-    );
+    expect(Object.keys(e).sort()).toEqual(["deploy_url", "repo_url", "summary", "title"].sort());
   });
 
   it("登録できたらウィジェットの設定へ移る。サーバーの入力エラーは項目の下に出す", async () => {
