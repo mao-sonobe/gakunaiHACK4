@@ -61,12 +61,13 @@ export function Avatar({
     .join("、");
   const frame =
     affiliation === "alumni" ? "avatar-alumni" : affiliation === "campus" ? "avatar-campus" : "";
+  // h-fit：横に並べたとき、隣の高さに合わせて縁だけ縦に伸びないようにする
   return (
     <span
       role="img"
       aria-label={label}
       title={label}
-      className={`avatar-frame inline-flex shrink-0 rounded-full ${frame} ${popular ? "avatar-popular" : ""}`}
+      className={`avatar-frame inline-flex h-fit shrink-0 rounded-full ${frame} ${popular ? "avatar-popular" : ""}`}
     >
       {face}
     </span>
