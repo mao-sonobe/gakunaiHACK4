@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type MouseEvent } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Link, useNavigate } from "react-router-dom";
 import type { MyReview } from "../../api/types";
@@ -11,7 +11,7 @@ import { ServiceName } from "../../app/Header";
 import { openMiniWindow } from "../../features/overlay/miniWindow";
 import { useOverlayPins } from "../../features/overlay/useOverlayPins";
 import { useWorkTab, type Frame } from "../../features/overlay/useWorkTab";
-import { PinList } from "../../features/reviews/PinList";
+import { PIN_DRAG_TYPE, PinList } from "../../features/reviews/PinList";
 import { StickyComposer } from "../../features/reviews/StickyComposer";
 import { formMessage } from "../../lib/errors";
 import { SendMark, sendClass } from "./TryPage";
@@ -156,7 +156,7 @@ function MiniWindow({ win, review, work, blocked, onFinish }: MiniWindowProps) {
   const pins = review.pins ?? [];
   const p = review.project;
   const tab = useWorkTab();
-  const { add } = useOverlayPins(review.id);
+  const { add, relocate } = useOverlayPins(review.id);
   const video = useRef<HTMLVideoElement>(null);
   // 開いた作品のタブ。こちらのプログラムで開いたタブなので、戻るときに閉じられる
   const workTab = useRef<Window | null>(work);
@@ -210,22 +210,85 @@ function MiniWindow({ win, review, work, blocked, onFinish }: MiniWindowProps) {
     onFinish();
   };
 
-  const onPick = async (e: MouseEvent<HTMLButtonElement>) => {
+  // 付箋をつまんで引っぱっているあいだの場所。smallは点に縮んだあと
+  const [drag, setDrag] = useState<{ x: number; y: number; small: boolean } | null>(null);
+  const [reset, setReset] = useState(0);
+  const drop = useRef<HTMLDivElement>(null);
+
+  /** 貼った付箋を、作品の画面の落とした場所に貼り直す */
+  const moveHere = async (id: string, x: number, y: number) => {
     const el = video.current;
-    if (!el) return;
-    const box = el.getBoundingClientRect();
-    // キーボードで押したとき（detailが0）は、場所がないので中央にする
-    const keyboard = e.detail === 0 || box.width === 0 || box.height === 0;
-    const rx = keyboard ? 0.5 : (e.clientX - box.left) / box.width;
-    const ry = keyboard ? 0.5 : (e.clientY - box.top) / box.height;
+    const box = drop.current?.getBoundingClientRect();
+    const pin = pins.find((p) => p.id === id);
+    if (!el || !box || !pin) return;
+    const rx = (x - box.left) / box.width;
+    const ry = (y - box.top) / box.height;
+    if (rx < 0 || rx > 1 || ry < 0 || ry > 1) return;
     const frame = await tab.freeze(el);
-    setDraft({
-      spot: {
-        x: Math.round(Math.min(1, Math.max(0, rx)) * frame.width),
-        y: Math.round(Math.min(1, Math.max(0, ry)) * frame.height),
-        frame,
-      },
-    });
+    try {
+      await relocate.mutateAsync({
+        from: id,
+        ids: pins.map((p) => p.id),
+        comment: pin.comment,
+        page_xy: [Math.round(rx * frame.width), Math.round(ry * frame.height)],
+        viewport: [frame.width, frame.height],
+        shot: frame.shot ?? null,
+      });
+    } catch {
+      // 失敗しても、元の付箋はそのまま残る
+    } finally {
+      if (frame.url) URL.revokeObjectURL(frame.url);
+    }
+  };
+
+  /** 書いた付箋をつまんだ。引っぱると点に縮み、作品の画面の上で離すとそこに貼る */
+  const startDrag = (
+    comment: string,
+    e: { clientX: number; clientY: number; view: Window | null },
+  ) => {
+    // 小窓は別の窓なので、その窓で動きを追う
+    const w = e.view ?? window;
+    const start = { x: e.clientX, y: e.clientY, moved: false };
+    const move = (ev: PointerEvent) => {
+      const far = Math.hypot(ev.clientX - start.x, ev.clientY - start.y);
+      if (!start.moved && far < 8) return;
+      if (!start.moved) {
+        // 文字を選んでいる扱いにしない
+        w.getSelection()?.removeAllRanges();
+        (w.document.activeElement as HTMLElement | null)?.blur();
+      }
+      start.moved = true;
+      setDrag({ x: ev.clientX, y: ev.clientY, small: true });
+    };
+    const up = async (ev: PointerEvent) => {
+      w.removeEventListener("pointermove", move);
+      w.removeEventListener("pointerup", up);
+      w.removeEventListener("pointercancel", up);
+      setDrag(null);
+      const el = video.current;
+      const box = drop.current?.getBoundingClientRect();
+      if (!start.moved || ev.type !== "pointerup" || !el || !box) return;
+      const rx = (ev.clientX - box.left) / box.width;
+      const ry = (ev.clientY - box.top) / box.height;
+      if (rx < 0 || rx > 1 || ry < 0 || ry > 1) return;
+      const frame = await tab.freeze(el);
+      try {
+        await add.mutateAsync({
+          comment,
+          page_xy: [Math.round(rx * frame.width), Math.round(ry * frame.height)],
+          viewport: [frame.width, frame.height],
+          shot: frame.shot ?? null,
+        });
+        setReset((r) => r + 1);
+      } catch {
+        // エラーは付箋の下に出す
+      } finally {
+        if (frame.url) URL.revokeObjectURL(frame.url);
+      }
+    };
+    w.addEventListener("pointermove", move);
+    w.addEventListener("pointerup", up);
+    w.addEventListener("pointercancel", up);
   };
 
   return (
@@ -248,6 +311,16 @@ function MiniWindow({ win, review, work, blocked, onFinish }: MiniWindowProps) {
         {p && <span className="min-w-0 flex-1 truncate text-sm font-bold">{p.title}</span>}
       </div>
 
+      {drag && (
+        <span
+          aria-hidden="true"
+          className="pointer-events-none fixed z-50 -translate-x-1/2 -translate-y-full"
+          style={{ left: drag.x, top: drag.y }}
+        >
+          {/* つまんだら、付箋は作品の上に貼るときと同じ番号つきの印になる（カーソルくらいの大きさ） */}
+          <PlaceMark n={pins.length + 1} size={26} />
+        </span>
+      )}
       <div className="flex flex-1 flex-col gap-3 p-3">
         {spot ? (
           <div className="relative">
@@ -272,15 +345,25 @@ function MiniWindow({ win, review, work, blocked, onFinish }: MiniWindowProps) {
             </span>
           </div>
         ) : tab.stream ? (
-          !draft && (
-            <button
-              type="button"
-              aria-label="作品の画面。押すと、その場所に付箋を貼れます"
-              onClick={(e) => void onPick(e)}
-              className="cursor-crosshair overflow-hidden rounded border border-gray-200"
+          !spot && (
+            <div
+              ref={drop}
+              role="group"
+              aria-label="作品の画面。付箋をつまんでここに落とすと、その場所に貼れます"
+              // 貼った付箋をつまんで落とすと、その場所に貼り直す
+              onDragOver={(e) => {
+                if (e.dataTransfer.types.includes(PIN_DRAG_TYPE)) e.preventDefault();
+              }}
+              onDrop={(e) => {
+                const id = e.dataTransfer.getData(PIN_DRAG_TYPE);
+                if (!id) return;
+                e.preventDefault();
+                void moveHere(id, e.clientX, e.clientY);
+              }}
+              className="overflow-hidden rounded border border-gray-200"
             >
               <video ref={video} autoPlay muted playsInline className="block w-full" />
-            </button>
+            </div>
           )
         ) : (
           !draft &&
@@ -314,14 +397,27 @@ function MiniWindow({ win, review, work, blocked, onFinish }: MiniWindowProps) {
           ))
         )}
 
-        {draft && (
+        {pins.length > 0 && (
+          <PinList
+            reviewId={review.id}
+            pins={pins}
+            editable
+            compact
+            placeable={!!tab.stream && !spot}
+          />
+        )}
+        {
           <StickyComposer
-            key={pins.length}
+            key={`${pins.length}-${reset}`}
             className="self-center"
             n={pins.length + 1}
             busy={add.isPending}
             error={formMessage(add.error)}
-            onCancel={() => setDraft(null)}
+            onCancel={() => {
+              setDraft(null);
+              setReset((r) => r + 1);
+            }}
+            onDragOut={tab.stream && !spot ? startDrag : undefined}
             onSave={async (comment) => {
               await add.mutateAsync({
                 comment,
@@ -332,26 +428,12 @@ function MiniWindow({ win, review, work, blocked, onFinish }: MiniWindowProps) {
               setDraft(null);
             }}
           />
-        )}
+        }
 
         {(tab.error || add.data === false) && (
           <p role="status" className="text-hint text-gray-600">
             {add.data === false ? "付箋は貼れましたが、写真は送れませんでした" : tab.error}
           </p>
-        )}
-
-        {pins.length > 0 && <PinList reviewId={review.id} pins={pins} editable compact />}
-        {!draft && (
-          // 付箋の下の＋で、付箋を足す（場所を決めずに書く）
-          <button
-            type="button"
-            aria-label={tab.stream ? "場所を決めずに付箋を書く" : "付箋を書く"}
-            title="付箋を足す"
-            onClick={() => setDraft({ spot: null })}
-            className="flex h-11 items-center justify-center rounded-md border-2 border-dashed border-note text-ink hover:bg-note-light"
-          >
-            <Icon name="plus" size={20} />
-          </button>
         )}
 
         <div

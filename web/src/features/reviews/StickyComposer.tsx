@@ -12,13 +12,26 @@ interface Props {
   /** Escで閉じる */
   onCancel: () => void;
   className?: string;
+  /** 書いた付箋をつまんだとき。渡したときだけ、つまめる */
+  onDragOut?: (
+    comment: string,
+    e: { clientX: number; clientY: number; view: Window | null },
+  ) => void;
 }
 
 /**
  * 付箋を1枚書く（docs/05_screens.md の S-19）。Figmaのコメントのように、黄色い紙にそのまま書き、
  * 右下のチェックで貼る。左下の×（またはEsc）で取り消す。どの画面かは書いてもらわず、写真と場所で伝える
  */
-export function StickyComposer({ n, busy, error, onSave, onCancel, className = "" }: Props) {
+export function StickyComposer({
+  n,
+  busy,
+  error,
+  onSave,
+  onCancel,
+  onDragOut,
+  className = "",
+}: Props) {
   const [comment, setComment] = useState("");
   const empty = comment.trim() === "";
   const save = async () => {
@@ -45,7 +58,20 @@ export function StickyComposer({ n, busy, error, onSave, onCancel, className = "
           // Ctrl（Mac は⌘）＋Enterでも貼れる
           if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) void save();
         }}
-        className="flex flex-col gap-2"
+        onPointerDown={(e) => {
+          // 付箋のどこを押してもつまめる（ボタンの上は除く）。少し動かしたときだけ引っぱる扱いにする
+          if (!onDragOut || empty || busy) return;
+          if ((e.target as HTMLElement).closest("button")) return;
+          onDragOut(comment, {
+            clientX: e.clientX,
+            clientY: e.clientY,
+            view: e.currentTarget.ownerDocument.defaultView,
+          });
+        }}
+        // 書いた文字をブラウザが持ち運ぶ動き（文字のドラッグ）を止める。止めないと、付箋を落とせない
+        onDragStart={onDragOut ? (e) => e.preventDefault() : undefined}
+        style={onDragOut && !empty ? { touchAction: "none" } : undefined}
+        className={`flex flex-col gap-2 ${onDragOut && !empty ? "cursor-grab active:cursor-grabbing" : ""}`}
       >
         <textarea
           autoFocus

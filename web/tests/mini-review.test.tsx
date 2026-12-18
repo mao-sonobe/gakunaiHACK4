@@ -136,25 +136,22 @@ describe("S-19 小窓の形（小窓が使えるパソコンのブラウザ）",
     // 1回押すだけで、作品を開いて共有を選ぶ画面まで出す
     fireEvent.click(mini.getByRole("button", { name: "作品を開く" }));
     expect(pip.open).toHaveBeenCalledWith("http://ofukuro.example.app", "_blank");
-    const screenButton = await mini.findByRole("button", { name: /作品の画面/ });
+    const screenArea = await mini.findByRole("group", { name: /作品の画面/ });
     expect(getDisplayMedia).toHaveBeenCalledWith(
       expect.objectContaining({ selfBrowserSurface: "exclude", audio: false }),
     );
 
-    // 場所を選んでも、取り消して選び直せる
-    fireEvent.click(screenButton, { clientX: 10, clientY: 10, detail: 1 });
-    fireEvent.click(await mini.findByRole("button", { name: "取り消す" }));
-    await waitFor(() => expect(mini.queryByLabelText(/気になったこと/)).toBeNull());
-
-    fireEvent.click(await mini.findByRole("button", { name: /作品の画面/ }), {
-      clientX: 100,
-      clientY: 50,
-      detail: 1,
-    });
-    fireEvent.change(await mini.findByLabelText(/気になったこと/), {
-      target: { value: "文字が小さい" },
-    });
-    fireEvent.click(mini.getByRole("button", { name: "貼る" }));
+    // 付箋に書いてから、つまんで作品の画面に落とすと、その場所に貼れる
+    // 小窓の窓で動きを追う。jsdomにはPointerEventがないので、座標を持てるMouseEventで代える
+    const view = pip.document.defaultView as unknown as typeof window;
+    Object.assign(view, { PointerEvent: view.MouseEvent });
+    expect(screenArea).toBeInTheDocument();
+    const note = await mini.findByLabelText(/気になったこと/);
+    fireEvent.change(note, { target: { value: "文字が小さい" } });
+    fireEvent.pointerDown(note, { clientX: 200, clientY: 400 });
+    fireEvent.pointerMove(view, { clientX: 100, clientY: 50 });
+    fireEvent.pointerUp(view, { clientX: 100, clientY: 50 });
+    await waitFor(() => expect(calls.some((c) => c.key === "POST /reviews/120/pins")).toBe(true));
     expect(await mini.findByRole("region", { name: "貼った付箋（1枚）" })).toBeInTheDocument();
     const sent = calls.find((c) => c.key === "POST /reviews/120/pins");
     expect(JSON.parse(String(sent?.init?.body))).toEqual({
@@ -235,7 +232,6 @@ describe("S-19 小窓の形（小窓が使えるパソコンのブラウザ）",
     renderAt("/projects/ofukuro/try");
     await userEvent.click(await screen.findByRole("button", { name: "小窓を開く" }));
     const mini = within(pip.document.body);
-    fireEvent.click(mini.getByRole("button", { name: "付箋を書く" }));
     fireEvent.change(mini.getByLabelText(/気になったこと/), {
       target: { value: "読み込みが遅い" },
     });
@@ -266,7 +262,7 @@ describe("S-19 小窓の形（小窓が使えるパソコンのブラウザ）",
     await waitFor(() => expect(router.state.location.pathname).toBe("/projects/ofukuro/try"));
     expect(window.open).toHaveBeenCalledWith("http://ofukuro.example.app", "_blank");
     const mini = within(pip.document.body);
-    expect(await mini.findByRole("button", { name: /作品の画面/ })).toBeInTheDocument();
+    expect(await mini.findByRole("group", { name: /作品の画面/ })).toBeInTheDocument();
     expect(getDisplayMedia).toHaveBeenCalledTimes(1);
     // 作品を開くのは「作品を開く」だけ。上の作品名はリンクにしない
     expect(mini.queryByRole("link", { name: /おふくろの味/ })).not.toBeInTheDocument();

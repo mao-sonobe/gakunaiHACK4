@@ -43,5 +43,24 @@ export function useOverlayPins(reviewId: string) {
     // 失敗しても取り直し、サーバーにある順に戻す
     onSettled: refresh,
   });
-  return { add, remove, reorder };
+  /**
+   * 貼った付箋を、作品の上の別の場所に貼り直す。場所を変えるAPIはないので、
+   * 同じ文で新しく貼り、元の付箋をはがし、並びを元の位置に戻す
+   */
+  const relocate = useMutation({
+    mutationFn: async ({ from, ids, shot, ...pin }: NewPin & { from: string; ids: string[] }) => {
+      const { id } = (await api.post<{ id: string }>(`/reviews/${reviewId}/pins`, pin)).data;
+      if (shot) {
+        const form = new FormData();
+        form.append("image", shot, "pin.jpg");
+        await api.post(`/reviews/${reviewId}/pins/${id}/screenshot`, form).catch(() => undefined);
+      }
+      await api.delete(`/reviews/${reviewId}/pins/${from}`);
+      await api.put(`/reviews/${reviewId}/pins/order`, {
+        ids: ids.map((x) => (x === from ? id : x)),
+      });
+    },
+    onSettled: refresh,
+  });
+  return { add, remove, reorder, relocate };
 }
