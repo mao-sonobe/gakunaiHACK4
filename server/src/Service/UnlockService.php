@@ -37,7 +37,7 @@ final class UnlockService
 
     /**
      * 作品の解放の状態をまとめて読む（1件ずつ問い合わせないため）
-     * @return array{mode: string, credits: list<int>, unlocked: array<int, true>, used: array<int, true>}
+     * @return array{mode: string, credits: list<int>, unlocked: array<int, true>}
      */
     public function state(int $projectId): array
     {
@@ -45,11 +45,10 @@ final class UnlockService
             'mode' => $this->mode(),
             'credits' => $this->unlocks->credits($projectId),
             'unlocked' => $this->unlocks->unlockedIds($projectId),
-            'used' => $this->unlocks->usedCreditIds($projectId),
         ];
     }
 
-    /** 作者がこのレビューの本文を読めるか（1.4） @param array<string, mixed> $review @param array{mode: string, credits: list<int>, unlocked: array<int, true>, used: array<int, true>} $state */
+    /** 作者がこのレビューの本文を読めるか（1.4） @param array<string, mixed> $review @param array{mode: string, credits: list<int>, unlocked: array<int, true>} $state */
     public function canRead(array $review, array $state): bool
     {
         if (($review['status'] ?? '') !== 'submitted') {
@@ -66,7 +65,7 @@ final class UnlockService
      * 作品のメンバーでない人には、ログインしていなくても、作者がすでに読めるレビューだけを見せる。書いた本人には自分のレビューを見せる。
      * 作者がまだ読めないレビューを見せると、作者がログアウトや別のアカウントで、書かずに読めてしまうため。
      * メンバーは、作品ページではなくダッシュボードで、解放のルールどおりに読む
-     * @param array<string, mixed> $review @param array{mode: string, credits: list<int>, unlocked: array<int, true>, used: array<int, true>} $state
+     * @param array<string, mixed> $review @param array{mode: string, credits: list<int>, unlocked: array<int, true>} $state
      */
     public function canReadInComments(array $review, array $state, ?int $viewerId, bool $viewerIsMember): bool
     {
@@ -76,13 +75,14 @@ final class UnlockService
         return ($viewerId !== null && (int)$review['reviewer_id'] === $viewerId) || $this->canRead($review, $state);
     }
 
-    /** 画面に出す残りのクレジット（全解放方式はクレジットの数、1対1方式は未使用の数） @param array{mode: string, credits: list<int>, unlocked: array<int, true>, used: array<int, true>} $state */
+    /**
+     * 画面に出す残りのクレジット。全解放方式はクレジットの数。
+     * 1対1方式は、書いたときに届いていたレビューしか解放しない（クレジットをためておけない）ので、いつも0（docs/08_business_rules.mdの1.4）
+     * @param array{mode: string, credits: list<int>, unlocked: array<int, true>} $state
+     */
     public function availableCredits(array $state): int
     {
-        if ($state['mode'] === self::ALL) {
-            return count($state['credits']);
-        }
-        return count(array_filter($state['credits'], static fn (int $c) => !isset($state['used'][$c])));
+        return $state['mode'] === self::ALL ? count($state['credits']) : 0;
     }
 
     /**
@@ -107,14 +107,13 @@ final class UnlockService
             }
             return [];
         }
+        // 新しく届いたレビューは、前に書いたレビューの分では解放しない。届いたあとにメンバーが書いたときだけ解放する
         $unlocked = [];
-        // B. 作品に新しいレビューが届いた：未使用のクレジットがあればすぐ解放する
-        $unlocked[$projectId] = $this->useCreditsFor($projectId);
-        // A. 書いた人がクレジットを得た：その人が入っている各作品で、いちばん古い未解放を1件解放する
+        // 書いた人がクレジットを得た：その人が入っている各作品で、いちばん古い未解放を1件解放する。未解放がなければ、そのクレジットは使われずに終わる
         if ($gotCredit) {
             foreach ($reviewerProjects as $p) {
                 if ($p !== $projectId) {
-                    $unlocked[$p] = $this->useCreditsFor($p);
+                    $unlocked[$p] = $this->unlockOldest($p, $reviewId);
                 }
             }
         }
@@ -132,22 +131,14 @@ final class UnlockService
         }
     }
 
-    /** 未使用のクレジットを、古い順に未解放のレビューへ割り当てる。解放した件数を返す */
-    private function useCreditsFor(int $projectId): int
+    /** いちばん古い未解放のレビューを、このクレジットで1件解放する。解放した件数（0か1）を返す */
+    private function unlockOldest(int $projectId, int $creditReviewId): int
     {
-        $count = 0;
-        $used = $this->unlocks->usedCreditIds($projectId);
-        foreach ($this->unlocks->credits($projectId) as $credit) {
-            if (isset($used[$credit])) {
-                continue;
-            }
-            $target = $this->unlocks->oldestLocked($projectId);
-            if ($target === null) {
-                return $count;
-            }
-            $this->unlocks->insert($target, $projectId, 'credit', $credit);
-            $count++;
+        $target = $this->unlocks->oldestLocked($projectId);
+        if ($target === null) {
+            return 0;
         }
-        return $count;
+        $this->unlocks->insert($target, $projectId, 'credit', $creditReviewId);
+        return 1;
     }
 }
