@@ -97,20 +97,22 @@ final class AffiliationService
     }
 
     /**
-     * トークンで学内にする（POST /campus-verification/confirm）。ほかの人のトークンは使えない
-     * @param array<string, mixed> $user @return array<string, mixed> 新しいユーザー
+     * トークンで学内にする（POST /campus-verification/confirm）。
+     * 大学のメールはログインしていないブラウザで開くことが多いので、トークンだけで、確認のメールを送ったアカウントを確かめる。
+     * ログインしていれば、ほかの人のトークンは使えない（別のアカウントを確かめたと取り違えないように）
+     * @param array<string, mixed>|null $user @return array<string, mixed> 新しいユーザー
      */
-    public function confirmCampus(array $user, string $token): array
+    public function confirmCampus(?array $user, string $token): array
     {
         $bad = new HttpException(400, 'invalid_token', 'このリンクは使えません。マイページからもう一度送ってください');
         if (preg_match('/^[0-9a-f]{64}$/', $token) !== 1) {
             throw $bad;
         }
-        $userId = (int)$user['id'];
         $now = $this->now();
-        $this->repo->transaction(function () use ($token, $userId, $now, $bad): void {
+        $userId = $this->repo->transaction(function () use ($token, $user, $now, $bad): int {
             $row = $this->repo->lockUsableVerification(hash('sha256', $token), $now) ?? throw $bad;
-            if ((int)$row['user_id'] !== $userId) {
+            $userId = (int)$row['user_id'];
+            if ($user !== null && (int)$user['id'] !== $userId) {
                 throw $bad;
             }
             $this->repo->setAffiliation($userId, 'campus');
@@ -119,6 +121,7 @@ final class AffiliationService
                 $this->users->markEmailVerified($userId, $now);
             }
             $this->repo->closeVerificationsFor($userId, $now);
+            return $userId;
         });
         return $this->users->findById($userId) ?? throw HttpException::unauthenticated();
     }

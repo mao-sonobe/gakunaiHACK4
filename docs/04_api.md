@@ -112,7 +112,7 @@
 | POST | `/oauth/register` | なし | つなぐアプリの登録（RFC 7591） |
 | POST | `/oauth/token` | なし | コードやリフレッシュトークンをトークンに換える |
 | POST | `/me/campus-verification` | 要 | 大学のアドレスに確認のメールを送る |
-| POST | `/campus-verification/confirm` | 要 | 確認のトークンで学内にする |
+| POST | `/campus-verification/confirm` | 不要 | 確認のトークンで学内にする |
 | GET | `/me/alumni-application` | 要 | 自分のOB・OGの申請（なければ`null`） |
 | POST | `/me/alumni-application` | 要 | OB・OGとして申請する |
 | GET | `/me/mcp-connections` | 要 | つないでいるアプリの一覧 |
@@ -272,7 +272,7 @@ S-22の画面が使う形です。表示名は今までどおり`PATCH /me`（`d
 
 - `deploy_url`：`https://`で始まること。登録時に、そのオリジンを`project_origins`に自動で入れる。`PATCH`で変えたときは、前の`deploy_url`のオリジンを新しいものに入れ替える（手放したドメインから送られないように）
 - 作品名からslugを作る。画面のパスと重なる`new`は使わず、後ろに文字を足す
-- `repo_url`：`https://github.com/{owner}/{repo}`の形のみ。GitHub APIで公開かを確認し、非公開か見つからないなら422（`fields.repo_url = "公開リポジトリのみ登録できます"`）。GitHubにつながらないときは登録を止めない
+- `repo_url`：必須。`https://github.com/{owner}/{repo}`の形のみ。GitHub APIで公開かを確認し、非公開か見つからないなら422（`fields.repo_url = "公開リポジトリのみ登録できます"`）。GitHubにつながらないときは登録を止めない
 - 成功：201。`slug`と`widget_key`を含めて返す
 
 ### チームの招待（POST・GET /projects/{slug}/invites、GET /invites/{token}）
@@ -819,7 +819,7 @@ S-01の帯とS-09の提出後に出す、レビューを待っている作品で
 ### 学内の確認とOB・OGの申請
 
 - `POST /me/campus-verification`：`{ "email": "..." }`。大学のドメインでなければ422（`fields.email`）。すでに学内なら409。送りすぎは429。送ったら202で`{ "data": { "email": "...", "expires_at": "..." } }`
-- `POST /campus-verification/confirm`：`{ "token": "..." }`。期限切れ、使用済み、ほかの人のトークンは400（`invalid_token`）。確かめたら200で自分のユーザー（`affiliation: "campus"`）
+- `POST /campus-verification/confirm`：`{ "token": "..." }`。ログインしていなくても、トークンを送ったアカウントを確かめる（大学のメールを、ログインしていないブラウザで開くことが多いため）。期限切れ、使用済み、ログインしていてほかの人のトークンは400（`invalid_token`）。確かめたら200で、ログインしていれば自分のユーザー（`affiliation: "campus"`）、していなければ`display_name`と`affiliation`だけ
 - `POST /me/alumni-application`：`{ "name": "...", "graduation_year": 2024 }`。名前は1〜50字、卒業年度は大学ができた年から今年まで。学内かOB・OGの人、申請中の人は409。201で申請を返す
 - `GET /admin/alumni-applications`：申請した人（表示名、メールアドレス）、`name`、`graduation_year`、`status`、`created_at`。50件ずつ、新しい順
 - `POST /admin/alumni-applications/{id}/approve`・`/reject`：申請中のものだけ（ほかは409）。断る理由は1〜300字で、本人に見せる。どちらも本人に通知する

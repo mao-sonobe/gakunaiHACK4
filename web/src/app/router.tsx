@@ -215,11 +215,7 @@ export const routes: RouteObject[] = [
       },
       {
         path: "/verify/campus",
-        element: (
-          <RequireAuth>
-            <VerifyCampusPage />
-          </RequireAuth>
-        ),
+        element: <VerifyCampusPage />,
       },
       {
         path: "/admin/users",

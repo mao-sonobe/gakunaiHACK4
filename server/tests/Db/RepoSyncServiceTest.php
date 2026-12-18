@@ -88,11 +88,13 @@ final class RepoSyncServiceTest extends DbTestCase
     /** @return array<string, mixed> */
     private function project(array $owner, ?string $repo = 'https://github.com/mao/ofukuro'): array
     {
-        $b = ['title' => 'Ofukuro', 'summary' => '家庭の味', 'deploy_url' => 'https://ofukuro.example.app'];
-        if ($repo !== null) {
-            $b['repo_url'] = $repo;
+        $b = ['title' => 'Ofukuro', 'summary' => '家庭の味', 'deploy_url' => 'https://ofukuro.example.app', 'repo_url' => $repo ?? 'https://github.com/mao/none'];
+        $p = (new ProjectService(new ProjectRepository($this->pdo), new Config([])))->create($owner, $b);
+        if ($repo === null) {
+            // GitHubを必須にする前に登録された、リポジトリのない作品
+            $this->pdo->prepare('UPDATE projects SET repo_url = NULL, repo_owner = NULL, repo_name = NULL WHERE slug = ?')->execute([$p['slug']]);
         }
-        return (new ProjectService(new ProjectRepository($this->pdo), new Config([])))->create($owner, $b);
+        return $p;
     }
 
     /** @return array<string, mixed> */
