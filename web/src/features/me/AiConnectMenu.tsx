@@ -2,7 +2,8 @@ import { useEffect, useId, useRef, useState } from "react";
 import { useLocation } from "react-router-dom";
 import { CopyButton } from "../../components/CopyButton";
 import { relativeTime } from "../../lib/time";
-import { isLocalHost, mcpApps, mcpExamples } from "./McpConnectSteps";
+import { ConnectVideo } from "./ConnectVideo";
+import { isLocalHost, mcpApps, mcpExamples, type McpApp } from "./McpConnectSteps";
 import { useDisconnectMcp, useMcpConnections, type McpConnection } from "./useMcp";
 
 /** つないだアプリの名前（自分で名乗ったもの）から、どのAIかを当てる */
@@ -110,15 +111,15 @@ export function AiConnectButton() {
 
 /**
  * 窓の中身。つないでいるAIと切るボタン、ほかのAIのつなぎ方、つないだあとに頼めること。
- * AIを選ぶと、URLをコピーする、そのAIの設定を開く、（AIによっては最後の接続を押す、）許可するの手順を出す
+ * AIを選ぶと、URLをコピーしてそのAIの設定を開き、そのAIの画面で許可するまでの動画を出す（動画がなければ文の手順）
  */
 export function AiConnectMenu({ onClose }: { onClose?: () => void }) {
   const { data: connections = [] } = useMcpConnections();
   const disconnect = useDisconnectMcp();
   const url = `${window.location.origin}/api/mcp`;
-  const others = mcpApps.filter((a) => !isConnected(a.name, connections));
   const [selected, setSelected] = useState<string | null>(null);
-  const app = others.find((a) => a.id === selected) ?? null;
+  const app = mcpApps.find((a) => a.id === selected && !isConnected(a.name, connections)) ?? null;
+  const [copied, setCopied] = useState(false);
   const local = isLocalHost(window.location.hostname);
   // AIの設定を開いたあと、このタブに戻ってきたか。まだつながっていなければ押し忘れを知らせる（#144）
   const [opened, setOpened] = useState<string | null>(null);
@@ -131,6 +132,22 @@ export function AiConnectMenu({ onClose }: { onClose?: () => void }) {
     document.addEventListener("visibilitychange", onBack);
     return () => document.removeEventListener("visibilitychange", onBack);
   }, [opened]);
+
+  /**
+   * AIを選ぶと、URLのコピーと、そのAIの設定を開くところまでを1回で行う（Figmaの案Aの下の書き込み）。
+   * コピーは、新しいタブに移ってこの画面から外れる前に始める
+   */
+  const start = (a: McpApp) => {
+    setSelected(a.id);
+    setCopied(false);
+    navigator.clipboard?.writeText(url).then(
+      () => setCopied(true),
+      () => setCopied(false),
+    );
+    window.open(a.settingsUrl, "_blank", "noopener,noreferrer");
+    setOpened(a.id);
+    setReturned(false);
+  };
 
   return (
     <div className="flex flex-col gap-4">
@@ -190,92 +207,91 @@ export function AiConnectMenu({ onClose }: { onClose?: () => void }) {
         </ul>
       )}
 
-      {others.length > 0 && (
-        <section className="flex flex-col gap-2" aria-labelledby="ai-menu-add">
-          <h3 id="ai-menu-add" className="text-sm font-bold">
-            {connections.length > 0 ? "ほかのAIもつなぐ" : "使っているAIを選びます"}
-          </h3>
-          <div role="group" aria-label="つなぐAI" className="flex flex-wrap gap-2">
-            {others.map((a) => (
+      <section className="flex flex-col gap-2" aria-labelledby="ai-menu-add">
+        <h3 id="ai-menu-add" className="text-sm font-bold">
+          {connections.length > 0 ? "ほかのAIもつなぐ" : "使っているAIを選びます"}
+        </h3>
+        <p className="text-hint text-gray-600">
+          選ぶと、つなぐURLをコピーして、そのAIの設定を新しいタブで開きます。
+        </p>
+        <div role="group" aria-label="つなぐAI" className="grid grid-cols-3 gap-2">
+          {mcpApps.map((a) => {
+            const done = isConnected(a.name, connections);
+            return (
               <button
                 key={a.id}
                 type="button"
                 aria-pressed={selected === a.id}
-                className={`btn min-h-11 px-5 ${selected === a.id ? "btn-ink" : "btn-outline"}`}
-                onClick={() => setSelected(a.id)}
+                disabled={done}
+                className={`btn min-h-11 gap-1 px-2 ${
+                  done
+                    ? "border border-transparent bg-pastel-green text-ink"
+                    : selected === a.id
+                      ? "btn-ink"
+                      : "btn-outline"
+                }`}
+                onClick={() => start(a)}
               >
+                {done && <span aria-hidden="true">✓</span>}
                 {a.name}
+                {done && <span className="sr-only">（つないでいます）</span>}
               </button>
-            ))}
+            );
+          })}
+        </div>
+        {app?.id === "gemini" && (
+          <p className="note text-sm font-bold text-danger">
+            Geminiは、学校や仕事のGoogleアカウントでは使えません。個人のアカウントで使ってください。
+          </p>
+        )}
+        {app && (
+          <div
+            className="flex flex-col gap-3 pt-2"
+            role="group"
+            aria-label={`${app.name}とのつなぎ方`}
+          >
+            <p aria-live="polite" className="text-sm font-bold">
+              {copied
+                ? `URLをコピーして、${app.name}の設定を開きました。`
+                : `${app.name}の設定を開きました。URLは下の「URLだけコピー」でコピーしてください。`}
+            </p>
+            <ConnectVideo key={app.id} app={app} url={url} />
+            <div className="flex flex-wrap items-center gap-2">
+              <a
+                href={app.settingsUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="btn btn-outline min-h-11 px-4"
+                onClick={() => {
+                  setOpened(app.id);
+                  setReturned(false);
+                }}
+              >
+                {app.name}の設定をもう一度開く
+              </a>
+              <CopyButton text={url} label="URLだけコピー" />
+            </div>
           </div>
-          {app?.id === "gemini" && (
-            <p className="note text-sm font-bold text-danger">
-              Geminiは、学校や仕事のGoogleアカウントでは使えません。個人のアカウントで使ってください。
-            </p>
-          )}
-          {app && (
-            <ol className="flex flex-col gap-3 pt-2" aria-label={`${app.name}とのつなぎ方`}>
-              <li className="flex flex-col gap-2">
-                <p className="text-sm font-bold">1. このURLをコピーします</p>
-                <code className="block break-all rounded bg-gray-100 px-3 py-2 text-sm">{url}</code>
-                <div>
-                  <CopyButton text={url} label="URLをコピー" />
-                </div>
-              </li>
-              <li className="flex flex-col gap-2">
-                <p className="text-sm font-bold">2. {app.name}の設定に貼ります</p>
-                <p className="text-sm">{app.steps}</p>
-                <div>
-                  <a
-                    href={app.settingsUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="btn btn-outline min-h-11 px-5"
-                    onClick={() => {
-                      setOpened(app.id);
-                      setReturned(false);
-                    }}
-                  >
-                    {app.name}の設定を開く
-                  </a>
-                </div>
-              </li>
-              {app.connect && (
-                <li className="note flex flex-col gap-1">
-                  <p className="text-sm font-bold">3. 最後に「{app.connect.button}」を押します</p>
-                  <p className="text-sm">{app.connect.text}</p>
-                </li>
-              )}
-              <li className="flex flex-col gap-1">
-                <p className="text-sm font-bold">
-                  {app.connect ? 4 : 3}. 許可の画面で「許可する」を押します
-                </p>
-                <p className="text-sm">
-                  このサイトの許可の画面が開きます。許可すると、ここに✓が付きます。
-                </p>
-              </li>
-            </ol>
-          )}
-          {app && returned && opened === app.id && (
-            <p role="status" className="note text-sm font-bold text-danger">
-              {app.connect
-                ? `まだつながっていません。${app.name}の画面で、最後に「${app.connect.button}」を押しましたか？`
-                : `まだつながっていません。${app.name}の画面で、許可の画面まで進みましたか？`}
-            </p>
-          )}
-          {app && (
-            <>
-              {app.note && <p className="text-hint text-gray-600">{app.note}</p>}
-              {local && (
-                <p className="note text-sm">
-                  このURLはこのパソコンの中のものなので、{app.name}
-                  のサイトやアプリからはつなげません。
-                </p>
-              )}
-            </>
-          )}
-        </section>
-      )}
+        )}
+        {app && returned && opened === app.id && (
+          <p role="status" className="note text-sm font-bold text-danger">
+            {app.connect
+              ? `まだつながっていません。${app.name}の画面で、最後に「${app.connect.button}」を押しましたか？`
+              : `まだつながっていません。${app.name}の画面で、許可の画面まで進みましたか？`}
+          </p>
+        )}
+        {app && (
+          <>
+            {app.note && <p className="text-hint text-gray-600">{app.note}</p>}
+            {local && (
+              <p className="note text-sm">
+                このURLはこのパソコンの中のものなので、{app.name}
+                のサイトやアプリからはつなげません。
+              </p>
+            )}
+          </>
+        )}
+      </section>
 
       {(connections.length > 0 || app) && (
         <section
