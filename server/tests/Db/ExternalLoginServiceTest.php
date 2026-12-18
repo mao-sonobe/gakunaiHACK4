@@ -176,6 +176,24 @@ final class ExternalLoginServiceTest extends DbTestCase implements HttpClient
         self::assertSame('/mypage?error=already_linked', $go());
     }
 
+    public function testログイン中に大学のGoogleをつなぐとその場で学内になりGitHubや組織でないアカウントではならない(): void
+    {
+        $u = $this->auth()->register('hana@gmail.com', 'correct horse battery', 'はな');
+        self::assertSame('pending', $u['affiliation']);
+        // 組織のアカウントでなければ（hdがない）、大学のドメインでも学内にしない
+        self::assertSame('/mypage', $this->google('hana@stu.example.ac.jp', '200', ['hd' => ''], '/mypage'));
+        self::assertSame('pending', $this->auth()->currentUser()['affiliation']);
+        // GitHubの大学のアドレスでも学内にしない
+        $this->github = ['user' => ['id' => 8, 'login' => 'h'], 'emails' => [['email' => 'h@stu.example.ac.jp', 'primary' => true, 'verified' => true]]];
+        parse_str((string)parse_url($this->login()->start('github', '/mypage'), PHP_URL_QUERY), $q);
+        self::assertSame('/mypage', $this->login()->finish('github', ['state' => $q['state'], 'code' => 'c']));
+        self::assertSame('pending', $this->auth()->currentUser()['affiliation']);
+        // 同じGoogleを、組織のアカウントとしてもう一度通すと、つないだままで学内になる
+        self::assertSame('/mypage', $this->google('hana@stu.example.ac.jp', '200', [], '/mypage'));
+        $now = $this->auth()->currentUser();
+        self::assertSame([$u['id'], 'campus'], [$now['id'], $now['affiliation']]);
+    }
+
     public function testGitHubで確認済みのメールがなければ登録しない(): void
     {
         $this->github = ['user' => ['id' => 8, 'login' => 'x'], 'emails' => [['email' => 'x@stu.example.ac.jp', 'primary' => true, 'verified' => false]]];

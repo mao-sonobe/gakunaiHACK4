@@ -1,9 +1,11 @@
 import { useState, type FormEvent } from "react";
 import { Avatar } from "../../components/Avatar";
 import { Button } from "../../components/Button";
+import { ProviderIcon } from "../../components/ExternalLoginButtons";
 import { FormAlert } from "../../components/FormAlert";
 import { TextField } from "../../components/TextField";
 import { useMe } from "../../features/auth/useAuth";
+import { externalLoginUrl, useExternalProviders } from "../../features/auth/useExternalLogin";
 import {
   useApplyAlumni,
   useMyAlumniApplication,
@@ -70,6 +72,8 @@ export function AffiliationSection() {
 
 function CampusForm({ defaultEmail }: { defaultEmail: string }) {
   const send = useSendCampusVerification();
+  // 大学のGoogleアカウントをつなぐと、メールを待たずにその場で学内になる（サーバーにGoogleの設定があるときだけ）
+  const google = useExternalProviders().data?.google === true;
   const [email, setEmail] = useState(defaultEmail);
   const errors = fieldErrors(send.error);
   const onSubmit = (e: FormEvent) => {
@@ -80,8 +84,21 @@ function CampusForm({ defaultEmail }: { defaultEmail: string }) {
     <form onSubmit={onSubmit} className="card flex flex-col gap-3 p-5" noValidate>
       <h3 className="font-black">在学中の人</h3>
       <p className="text-sm">
-        大学のメールアドレスに確認のメールを送ります。リンクを開くと、学内として認証され、アイコンが青で縁取られます。
+        {google
+          ? "大学のGoogleアカウントでログインするか、大学のメールアドレスに届くリンクを開くと、学内として認証され、アイコンが青で縁取られます。"
+          : "大学のメールアドレスに確認のメールを送ります。リンクを開くと、学内として認証され、アイコンが青で縁取られます。"}
       </p>
+      {google && (
+        <>
+          <a href={externalLoginUrl("google", "/mypage")} className="btn btn-outline">
+            <ProviderIcon provider="google" />
+            大学のGoogleアカウントで認証する
+          </a>
+          <p className="flex items-center gap-3 text-hint text-gray-600 before:h-px before:flex-1 before:bg-gray-200 after:h-px after:flex-1 after:bg-gray-200">
+            またはメールで
+          </p>
+        </>
+      )}
       {send.data ? (
         <p role="status" className="rounded-xl bg-pastel-green p-3">
           ✓ {send.data.email}に確認のメールを送りました。1時間以内にリンクを開いてください。

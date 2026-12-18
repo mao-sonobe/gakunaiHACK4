@@ -82,10 +82,12 @@ final class ExternalLoginService
             if ($current === null || (int)$current['id'] !== $flow['user_id']) {
                 return $back('expired');
             }
-            if ($known === (int)$current['id']) {
-                return $flow['return_to'];
+            if ($known !== (int)$current['id']
+                && ($known !== null || !$this->identities->link((int)$current['id'], $name, $profile->subject, $profile->email))) {
+                return $back('already_linked');
             }
-            return $known === null && $this->identities->link((int)$current['id'], $name, $profile->subject, $profile->email) ? $flow['return_to'] : $back('already_linked');
+            $this->approveCampusBy((int)$current['id'], $profile);
+            return $flow['return_to'];
         }
         if ($known !== null) {
             if ($this->users->findById($known) === null) {
@@ -183,6 +185,17 @@ final class ExternalLoginService
             $this->auth->loginVerified($id);
         }
         return $linked;
+    }
+
+    /**
+     * ログインしたまま、大学のGoogleアカウント（組織のアカウント）をつないだら、学内として認証する（S-12の「所属」）。
+     * Googleがメールの持ち主を保証しているときだけ。GitHubのアドレスは保証と扱わない（docs/09_security_privacy.md の2.1）
+     */
+    private function approveCampusBy(int $userId, Profile $profile): void
+    {
+        if ($profile->emailTrusted && $this->auth->affiliationFor($profile->email) === 'campus') {
+            $this->users->approveAsCampus($userId);
+        }
     }
 
     /** @return array{provider: string, subject: string, email: string, trusted: bool, name: string, return_to: string, expires: int} */
