@@ -373,7 +373,7 @@ describe("S-08 レビュータブ", () => {
     },
   });
 
-  it("届いた声を画面ごとの付箋で出し、読めない声はモザイクにする", async () => {
+  it("届いた声を1枚ずつの付箋で出し、読めない声はモザイクにする", async () => {
     mockFetch({
       "GET /auth/me": loggedIn,
       "GET /projects/ofukuro": () => ({
@@ -390,7 +390,7 @@ describe("S-08 レビュータブ", () => {
     expect(within(todo).getByText("3枚")).toBeInTheDocument();
     expect(
       within(todo).getByRole("button", {
-        name: "/register：ここを押しても反応がない（1枚）を開く",
+        name: "/register：ここを押しても反応がないを開く",
       }),
     ).toBeInTheDocument();
     // 読めない声の文は出さない
@@ -440,7 +440,7 @@ describe("S-08 レビュータブ", () => {
     ).not.toBeInTheDocument();
   });
 
-  it("同じ画面でも、緑の束を開くと直した声だけを緑のまま開く", async () => {
+  it("同じ画面の付箋もまとめず、緑の付箋は緑のまま開く", async () => {
     const [first] = reviews;
     if (first.locked) throw new Error("読めるレビューを用意してください");
     const pin = first.pins[0];
@@ -473,10 +473,10 @@ describe("S-08 レビュータブ", () => {
     expect(within(open).getAllByRole("checkbox")).toHaveLength(1);
     expect(within(open).getByRole("checkbox")).toBeChecked();
     expect(open.querySelector(".paper")).toHaveClass("paper-green");
-    // 黄色の束は、開いていないので板に残る
+    // 同じ画面のもう1枚は、別の付箋として板に残る
     const todo = screen.getByRole("heading", { name: /まだ直していない/ }).closest("section")!;
     expect(
-      within(todo).getByRole("button", { name: "/register：入力欄が小さい（1枚）を開く" }),
+      within(todo).getByRole("button", { name: "/register：入力欄が小さいを開く" }),
     ).toBeInTheDocument();
   });
 

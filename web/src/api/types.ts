@@ -289,8 +289,9 @@ export interface UpdateLogInput {
 /** 付箋についてAIと話したやり取りの記録（GET /projects/{slug}/improvement-chats）。AIがMCPで送ったまま */
 export interface ImprovementChat {
   id: string;
-  /** 付箋の画面のパス。画面を選ばずに書かれた声の付箋は空 */
-  page_path: string;
+  /** どの付箋の会話か。付箋のない前のレビューの会話はnullで、review_idに入る */
+  pin_id: string | null;
+  review_id: string | null;
   client_name: string | null;
   created_at: string;
   updated_at: string;

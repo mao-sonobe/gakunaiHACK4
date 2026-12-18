@@ -4,7 +4,7 @@ import { isConnected, openAiMenu } from "../me/AiConnectMenu";
 import { mcpApps } from "../me/McpConnectSteps";
 import { useMcpConnections, type McpConnection } from "../me/useMcp";
 import type { Voice } from "../reviews/VoiceBoard";
-import { fixNotePrompt, promptChatUrl } from "./fixNotePrompt";
+import { fixPinPrompt, promptChatUrl } from "./fixPinPrompt";
 import {
   useDeleteImprovementChat,
   useDeleteUpdateLogDraft,
@@ -28,30 +28,22 @@ function lastUsedApp(connections: McpConnection[]) {
   );
 }
 
-/** 付箋の声を、頼む文に入れるIDに分ける。付箋のない声はレビューのID */
-const noteIds = (voices: Voice[]) => ({
-  pinIds: voices.flatMap((v) => (v.pin ? [v.pin.id] : [])),
-  reviewIds: voices.flatMap((v) => (v.pin ? [] : [v.review.id])),
-});
-
 /**
- * 付箋に1つ置く、AIと直すボタン（docs/05_screens.mdのS-08、docs/07_ai.mdの9.8）。「全部直した」の横に置く。
+ * 付箋1枚に1つ置く、AIと直すボタン（docs/05_screens.mdのS-08、docs/07_ai.mdの9.8）。「直した」の横に置く。
  * つないでいなければ右上のAIとつなぐ窓を開き、つないでいれば頼む文を入れてAIの新しいチャットを開く
  */
 export function NoteAiButton({
   slug,
-  path,
-  todo,
+  voice,
   onOpened,
 }: {
   slug: string;
-  path: string;
-  /** まだ直していない声 */
-  todo: Voice[];
+  /** まだ直していない声。直したらnull */
+  voice: Voice | null;
   onOpened: (message: string) => void;
 }) {
   const { data, isPending } = useMcpConnections();
-  if (isPending || todo.length === 0) return null;
+  if (isPending || voice === null) return null;
   const app = lastUsedApp(data ?? []);
   if (app === null) {
     return (
@@ -62,8 +54,9 @@ export function NoteAiButton({
   }
 
   const onOpen = async () => {
-    const { pinIds, reviewIds } = noteIds(todo);
-    const prompt = fixNotePrompt(slug, path, pinIds, reviewIds);
+    const prompt = voice.pin
+      ? fixPinPrompt(slug, "pin", voice.pin.id, voice.path)
+      : fixPinPrompt(slug, "review", voice.review.id, "");
     try {
       await navigator.clipboard.writeText(prompt);
     } catch {
@@ -85,38 +78,33 @@ export function NoteAiButton({
   );
 }
 
-/** 付箋の中に出す、AIが書いた下書きと、AIと話したやり取りの記録 */
-export function NoteAiRecords({
-  slug,
-  path,
-  voices,
-}: {
-  slug: string;
-  path: string;
-  voices: Voice[];
-}) {
+/** 付箋の中に出す、この付箋についてAIが書いた下書きと、AIと話したやり取りの記録 */
+export function NoteAiRecords({ slug, voice }: { slug: string; voice: Voice }) {
   const chats = useImprovementChats(slug);
   const removeChat = useDeleteImprovementChat(slug);
   const drafts = useUpdateLogDrafts(slug);
   const removeDraft = useDeleteUpdateLogDraft(slug);
-  const { pinIds, reviewIds } = noteIds(voices);
-  const mine = (chats.data ?? []).filter((c) => c.page_path === path);
-  const myDrafts = (drafts.data ?? []).filter(
-    (d) =>
-      (d.pin_ids ?? []).some((id) => pinIds.includes(id)) ||
-      d.review_ids.some((id) => reviewIds.includes(id)),
+  const pinId = voice.pin?.id ?? null;
+  const reviewId = voice.review.id;
+  // 付箋の会話は付箋のIDで、付箋のない前のレビューの会話はレビューのIDで結び付ける
+  const mine = (chats.data ?? []).filter((c) =>
+    pinId !== null ? c.pin_id === pinId : c.pin_id === null && c.review_id === reviewId,
+  );
+  const myDrafts = (drafts.data ?? []).filter((d) =>
+    pinId !== null ? (d.pin_ids ?? []).includes(pinId) : d.review_ids.includes(reviewId),
   );
   if (mine.length === 0 && myDrafts.length === 0) return null;
+  const headingId = `drafts-${voice.key}`;
 
   return (
     <div className="flex flex-col gap-4 border-t border-ink/20 pt-5">
       {myDrafts.length > 0 && (
-        <section aria-labelledby={`drafts-${path}`} className="flex flex-col gap-2">
-          <h4 id={`drafts-${path}`} className="text-sm font-bold">
+        <section aria-labelledby={headingId} className="flex flex-col gap-2">
+          <h4 id={headingId} className="text-sm font-bold">
             AIが書いた改善の記録の下書き
           </h4>
           <p className="paper-sub text-[13px]">
-            確かめて公開すると、この付箋の声が「直した」になり、書いた人に届きます。
+            確かめて公開すると、この付箋が「直した」になり、書いた人に届きます。
           </p>
           <ul className="flex flex-col gap-2">
             {myDrafts.map((d) => (

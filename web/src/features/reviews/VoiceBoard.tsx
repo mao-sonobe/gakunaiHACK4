@@ -63,11 +63,12 @@ export function screenName(path: string): string {
   return path;
 }
 
-/** 同じ画面の声を1つの束にする。並びは、いちばん新しい声がある束が先 */
-function bundle(voices: Voice[]): { path: string; voices: Voice[] }[] {
-  const map = new Map<string, Voice[]>();
-  for (const v of voices) map.set(v.path, [...(map.get(v.path) ?? []), v]);
-  return [...map].map(([path, vs]) => ({ path, voices: vs }));
+/**
+ * 声を1枚ずつの付箋にする。並びは新しい声が先。
+ * 前は同じ画面の声を束にしていたが、1ページの作品では全部が1つの束になってしまうので、まとめない
+ */
+function bundle(voices: Voice[]): { id: string; path: string; voices: Voice[] }[] {
+  return voices.map((v) => ({ id: v.key, path: v.path, voices: [v] }));
 }
 
 /** 少しずつ違う向きに傾けて、貼った紙らしく見せる（Figmaの角度） */
@@ -96,7 +97,7 @@ interface Props {
 }
 
 /**
- * S-08 レビュータブ：届いた声を、画面ごとの付箋の束で見せる（Figma「B2 付箋で見る」76:1114）。
+ * S-08 レビュータブ：届いた声を、1枚ずつの付箋で見せる（Figma「B2 付箋で見る」76:1114）。
  * 黄はまだ直していない声、緑は直した声、モザイクはまだ読めない声
  */
 export function VoiceBoard({
@@ -139,8 +140,8 @@ export function VoiceBoard({
     if (plain.length > 0) onReviewFixed(plain, on);
   };
 
-  const note = (path: string, vs: Voice[], color: "yellow" | "green", i: number) => {
-    const id = `${color}-${path}`;
+  const note = (key: string, path: string, vs: Voice[], color: "yellow" | "green", i: number) => {
+    const id = `${color}-${key}`;
     return (
       <li key={id}>
         <BundleNote
@@ -168,7 +169,7 @@ export function VoiceBoard({
           <p className="text-gray-700">まだ直していない声はありません。</p>
         ) : (
           <ul className={gridClass}>
-            {todo.map((b, i) => note(b.path, b.voices, "yellow", i))}
+            {todo.map((b, i) => note(b.id, b.path, b.voices, "yellow", i))}
             {locked.map((r, i) => (
               <li key={r.id}>
                 <LockedNote review={r} tilt={tilts[(todo.length + i + 4) % tilts.length]} />
@@ -201,7 +202,7 @@ export function VoiceBoard({
           </p>
         ) : (
           <ul className={gridClass}>
-            {done.map((b, i) => note(b.path, b.voices, "green", i + 2))}
+            {done.map((b, i) => note(b.id, b.path, b.voices, "green", i + 2))}
           </ul>
         )}
       </section>
@@ -278,7 +279,7 @@ function NoteFace({
   );
 }
 
-/** 画面ごとの束。押すと開く */
+/** 付箋1枚。押すと開く */
 function BundleNote({
   voices,
   path,
@@ -301,7 +302,7 @@ function BundleNote({
       ref={buttonRef}
       type="button"
       onClick={onOpen}
-      aria-label={`${name}：${title}（${voices.length}枚）を開く`}
+      aria-label={`${name}：${title}${voices.length > 1 ? `（${voices.length}枚）` : ""}を開く`}
       className="relative block aspect-square w-full max-w-[244px] cursor-pointer rounded-sm text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ink"
       style={{ transform: `rotate(${tilt}deg)` }}
     >
@@ -402,7 +403,7 @@ function OpenNote({
         >
           {title}
         </h3>
-        <p className="mt-1 text-sm font-bold">{countText(voices)}</p>
+        {voices.length > 1 && <p className="mt-1 text-sm font-bold">{countText(voices)}</p>}
 
         <ul className="mt-5 flex flex-col">
           {voices.map((v) => (
@@ -441,11 +442,11 @@ function OpenNote({
               onClick={() => onFixed(todo, true)}
               className="btn btn-ink"
             >
-              全部直した
+              {voices.length > 1 ? "全部直した" : "直した"}
             </button>
           )}
           {/* まだ直していない声は、つないだ自分のAIと直せる（docs/07_ai.mdの9.8） */}
-          <NoteAiButton slug={slug} path={path} todo={todo} onOpened={setAiMessage} />
+          <NoteAiButton slug={slug} voice={todo[0] ?? null} onOpened={setAiMessage} />
           <button
             type="button"
             onClick={onReadAll}
@@ -458,7 +459,7 @@ function OpenNote({
           {aiMessage}
         </p>
         <div className="mt-5">
-          <NoteAiRecords slug={slug} path={path} voices={voices} />
+          <NoteAiRecords slug={slug} voice={voices[0]} />
         </div>
       </StickyPaper>
     </section>

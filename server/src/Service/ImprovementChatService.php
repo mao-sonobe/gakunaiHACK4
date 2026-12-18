@@ -7,11 +7,12 @@ namespace Fbp\Service;
 use Fbp\Http\HttpException;
 use Fbp\Repository\ImprovementChatRepository;
 use Fbp\Repository\ProjectRepository;
+use Fbp\Repository\ReviewRepository;
 use Fbp\Repository\SettingsRepository;
 
 /**
- * 付箋ごとにAIと直すときの会話の記録（docs/07_ai.mdの9.8）。付箋は、S-08で画面ごとにまとめた声。
- * AIがMCPのsave_improvement_chatで送ったまま残す。書けるのも読めるのも、話した作者だけ。
+ * 付箋ごとにAIと直すときの会話の記録（docs/07_ai.mdの9.8）。付箋1枚ごと、付箋のない前のレビューは1件ごとに残す。
+ * AIがMCPのsave_improvement_chatで送ったまま残す。書けるのは、その付箋を読める作者だけ。読めるのは話した作者だけ。
  * 中身は作者とAIの言葉で、レビューの本文は入れない（レビューはAIがget_reviewsで読む。ReviewPresenterを通る）
  */
 final class ImprovementChatService
@@ -20,7 +21,9 @@ final class ImprovementChatService
 
     public function __construct(
         private ImprovementChatRepository $chats,
+        private ReviewRepository $reviews,
         private ProjectRepository $projects,
+        private UnlockService $unlock,
         private SettingsRepository $settings,
     ) {
     }
@@ -31,21 +34,21 @@ final class ImprovementChatService
      */
     public function save(array $user, array $a): array
     {
-        $slug = trim((string)($a['project'] ?? ''));
-        if ($slug === '') {
-            throw new \InvalidArgumentException('project（作品のslug）を指定してください');
+        $pinId = is_numeric($a['pin_id'] ?? null) ? (int)$a['pin_id'] : 0;
+        $reviewId = is_numeric($a['review_id'] ?? null) ? (int)$a['review_id'] : 0;
+        if (($pinId > 0) === ($reviewId > 0)) {
+            throw new \InvalidArgumentException('pin_id（付箋のID）か、付箋のないレビューならreview_id（レビューのID）の、どちらか1つを指定してください');
         }
-        $path = $this->pagePath($a['page_path'] ?? '');
         $messages = $this->messages($a['messages'] ?? null);
-        $project = $this->memberProject($slug, $user, 'その作品は見つからないか、あなたがメンバーの作品ではありません。list_my_projectsで確かめてください');
+        $project = $this->readableTarget($pinId, $reviewId, $user, 'その付箋（レビュー）は見つからないか、あなたが読めるものではありません。get_reviewsでIDを確かめてください');
         $chatId = is_numeric($a['chat_id'] ?? null) ? (int)$a['chat_id'] : 0;
         $max = (int)$this->settings->get('mcp.chat_messages_max', 300);
 
-        $id = $this->chats->transaction(function () use ($chatId, $path, $project, $user, $messages, $max): int {
+        $id = $this->chats->transaction(function () use ($chatId, $pinId, $reviewId, $project, $user, $messages, $max): int {
             if ($chatId > 0) {
                 $chat = $this->chats->findForUpdate($chatId);
-                if ($chat === null || (int)$chat['user_id'] !== (int)$user['id'] || (int)$chat['project_id'] !== (int)$project['id']
-                    || (string)$chat['page_path'] !== $path) {
+                if ($chat === null || (int)$chat['user_id'] !== (int)$user['id']
+                    || (int)($chat['pin_id'] ?? 0) !== $pinId || (int)($chat['review_id'] ?? 0) !== $reviewId) {
                     throw new HttpException(404, 'not_found', 'その会話（chat_id）は見つかりません。chat_idを空にすると、新しい会話として記録します');
                 }
                 if ((int)$chat['message_count'] + count($messages) > $max) {
@@ -57,7 +60,8 @@ final class ImprovementChatService
             if (count($messages) > $max) {
                 throw new HttpException(422, 'too_long', "1つの会話に記録できるのは{$max}件までです");
             }
-            $id = $this->chats->create((int)$project['id'], $path, (int)$user['id'], isset($user['grant_id']) ? (int)$user['grant_id'] : null);
+            $id = $this->chats->create((int)$project['id'], $pinId > 0 ? $pinId : null, $reviewId > 0 ? $reviewId : null,
+                (int)$user['id'], isset($user['grant_id']) ? (int)$user['grant_id'] : null);
             $this->chats->append($id, $messages);
             return $id;
         });
@@ -70,12 +74,16 @@ final class ImprovementChatService
     /** GET /projects/{slug}/improvement-chats：自分が話した会話だけ @param array<string, mixed> $user @return list<array<string, mixed>> */
     public function listForProject(string $slug, array $user): array
     {
-        $project = $this->memberProject($slug, $user);
+        $project = $this->projects->findBySlug($slug);
+        if ($project === null || $this->projects->memberRole((int)$project['id'], (int)$user['id']) === null) {
+            throw new HttpException(404, 'not_found', '見つかりません');
+        }
         $chats = $this->chats->listForProject((int)$project['id'], (int)$user['id']);
         $messages = $this->chats->messagesFor(array_map(static fn ($c) => (int)$c['id'], $chats));
         return array_map(static fn ($c) => [
             'id' => (string)$c['id'],
-            'page_path' => (string)$c['page_path'],
+            'pin_id' => $c['pin_id'] === null ? null : (string)$c['pin_id'],
+            'review_id' => $c['review_id'] === null ? null : (string)$c['review_id'],
             'client_name' => $c['client_name'],
             'created_at' => Time::iso((string)$c['created_at']),
             'updated_at' => Time::iso((string)$c['updated_at']),
@@ -123,21 +131,21 @@ final class ImprovementChatService
         return $out;
     }
 
-    /** 付箋の画面のパス。画面を選ばずに書かれた声の付箋は空 */
-    private function pagePath(mixed $raw): string
+    /**
+     * 作者が読める（解放済みの）レビューか、その付箋だけ。読めないものは存在も見せない（UnlockService::canRead()）
+     * @param array<string, mixed> $user @return array<string, mixed> 作品
+     */
+    private function readableTarget(int $pinId, int $reviewId, array $user, string $message): array
     {
-        $path = is_string($raw) ? trim($raw) : '';
-        if (mb_strlen($path) > 500 || ($path !== '' && !str_starts_with($path, '/'))) {
-            throw new \InvalidArgumentException('page_pathは、付箋の画面のパス（/から始まる）にしてください。画面を選ばずに書かれた声なら空にします');
+        if ($pinId > 0) {
+            $pin = $this->reviews->findPinWithReview($pinId);
+            $reviewId = $pin === null ? 0 : (int)$pin['review_id'];
         }
-        return $path;
-    }
-
-    /** 自分がメンバーの作品だけ。ほかは存在も見せない @param array<string, mixed> $user @return array<string, mixed> */
-    private function memberProject(string $slug, array $user, string $message = '見つかりません'): array
-    {
-        $project = $this->projects->findBySlug($slug);
-        if ($project === null || $this->projects->memberRole((int)$project['id'], (int)$user['id']) === null) {
+        $review = $reviewId > 0 ? $this->reviews->findById($reviewId) : null;
+        $project = $review === null ? null : $this->projects->findById((int)$review['project_id']);
+        if ($review === null || $project === null
+            || $this->projects->memberRole((int)$project['id'], (int)$user['id']) === null
+            || !$this->unlock->canRead($review, $this->unlock->state((int)$project['id']))) {
             throw new HttpException(404, 'not_found', $message);
         }
         return $project;

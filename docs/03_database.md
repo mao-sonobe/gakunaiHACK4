@@ -423,7 +423,7 @@ IPアドレスとユーザーエージェントの生の値は保存しません
 
 ### 3.15.1 improvement_chats / improvement_chat_messages
 
-付箋（S-08で画面ごとにまとめた声）について作者とAIが話したやり取りを、AIがMCPの`save_improvement_chat`で送ったまま残す（[07_ai.md](07_ai.md)の9.8）。読めるのは話した作者だけ。
+付箋1枚（付箋のない前のレビューは1件）について作者とAIが話したやり取りを、AIがMCPの`save_improvement_chat`で送ったまま残す（[07_ai.md](07_ai.md)の9.8）。読めるのは話した作者だけ。
 
 `improvement_chats`：1行が1つの会話
 
@@ -431,7 +431,8 @@ IPアドレスとユーザーエージェントの生の値は保存しません
 | --- | --- | --- |
 | id | BIGINT U | |
 | project_id | BIGINT U | |
-| page_path | VARCHAR(500) | どの付箋の話か（付箋の画面のパス。画面を選ばずに書かれた声の付箋は空） |
+| pin_id | BIGINT U NULL | どの付箋の話か |
+| review_id | BIGINT U NULL | 付箋のない前のレビューの話のとき、そのレビュー。`pin_id`とどちらか1つ |
 | user_id | BIGINT U | 話した作者 |
 | mcp_grant_id | BIGINT U NULL | どのAIのつながりか（AIの名前を出すため。個人用トークンのときはNULL） |
 | message_count | SMALLINT U | 発言の数。上限（`mcp.chat_messages_max`）を見るため |

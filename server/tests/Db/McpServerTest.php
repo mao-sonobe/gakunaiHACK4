@@ -26,7 +26,7 @@ final class McpServerTest extends ReviewTestCase
     {
         $reviews = new ReviewRepository($this->pdo);
         $unlock = new UnlockService(new UnlockRepository($this->pdo), new SettingsRepository($this->pdo));
-        $chats = new ImprovementChatService(new ImprovementChatRepository($this->pdo), new ProjectRepository($this->pdo), new SettingsRepository($this->pdo));
+        $chats = new ImprovementChatService(new ImprovementChatRepository($this->pdo), $reviews, new ProjectRepository($this->pdo), $unlock, new SettingsRepository($this->pdo));
         return new McpServer(new ProjectRepository($this->pdo), $reviews, new ReviewPresenter($reviews, $unlock, new BehaviorRepository($this->pdo)),
             new BehaviorRepository($this->pdo), new McpTokenRepository($this->pdo), null, $chats);
     }
@@ -120,22 +120,26 @@ final class McpServerTest extends ReviewTestCase
         return [$author, (int)$this->pdo->query("SELECT id FROM review_pins WHERE review_id = {$rid}")->fetchColumn()];
     }
 
-    public function test付箋についての会話をそのまま記録し続きを足せる(): void
+    public function test付箋ごとに会話をそのまま記録し続きを足せる(): void
     {
-        [$author] = $this->readablePin();
-        $first = $this->call($author, 'save_improvement_chat', ['project' => 'a', 'page_path' => '/register', 'messages' => [
+        [$author, $pinId] = $this->readablePin();
+        $first = $this->call($author, 'save_improvement_chat', ['pin_id' => (string)$pinId, 'messages' => [
             ['role' => 'user', 'text' => 'この付箋を直したい'],
             ['role' => 'assistant', 'text' => "登録のあとに完了の表示を出しましょう。\n<b>案1</b>"],
         ]]);
         self::assertArrayNotHasKey('isError', $first);
         $chatId = $first['structuredContent']['chat_id'];
-        $this->call($author, 'save_improvement_chat', ['project' => 'a', 'page_path' => '/register', 'chat_id' => $chatId, 'messages' => [
+        $this->call($author, 'save_improvement_chat', ['pin_id' => (string)$pinId, 'chat_id' => $chatId, 'messages' => [
             ['role' => 'user', 'text' => '案1にします'],
         ]]);
-        // 画面を選ばずに書かれた声の付箋は、page_pathが空
-        $this->call($author, 'save_improvement_chat', ['project' => 'a', 'messages' => [['role' => 'user', 'text' => '全体の話']]]);
+        // 付箋のない前のレビューは、レビューのIDで記録する
+        $plain = (int)$this->review('a', $this->user('R2'));
+        $this->pdo->exec("DELETE FROM review_pins WHERE review_id = {$plain}");
+        $this->pdo->exec("UPDATE reviews SET one_fix = '全体に文字が小さい' WHERE id = {$plain}");
+        self::assertArrayNotHasKey('isError', $this->call($author, 'save_improvement_chat', ['review_id' => (string)$plain, 'messages' => [['role' => 'user', 'text' => '全体の話']]]));
         $chats = $this->chatService()->listForProject('a', $author);
-        self::assertSame(['', '/register'], array_column($chats, 'page_path'));
+        self::assertSame([null, (string)$pinId], array_column($chats, 'pin_id'));
+        self::assertSame([(string)$plain, null], array_column($chats, 'review_id'));
         self::assertSame(['user', 'assistant', 'user'], array_column($chats[1]['messages'], 'role'));
         self::assertSame("登録のあとに完了の表示を出しましょう。\n<b>案1</b>", $chats[1]['messages'][1]['text']);
         // 消せるのは自分の会話だけ
@@ -143,27 +147,39 @@ final class McpServerTest extends ReviewTestCase
         self::assertCount(1, $this->chatService()->listForProject('a', $author));
     }
 
-    public function testメンバーでない作品とほかの人の会話には記録できず形のおかしい発言は断る(): void
+    public function test読めない付箋とほかの人の会話には記録できず形のおかしい発言は断る(): void
     {
-        [$author] = $this->readablePin();
+        $author = $this->user('Author');
+        $this->project('a', [$author]);
+        $rid = (int)$this->review('a', $this->user('R'));
+        $locked = (int)$this->pdo->query("SELECT id FROM review_pins WHERE review_id = {$rid}")->fetchColumn();
         $msg = [['role' => 'user', 'text' => 'x']];
-        self::assertTrue($this->call($this->user('Stranger'), 'save_improvement_chat', ['project' => 'a', 'messages' => $msg])['isError']);
-        self::assertTrue($this->call($author, 'save_improvement_chat', ['project' => 'zzz', 'messages' => $msg])['isError']);
+        // まだ読めない（解放されていない）付箋とレビュー、メンバーでない人には書けない
+        self::assertTrue($this->call($author, 'save_improvement_chat', ['pin_id' => (string)$locked, 'messages' => $msg])['isError']);
+        self::assertTrue($this->call($author, 'save_improvement_chat', ['review_id' => (string)$rid, 'messages' => $msg])['isError']);
         self::assertSame(0, (int)$this->pdo->query('SELECT COUNT(*) FROM improvement_chats')->fetchColumn());
-        foreach ([['role' => 'system', 'text' => 'x'], ['role' => 'user', 'text' => '']] as $m) {
+
+        $this->review($this->project('b', [$this->user('B')]), $author);
+        self::assertTrue($this->call($this->user('Stranger'), 'save_improvement_chat', ['pin_id' => (string)$locked, 'messages' => $msg])['isError']);
+        foreach ([[['role' => 'system', 'text' => 'x']], [['role' => 'user', 'text' => '']]] as $m) {
             $bad = $this->server()->handle(['jsonrpc' => '2.0', 'id' => 1, 'method' => 'tools/call', 'params' => ['name' => 'save_improvement_chat',
-                'arguments' => ['project' => 'a', 'messages' => [$m]]]], $author);
+                'arguments' => ['pin_id' => (string)$locked, 'messages' => $m]]], $author);
             self::assertSame(-32602, $bad['error']['code']);
         }
-        $bad = $this->server()->handle(['jsonrpc' => '2.0', 'id' => 1, 'method' => 'tools/call', 'params' => ['name' => 'save_improvement_chat',
-            'arguments' => ['project' => 'a', 'page_path' => 'register', 'messages' => $msg]]], $author);
-        self::assertSame(-32602, $bad['error']['code']);
-        // ほかの人の会話と、ほかの画面の会話には続きを書けない
-        $chatId = $this->call($author, 'save_improvement_chat', ['project' => 'a', 'page_path' => '/a', 'messages' => $msg])['structuredContent']['chat_id'];
-        self::assertTrue($this->call($author, 'save_improvement_chat', ['project' => 'a', 'page_path' => '/b', 'chat_id' => $chatId, 'messages' => $msg])['isError']);
+        // pin_idとreview_idは、どちらか1つ
+        foreach ([[], ['pin_id' => (string)$locked, 'review_id' => (string)$rid]] as $ids) {
+            $bad = $this->server()->handle(['jsonrpc' => '2.0', 'id' => 1, 'method' => 'tools/call', 'params' => ['name' => 'save_improvement_chat',
+                'arguments' => $ids + ['messages' => $msg]]], $author);
+            self::assertSame(-32602, $bad['error']['code']);
+        }
+        // ほかの人の会話と、ほかの付箋の会話には続きを書けない
+        $chatId = $this->call($author, 'save_improvement_chat', ['pin_id' => (string)$locked, 'messages' => $msg])['structuredContent']['chat_id'];
+        $rid2 = (int)$this->review('a', $this->user('R2'));
+        $pin2 = (int)$this->pdo->query("SELECT id FROM review_pins WHERE review_id = {$rid2}")->fetchColumn();
+        self::assertTrue($this->call($author, 'save_improvement_chat', ['pin_id' => (string)$pin2, 'chat_id' => $chatId, 'messages' => $msg])['isError']);
         $other = $this->user('Other');
         $this->pdo->prepare("INSERT INTO project_members (project_id, user_id, role) SELECT id, ?, 'member' FROM projects WHERE slug = 'a'")->execute([$other['id']]);
-        self::assertTrue($this->call($other, 'save_improvement_chat', ['project' => 'a', 'page_path' => '/a', 'chat_id' => $chatId, 'messages' => $msg])['isError']);
+        self::assertTrue($this->call($other, 'save_improvement_chat', ['pin_id' => (string)$locked, 'chat_id' => $chatId, 'messages' => $msg])['isError']);
         self::assertSame([], $this->chatService()->listForProject('a', $other));
         try {
             $this->chatService()->delete((int)$chatId, $other);
@@ -177,13 +193,13 @@ final class McpServerTest extends ReviewTestCase
     {
         $u = $this->user('U');
         $names = array_column($this->server()->handle(['jsonrpc' => '2.0', 'id' => 1, 'method' => 'prompts/list'], $u)['result']['prompts'], 'name');
-        self::assertContains('fix_note', $names);
-        $text = $this->server()->handle(['jsonrpc' => '2.0', 'id' => 2, 'method' => 'prompts/get', 'params' => ['name' => 'fix_note', 'arguments' => ['project' => 'a', 'path' => '/register']]], $u)['result']['messages'][0]['content']['text'];
-        self::assertStringContainsString('画面 /register の付箋', $text);
-        self::assertStringContainsString('save_improvement_chat', $text);
-        $web = McpServer::fixNotePrompt('a', '', ['301'], ['88']);
-        self::assertStringContainsString('付箋のID 301、レビューのID 88', $web);
-        self::assertStringContainsString('page_path は空', $web);
+        self::assertContains('fix_pin', $names);
+        $text = $this->server()->handle(['jsonrpc' => '2.0', 'id' => 2, 'method' => 'prompts/get', 'params' => ['name' => 'fix_pin', 'arguments' => ['project' => 'a', 'pin' => '301']]], $u)['result']['messages'][0]['content']['text'];
+        self::assertStringContainsString('付箋 301', $text);
+        self::assertStringContainsString('pin_ids に 301', $text);
+        $web = McpServer::fixPinPrompt('a', 'review', '88', '');
+        self::assertStringContainsString('レビュー 88（付箋のない声）', $web);
+        self::assertStringContainsString('review_id は 88', $web);
     }
 
     public function testAIの下書きと会話の一覧にはつないだAIの名前が付く(): void
@@ -200,13 +216,14 @@ final class McpServerTest extends ReviewTestCase
         self::assertSame('Claude', $row['client_name']);
         self::assertSame([(string)$pinId], json_decode((string)$row['pin_ids'], true));
 
-        $this->chatService()->save($author + ['grant_id' => $grant], ['project' => 'a', 'messages' => [['role' => 'user', 'text' => 'x']]]);
+        $this->chatService()->save($author + ['grant_id' => $grant], ['pin_id' => (string)$pinId, 'messages' => [['role' => 'user', 'text' => 'x']]]);
         self::assertSame('Claude', $this->chatService()->listForProject('a', $author)[0]['client_name']);
     }
 
     private function chatService(): ImprovementChatService
     {
-        $reviews = new ReviewRepository($this->pdo);
-        return new ImprovementChatService(new ImprovementChatRepository($this->pdo), new ProjectRepository($this->pdo), new SettingsRepository($this->pdo));
+        $settings = new SettingsRepository($this->pdo);
+        return new ImprovementChatService(new ImprovementChatRepository($this->pdo), new ReviewRepository($this->pdo), new ProjectRepository($this->pdo),
+            new UnlockService(new UnlockRepository($this->pdo), $settings), $settings);
     }
 }
