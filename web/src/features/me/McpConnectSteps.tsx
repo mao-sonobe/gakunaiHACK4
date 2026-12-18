@@ -71,7 +71,7 @@ export const mcpExamples = [
   "まだレビューが少ない作品を教えて",
 ];
 
-/** AIとつなぐ手順。最初にAIを選び、そのAIでできることと貼り方を出す。マイページと、ダッシュボードの改善タブで使う（docs/07_ai.md の9.6、9.7） */
+/** AIとつなぐ手順。最初にAIを選び、そのAIでできることと貼り方を出す。ダッシュボードの改善タブで使う（docs/07_ai.md の9.6、9.7） */
 export function McpConnectSteps() {
   const [selected, setSelected] = useState<string | null>(null);
   const app = mcpApps.find((a) => a.id === selected) ?? null;

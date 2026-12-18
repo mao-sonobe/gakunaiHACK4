@@ -65,7 +65,7 @@ describe("右上のAIとつなぐボタン", () => {
     expect(dialog).not.toBeVisible();
   });
 
-  it("閉じるボタン、もう一度押す、くわしいつなぎ方で窓が閉じる", async () => {
+  it("閉じるボタン、もう一度押すで窓が閉じる", async () => {
     mockFetch({ "GET /me/mcp-connections": () => ({ status: 200, body: { data: [] } }) });
     const user = userEvent.setup();
     renderButton();
@@ -80,10 +80,6 @@ describe("右上のAIとつなぐボタン", () => {
     await user.click(button);
     expect(dialog).toBeVisible();
     await user.click(button);
-    expect(dialog).not.toBeVisible();
-
-    await user.click(button);
-    await user.click(within(dialog).getByRole("link", { name: "くわしいつなぎ方" }));
     expect(dialog).not.toBeVisible();
   });
 

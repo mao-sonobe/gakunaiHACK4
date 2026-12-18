@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from "react";
-import { Link, useLocation } from "react-router-dom";
+import { useLocation } from "react-router-dom";
 import { CopyButton } from "../../components/CopyButton";
 import { relativeTime } from "../../lib/time";
 import { isLocalHost, mcpApps, mcpExamples } from "./McpConnectSteps";
@@ -11,7 +11,7 @@ const isConnected = (name: string, connections: McpConnection[]) =>
 
 /**
  * ヘッダーの右上に置く、AIとつなぐボタン。押すと小さな窓が開く（docs/05_screens.md のS-12）。
- * ログインしているときだけ置く。閉じるボタン、外を押す、Escキー、フォーカスが外に出る、ページを移ると閉じる
+ * ログインしているときだけ置く。閉じるボタン、外を押す、Escキー、フォーカスが外に出る、ページを移ると閉じる。AIとつなぐ・切るは、この窓だけで行う（マイページには置かない）
  */
 export function AiConnectButton() {
   const [open, setOpen] = useState(false);
@@ -250,10 +250,6 @@ export function AiConnectMenu({ onClose }: { onClose?: () => void }) {
           </ul>
         </section>
       )}
-
-      <Link to="/mypage#mcp" className="link text-sm" onClick={onClose}>
-        くわしいつなぎ方
-      </Link>
     </div>
   );
 }
