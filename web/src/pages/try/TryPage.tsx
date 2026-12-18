@@ -191,11 +191,6 @@ function Overlay({ review, frameable, stream, shareError }: OverlayProps) {
   const shot = useTabShot(stream, shareError);
   const area = useRef<HTMLDivElement>(null);
   const [placing, setPlacing] = useState(false);
-  // ＋をつまんで引っぱっているあいだの、指やマウスの場所
-  const [drag, setDrag] = useState<{ x: number; y: number } | null>(null);
-  const grab = useRef<{ x: number; y: number; moved: boolean } | null>(null);
-  // 引っぱり終えた直後に来るclickを、押したことにしない
-  const dropped = useRef(false);
   const [shooting, setShooting] = useState(false);
   const [spot, setSpot] = useState<Spot | null>(null);
   // 場所を決めずに書いている付箋。枠に出せない作品は、はじめから出す
@@ -218,16 +213,12 @@ function Overlay({ review, frameable, stream, shareError }: OverlayProps) {
     error: formMessage(add.error),
   };
 
-  const onPlace = (e: MouseEvent) =>
-    // キーボードで押したとき（detailが0）は、場所がないので中央にする
-    placeAt(e.detail === 0 ? null : { x: e.clientX, y: e.clientY });
-
-  /** 画面の座標（nullなら作品の真ん中）に付箋を置く */
-  const placeAt = async (at: { x: number; y: number } | null) => {
+  const onPlace = async (e: MouseEvent) => {
     const box = area.current?.getBoundingClientRect();
     if (!box || shooting) return;
-    const x = at ? at.x - box.left : box.width / 2;
-    const y = at ? at.y - box.top : box.height / 2;
+    // キーボードで押したとき（detailが0）は、場所がないので中央にする
+    const x = e.detail === 0 ? box.width / 2 : e.clientX - box.left;
+    const y = e.detail === 0 ? box.height / 2 : e.clientY - box.top;
     let image: Blob | null = null;
     if (shot.on) {
       setShooting(true);
@@ -347,16 +338,6 @@ function Overlay({ review, frameable, stream, shareError }: OverlayProps) {
           )}
         </header>
 
-        {drag && (
-          // つまんでいるあいだ、作品の上に貼られる印が指やマウスについてくる
-          <span
-            aria-hidden="true"
-            className="pointer-events-none fixed z-50 -translate-x-1/2 -translate-y-full"
-            style={{ left: drag.x, top: drag.y }}
-          >
-            <PlaceMark n={pins.length + 1} size={34} />
-          </span>
-        )}
         <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-3">
           {pins.length > 0 && <PinList reviewId={review.id} pins={pins} editable compact />}
           {free ? (
@@ -376,49 +357,7 @@ function Overlay({ review, frameable, stream, shareError }: OverlayProps) {
               aria-label={src ? "付箋を貼る" : "付箋を書く"}
               title={src ? "作品の上を押して、付箋を貼る" : "付箋を書く"}
               aria-pressed={src ? placing : undefined}
-              // 枠に出せる作品は、＋をつまんで作品の上に落としても貼れる
-              style={src ? { touchAction: "none" } : undefined}
-              onPointerDown={(e) => {
-                if (!src) return;
-                grab.current = { x: e.clientX, y: e.clientY, moved: false };
-                e.currentTarget.setPointerCapture?.(e.pointerId);
-              }}
-              onPointerMove={(e) => {
-                const g = grab.current;
-                if (!g) return;
-                if (!g.moved && Math.hypot(e.clientX - g.x, e.clientY - g.y) < 6) return;
-                if (!g.moved) {
-                  g.moved = true;
-                  setPlacing(true);
-                  setSpot(null);
-                }
-                setDrag({ x: e.clientX, y: e.clientY });
-              }}
-              onPointerUp={(e) => {
-                const g = grab.current;
-                grab.current = null;
-                if (!g?.moved) return;
-                dropped.current = true;
-                setDrag(null);
-                const box = area.current?.getBoundingClientRect();
-                const inside =
-                  box &&
-                  e.clientX >= box.left &&
-                  e.clientX <= box.right &&
-                  e.clientY >= box.top &&
-                  e.clientY <= box.bottom;
-                if (inside) void placeAt({ x: e.clientX, y: e.clientY });
-                else setPlacing(false);
-              }}
-              onPointerCancel={() => {
-                grab.current = null;
-                setDrag(null);
-              }}
               onClick={() => {
-                if (dropped.current) {
-                  dropped.current = false;
-                  return;
-                }
                 if (src) {
                   setPlacing(!placing);
                   setSpot(null);
