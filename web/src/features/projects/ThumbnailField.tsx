@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import type { ProjectDetail, ThumbnailSource } from "../../api/types";
 import { FieldNote } from "../../components/FieldNote";
-import { Icon } from "../../components/Icon";
 import { Thumbnail } from "../../components/Thumbnail";
 import { fieldErrors, formMessage } from "../../lib/errors";
-import { canCaptureTab, captureTab } from "./captureTab";
+import { CaptureOverlay } from "./CaptureOverlay";
+import { canCaptureTab } from "./captureTab";
 import { useThumbnail } from "./useThumbnail";
 
 const ACCEPT = "image/jpeg,image/png,image/webp";
@@ -47,11 +47,9 @@ interface Layout {
 
 function Frame({ slug, url, status, onPick, busy, secondary, error, workUrl }: Layout) {
   const input = useRef<HTMLInputElement>(null);
-  const [captureError, setCaptureError] = useState<string | null>(null);
-  // 一覧で何も選ばなかったときは、作品のタブが開いていなかったかもしれないので、開く場所を出す
-  const [cancelled, setCancelled] = useState(false);
+  const [capturing, setCapturing] = useState(false);
   const canCapture = canCaptureTab();
-  const shown = captureError ?? error;
+  const hasWork = /^https?:\/\//.test(workUrl ?? "");
   const disabled = busy !== undefined;
   return (
     <div className="flex flex-col gap-2">
@@ -74,16 +72,9 @@ function Frame({ slug, url, status, onPick, busy, secondary, error, workUrl }: L
               <button
                 type="button"
                 className="btn btn-outline min-h-11"
-                disabled={disabled}
-                aria-describedby="thumbnail-capture-hint"
-                onClick={async () => {
-                  setCaptureError(null);
-                  setCancelled(false);
-                  const got = await captureTab();
-                  if (got.error) setCaptureError(got.error);
-                  if (got.cancelled) setCancelled(true);
-                  if (got.file) onPick(got.file);
-                }}
+                disabled={disabled || !hasWork}
+                aria-describedby={hasWork ? undefined : "thumbnail-capture-hint"}
+                onClick={() => setCapturing(true)}
               >
                 作品の画面を撮る
               </button>
@@ -98,25 +89,9 @@ function Frame({ slug, url, status, onPick, busy, secondary, error, workUrl }: L
               画像ファイルを選ぶ
             </button>
           </div>
-          {canCapture && (
+          {canCapture && !hasWork && (
             <p id="thumbnail-capture-hint" className="text-hint text-gray-600">
-              {cancelled && workUrl?.startsWith("https://") ? (
-                <>
-                  一覧に作品のタブがなければ、
-                  <a
-                    href={workUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="link inline-flex items-center gap-1"
-                  >
-                    作品を開いて
-                    <Icon name="external" size={12} />
-                  </a>
-                  から、もう一度押してください。
-                </>
-              ) : (
-                "押すと開いているタブの一覧が出ます。作品のタブを選ぶと、その画面を1枚撮ります。"
-              )}
+              デプロイ先URLを入れると、作品の画面を撮れます。
             </p>
           )}
           {secondary && (
@@ -141,13 +116,23 @@ function Frame({ slug, url, status, onPick, busy, secondary, error, workUrl }: L
               if (file) onPick(file);
             }}
           />
-          {shown && (
+          {error && (
             <p role="alert" className="text-sm text-danger">
-              {shown}
+              {error}
             </p>
           )}
         </div>
       </div>
+      {capturing && workUrl && (
+        <CaptureOverlay
+          url={workUrl}
+          onClose={() => setCapturing(false)}
+          onDone={(file) => {
+            setCapturing(false);
+            onPick(file);
+          }}
+        />
+      )}
     </div>
   );
 }
