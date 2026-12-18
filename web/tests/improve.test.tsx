@@ -78,224 +78,113 @@ const done: Suggestion = {
   ],
 };
 
-describe("S-08 改善タブ", () => {
-  it("改善提案を作ると、その提案のページへ移る", async () => {
-    let created = false;
-    const calls = mockFetch({
-      "GET /auth/me": loggedIn,
-      "GET /projects/ofukuro": () => ({ status: 200, body: { data: project } }),
-      "GET /projects/ofukuro/suggestions": () => ({
-        status: 200,
-        body: { data: created ? [done] : [], meta: { remaining_today: created ? 2 : 3 } },
-      }),
-      "GET /projects/ofukuro/update-logs": () => ({ status: 200, body: { data: [] } }),
-      "GET /me/mcp-connections": noConnections,
-      "POST /projects/ofukuro/suggestions": () => {
-        created = true;
-        return { status: 202, body: { data: { id: "45", status: "queued" } } };
-      },
-      "GET /suggestions/45": () => ({ status: 200, body: { data: done } }),
-    });
-    const router = renderAt("/projects/ofukuro/dashboard?tab=improve");
-    expect(await screen.findByText("今日はあと3回作れます")).toBeInTheDocument();
-    expect(screen.getByRole("tab", { name: "改善" })).toHaveAttribute("aria-selected", "true");
-    await userEvent.setup().click(screen.getByRole("button", { name: "改善提案を作る" }));
-    expect(await screen.findByRole("heading", { name: "AI改善提案" })).toBeInTheDocument();
-    expect(router.state.location.pathname).toBe("/projects/ofukuro/suggestions/45");
-    expect(calls.filter((c) => c.key === "POST /projects/ofukuro/suggestions")).toHaveLength(1);
+const conn = (id: string, name: string) => ({
+  id,
+  name,
+  host: "",
+  last_used_at: null,
+  created_at: "",
+});
+const improveRoutes = (over: Record<string, () => { status: number; body?: unknown }> = {}) => ({
+  "GET /auth/me": loggedIn,
+  "GET /projects/ofukuro": () => ({ status: 200, body: { data: project } }),
+  "GET /projects/ofukuro/reviews": () => ({
+    status: 200,
+    body: { data: [review("88", "登録のあと何も出ない", "none")] },
+  }),
+  "GET /projects/ofukuro/suggestions": () => ({
+    status: 200,
+    body: { data: [], meta: { remaining_today: 3, limit_reason: null, server_ai: false } },
+  }),
+  "GET /projects/ofukuro/update-logs": () => ({ status: 200, body: { data: [] } }),
+  "GET /projects/ofukuro/update-log-drafts": () => ({ status: 200, body: { data: [] } }),
+  "GET /me/mcp-connections": noConnections,
+  ...over,
+});
+
+describe("S-08 改善タブ：改善提案を作る（つないだ自分のAI）", () => {
+  it("まだつないでいなければ、ボタンの代わりにつなぐ手順を出す", async () => {
+    mockFetch(improveRoutes());
+    renderAt("/projects/ofukuro/dashboard?tab=improve");
+    expect(await screen.findByText("読めるレビュー1件をもとに考えます。")).toBeInTheDocument();
+    expect(
+      await screen.findByText(/チャットに長いデータを貼る必要はありません/),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /改善提案を作る/ })).not.toBeInTheDocument();
+    // チームのキーがないときは、サイトのAIで作る仕組みを出さない
+    expect(screen.queryByText(/サイトのAIで作る/)).not.toBeInTheDocument();
   });
 
-  it("改善提案に入るのは読めるレビューだけで、その件数を出す", async () => {
-    const locked = {
-      id: "91",
-      locked: true as const,
-      submitted_at: "2026-12-13T08:00:00.000Z",
-      size: "long" as const,
-      pin_count: 0,
-    };
-    const data: unknown[] = [
-      review("88", "登録のあと何も出ない", "none"),
-      locked,
-      { ...locked, id: "92" },
-    ];
-    mockFetch({
-      "GET /auth/me": loggedIn,
-      "GET /projects/ofukuro": () => ({ status: 200, body: { data: project } }),
-      "GET /projects/ofukuro/reviews": () => ({ status: 200, body: { data } }),
-      "GET /projects/ofukuro/suggestions": () => ({
-        status: 200,
-        body: { data: [], meta: { remaining_today: 3 } },
+  it("選んだAIで、頼む文をコピーしてそのAIのチャットを開く", async () => {
+    mockFetch(
+      improveRoutes({
+        "GET /me/mcp-connections": () => ({
+          status: 200,
+          body: { data: [conn("1", "Claude"), conn("2", "ChatGPT")] },
+        }),
       }),
-      "GET /projects/ofukuro/update-logs": () => ({ status: 200, body: { data: [] } }),
-    });
+    );
+    const open = vi.spyOn(window, "open").mockImplementation(() => null);
+    const user = userEvent.setup();
     renderAt("/projects/ofukuro/dashboard?tab=improve");
+    const group = await screen.findByRole("group", { name: "使うAI" });
     expect(
-      await screen.findByText("読めるレビュー1件をもとに作ります。まだ読めない2件は入りません。"),
+      screen.getByText(/＋から「学内フィードバック：改善提案を作る」を選ぶだけ/),
     ).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "改善提案を作る" })).toBeEnabled();
+    await user.click(within(group).getByRole("button", { name: "ChatGPT" }));
+    await user.click(screen.getByRole("button", { name: "改善提案を作る（ChatGPT）↗" }));
+    expect(await navigator.clipboard.readText()).toContain("作品「ofukuro」");
+    expect(open).toHaveBeenCalledWith("https://chatgpt.com/", "_blank", "noopener,noreferrer");
+    open.mockRestore();
   });
 
   it("読めるレビューがないときは、改善提案を作れない", async () => {
-    mockFetch({
-      "GET /auth/me": loggedIn,
-      "GET /projects/ofukuro": () => ({ status: 200, body: { data: project } }),
-      "GET /projects/ofukuro/reviews": () => ({
-        status: 200,
-        body: {
-          data: [
-            {
-              id: "91",
-              locked: true,
-              submitted_at: "2026-12-13T08:00:00.000Z",
-              size: "short",
-              pin_count: 0,
-            },
-          ],
-        },
+    mockFetch(
+      improveRoutes({
+        "GET /projects/ofukuro/reviews": () => ({ status: 200, body: { data: [] } }),
+        "GET /me/mcp-connections": () => ({ status: 200, body: { data: [conn("1", "Claude")] } }),
       }),
-      "GET /projects/ofukuro/suggestions": () => ({
-        status: 200,
-        body: { data: [], meta: { remaining_today: 3 } },
-      }),
-      "GET /projects/ofukuro/update-logs": () => ({ status: 200, body: { data: [] } }),
-    });
-    renderAt("/projects/ofukuro/dashboard?tab=improve");
-    expect(
-      await screen.findByText(/読めるレビューがまだないので、改善提案は作れません/),
-    ).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "改善提案を作る" })).toBeDisabled();
-  });
-
-  it("月の上限に達したら、理由を出してボタンを押せなくする", async () => {
-    mockFetch({
-      "GET /auth/me": loggedIn,
-      "GET /projects/ofukuro": () => ({ status: 200, body: { data: project } }),
-      "GET /projects/ofukuro/suggestions": () => ({
-        status: 200,
-        body: { data: [done], meta: { remaining_today: 0, limit_reason: "monthly" } },
-      }),
-      "GET /projects/ofukuro/update-logs": () => ({ status: 200, body: { data: [] } }),
-      "GET /me/mcp-connections": noConnections,
-    });
-    renderAt("/projects/ofukuro/dashboard?tab=improve");
-    expect(await screen.findByText("今月はAIの利用上限に達しました")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "改善提案を作る" })).toBeDisabled();
-    expect(screen.getByText(/候補1件/)).toBeInTheDocument();
-  });
-
-  it("改善提案のAPIがまだないときは、準備中と出してボタンを止める", async () => {
-    mockFetch({
-      "GET /auth/me": loggedIn,
-      "GET /projects/ofukuro": () => ({ status: 200, body: { data: project } }),
-      "GET /projects/ofukuro/suggestions": () => ({
-        status: 404,
-        body: { error: { code: "not_found", message: "見つかりません", fields: {} } },
-      }),
-      "GET /projects/ofukuro/update-logs": () => ({ status: 200, body: { data: [] } }),
-      "GET /me/mcp-connections": noConnections,
-    });
-    renderAt("/projects/ofukuro/dashboard?tab=improve");
-    expect(await screen.findByText(/AI改善提案は準備中です/)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "改善提案を作る" })).toBeDisabled();
-  });
-
-  it("自分のClaudeとつなぐ手順を出し、許可して戻ったら、貼る文だけにする", async () => {
-    let connected = false;
-    mockFetch({
-      "GET /auth/me": loggedIn,
-      "GET /projects/ofukuro": () => ({ status: 200, body: { data: project } }),
-      "GET /projects/ofukuro/suggestions": () => ({
-        status: 200,
-        body: { data: [], meta: { remaining_today: 0, limit_reason: "daily" } },
-      }),
-      "GET /projects/ofukuro/update-logs": () => ({ status: 200, body: { data: [] } }),
-      "GET /me/mcp-connections": () => ({
-        status: 200,
-        body: {
-          data: connected
-            ? [
-                {
-                  id: "1",
-                  name: "Claude Code",
-                  host: "localhost",
-                  last_used_at: null,
-                  created_at: "",
-                },
-              ]
-            : [],
-        },
-      }),
-    });
-    const user = userEvent.setup();
-    renderAt("/projects/ofukuro/dashboard?tab=improve");
-    // つなぐ手順は、AIを選ぶと出る
-    await user.click(await screen.findByRole("button", { name: "Claude" }));
-    expect(screen.getByText(/^claude mcp add --transport http/)).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "文をコピー" }));
-    expect(await screen.findByText("コピーしました")).toBeInTheDocument();
-    expect(await navigator.clipboard.readText()).toContain("作品「ofukuro」");
-
-    connected = true;
-    window.dispatchEvent(new Event("visibilitychange"));
-    expect(await screen.findByText(/つながっています（Claude Code）/)).toBeInTheDocument();
-    expect(screen.queryByText(/^claude mcp add/)).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "文をコピー" })).toBeInTheDocument();
-  });
-});
-
-describe("S-08 改善タブ：つないだAIを選ぶ", () => {
-  it("2つ以上つないでいれば使うAIを選べ、選んだAIの呼び出し方と開くボタンを出す", async () => {
-    const c = (id: string, name: string) => ({
-      id,
-      name,
-      host: "",
-      last_used_at: null,
-      created_at: "",
-    });
-    mockFetch({
-      "GET /auth/me": loggedIn,
-      "GET /projects/ofukuro": () => ({ status: 200, body: { data: project } }),
-      "GET /projects/ofukuro/suggestions": () => ({
-        status: 200,
-        body: { data: [], meta: { remaining_today: 0, limit_reason: "daily" } },
-      }),
-      "GET /projects/ofukuro/update-logs": () => ({ status: 200, body: { data: [] } }),
-      "GET /me/mcp-connections": () => ({
-        status: 200,
-        body: { data: [c("1", "Claude"), c("2", "ChatGPT")] },
-      }),
-    });
-    const user = userEvent.setup();
-    renderAt("/projects/ofukuro/dashboard?tab=improve");
-
-    const group = await screen.findByRole("group", { name: "使うAI" });
-    expect(within(group).getByRole("button", { name: "Claude" })).toHaveAttribute(
-      "aria-pressed",
-      "true",
     );
-    expect(screen.getByRole("heading", { name: "次の文をClaudeに貼る" })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Claudeを開く" })).toHaveAttribute(
+    renderAt("/projects/ofukuro/dashboard?tab=improve");
+    const button = await screen.findByRole("button", { name: "改善提案を作る（Claude）↗" });
+    await waitFor(() => expect(button).toBeDisabled());
+  });
+
+  it("AIが書いた下書きを出し、確かめて公開する画面へつなぐ", async () => {
+    mockFetch(
+      improveRoutes({
+        "GET /projects/ofukuro/update-log-drafts": () => ({
+          status: 200,
+          body: {
+            data: [
+              {
+                id: "7",
+                title: "登録後に完了メッセージを出した",
+                body: "直したところ",
+                change_url: null,
+                review_ids: ["88"],
+                client_name: "Claude",
+                created_at: "2026-12-18T03:00:00.000Z",
+              },
+            ],
+          },
+        }),
+        "GET /projects/ofukuro/suggestions": () => ({
+          status: 200,
+          body: { data: [], meta: { remaining_today: 3, limit_reason: null, server_ai: true } },
+        }),
+      }),
+    );
+    renderAt("/projects/ofukuro/dashboard?tab=improve");
+    expect(await screen.findByText("登録後に完了メッセージを出した")).toBeInTheDocument();
+    expect(screen.getByText(/Claudeが書きました/)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "確かめて公開する" })).toHaveAttribute(
       "href",
-      "https://claude.ai/new",
+      "/projects/ofukuro/update-logs/new?draft=7",
     );
-
-    await user.click(within(group).getByRole("button", { name: "ChatGPT" }));
-    expect(screen.getByRole("heading", { name: "次の文をChatGPTに貼る" })).toBeInTheDocument();
-    expect(screen.getByText(/＠を打ち、作ったプラグインを選んで/)).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "ChatGPTを開く" })).toHaveAttribute(
-      "href",
-      "https://chatgpt.com/",
-    );
-    await user.click(screen.getByRole("button", { name: "文をコピー" }));
-    expect(await navigator.clipboard.readText()).toContain(
-      "学内フィードバック（gakunai-feedback）",
-    );
-
-    const opened = vi.fn();
-    window.addEventListener("open-ai-menu", opened);
-    await user.click(screen.getByRole("button", { name: "つながりを見る" }));
-    expect(opened).toHaveBeenCalled();
-    window.removeEventListener("open-ai-menu", opened);
+    expect(screen.getByRole("button", { name: "消す" })).toBeInTheDocument();
+    // チームのキーがあるときだけ、サイトのAIで作る仕組みを出す
+    expect(screen.getByText("サイトのAIで作る（チームのキーを使う）")).toBeInTheDocument();
   });
 });
 
@@ -385,7 +274,6 @@ describe("S-10 更新ログ", () => {
           ],
         },
       }),
-      "GET /projects/ofukuro/update-log-drafts": () => ({ status: 200, body: { data: [] } }),
       "POST /projects/ofukuro/update-logs": () => ({
         status: 201,
         body: { data: { id: "1", notified_reviewers: 1 } },
@@ -410,68 +298,6 @@ describe("S-10 更新ログ", () => {
         body: "登録のあとに表示を足しました",
         change_url: "",
         review_ids: ["88"],
-      });
-    });
-  });
-
-  it("自分のAIが作った下書きを出し、URLで開いた下書きを入れて、投稿のときに下書きのIDを送る", async () => {
-    let drafts = [
-      {
-        id: "5",
-        title: "完了の表示を足した",
-        body: "## 直したところ\n\n登録のあとに表示を足した\n\n## 工夫したこと、考えたこと\n\n押したことが分かるように",
-        change_url: "https://github.com/example/ofukuro/pull/3",
-        review_ids: ["88"],
-        source: "Claude",
-        created_at: "2026-12-17T08:00:00.000Z",
-      },
-      {
-        id: "6",
-        title: "古い下書き",
-        body: "前に作ったもの",
-        change_url: null,
-        review_ids: [],
-        source: "ChatGPT",
-        created_at: "2026-12-16T08:00:00.000Z",
-      },
-    ];
-    const calls = mockFetch({
-      "GET /auth/me": loggedIn,
-      "GET /projects/ofukuro/reviews": () => ({
-        status: 200,
-        body: { data: [review("88", "登録のあと何も出ない", "planned")] },
-      }),
-      "GET /projects/ofukuro/update-log-drafts": () => ({ status: 200, body: { data: drafts } }),
-      "DELETE /projects/ofukuro/update-log-drafts/6": () => {
-        drafts = drafts.filter((d) => d.id !== "6");
-        return { status: 204 };
-      },
-      "POST /projects/ofukuro/update-logs": () => ({
-        status: 201,
-        body: { data: { id: "1", notified_reviewers: 1 } },
-      }),
-    });
-    renderAt("/projects/ofukuro/update-logs/new?draft=5");
-    const user = userEvent.setup();
-
-    const list = await screen.findByRole("region", { name: "AIが作った下書き" });
-    expect(list).toHaveTextContent("Claudeから");
-    await waitFor(() =>
-      expect(screen.getByLabelText(/タイトル/)).toHaveValue("完了の表示を足した"),
-    );
-    expect(screen.getByLabelText(/^本文/)).toHaveValue(drafts[0].body);
-    expect(await screen.findByRole("checkbox", { name: /登録のあと何も出ない/ })).toBeChecked();
-
-    await user.click(screen.getByRole("button", { name: "「古い下書き」の下書きを消す" }));
-    await waitFor(() => expect(list).not.toHaveTextContent("古い下書き"));
-
-    await user.click(screen.getByRole("button", { name: "投稿する" }));
-    await waitFor(() => {
-      const sent = calls.find((c) => c.key === "POST /projects/ofukuro/update-logs");
-      expect(body(sent?.init)).toMatchObject({
-        title: "完了の表示を足した",
-        review_ids: ["88"],
-        draft_id: "5",
       });
     });
   });

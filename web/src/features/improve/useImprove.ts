@@ -5,7 +5,6 @@ import type {
   SuggestionDecision,
   SuggestionItem,
   UpdateLog,
-  UpdateLogDraft,
   UpdateLogInput,
 } from "../../api/types";
 
@@ -26,6 +25,7 @@ export function useSuggestions(slug: string, enabled: boolean) {
       return {
         suggestions: res.data,
         remainingToday: typeof remaining === "number" ? remaining : null,
+        serverAi: res.meta?.server_ai === true,
         limitReason: reason === "daily" || reason === "monthly" ? reason : null,
       };
     },
@@ -93,17 +93,24 @@ export function useCreateUpdateLog(slug: string) {
       qc.invalidateQueries({ queryKey: logsKey(slug) });
       // 選んだレビューの対応状況が「対応した」になる
       qc.invalidateQueries({ queryKey: ["reviews", "project", slug] });
-      qc.invalidateQueries({ queryKey: draftsKey(slug) });
     },
   });
 }
 
-const draftsKey = (slug: string) => ["projects", slug, "update-log-drafts"];
+/** AIがMCPで書いた改善の記録の下書き（docs/04_api.md） */
+export type UpdateLogDraft = {
+  id: string;
+  title: string;
+  body: string;
+  change_url: string | null;
+  review_ids: string[];
+  client_name: string | null;
+  created_at: string;
+};
 
-/** 自分のAIからMCPで作った更新ログの下書き（docs/07_ai.md の9.4） */
 export function useUpdateLogDrafts(slug: string) {
   return useQuery({
-    queryKey: draftsKey(slug),
+    queryKey: ["update-log-drafts", slug],
     queryFn: async () =>
       (await api.get<UpdateLogDraft[]>(`/projects/${slug}/update-log-drafts`)).data,
   });
@@ -112,7 +119,9 @@ export function useUpdateLogDrafts(slug: string) {
 export function useDeleteUpdateLogDraft(slug: string) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (id: string) => api.delete(`/projects/${slug}/update-log-drafts/${id}`),
-    onSuccess: () => qc.invalidateQueries({ queryKey: draftsKey(slug) }),
+    mutationFn: async (id: string) => {
+      await api.delete(`/update-log-drafts/${id}`);
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["update-log-drafts", slug] }),
   });
 }

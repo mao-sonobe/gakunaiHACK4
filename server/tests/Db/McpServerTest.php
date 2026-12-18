@@ -5,18 +5,13 @@ declare(strict_types=1);
 namespace Fbp\Tests\Db;
 
 use DateTimeImmutable;
-use Fbp\Mail\FileMailer;
 use Fbp\Repository\BehaviorRepository;
-use Fbp\Repository\FeedbackRepository;
-use Fbp\Repository\NotificationRepository;
 use Fbp\Repository\McpTokenRepository;
 use Fbp\Repository\ProjectRepository;
 use Fbp\Repository\ReviewRepository;
 use Fbp\Repository\SettingsRepository;
 use Fbp\Repository\UnlockRepository;
-use Fbp\Service\FeedbackService;
 use Fbp\Service\McpServer;
-use Fbp\Service\NotificationService;
 use Fbp\Service\McpTokenService;
 use Fbp\Service\ReviewPresenter;
 use Fbp\Service\UnlockService;
@@ -29,11 +24,8 @@ final class McpServerTest extends ReviewTestCase
     {
         $reviews = new ReviewRepository($this->pdo);
         $unlock = new UnlockService(new UnlockRepository($this->pdo), new SettingsRepository($this->pdo));
-        $clock = new Clock(new DateTimeImmutable($this->now));
-        $feedback = new FeedbackService(new FeedbackRepository($this->pdo), $reviews, new ProjectRepository($this->pdo), $unlock,
-            new NotificationService(new NotificationRepository($this->pdo), new FileMailer(sys_get_temp_dir(), $clock), new Config([]), $clock), new Config([]), $clock);
         return new McpServer(new ProjectRepository($this->pdo), $reviews, new ReviewPresenter($reviews, $unlock, new BehaviorRepository($this->pdo)),
-            new BehaviorRepository($this->pdo), new McpTokenRepository($this->pdo), $feedback, 'https://fb.example');
+            new BehaviorRepository($this->pdo), new McpTokenRepository($this->pdo));
     }
 
     private function tokens(): McpTokenService
@@ -54,7 +46,7 @@ final class McpServerTest extends ReviewTestCase
         self::assertSame('2025-03-26', $init['result']['protocolVersion']);
         self::assertNull($this->server()->handle(['jsonrpc' => '2.0', 'method' => 'notifications/initialized'], $u));
         $tools = array_column($this->server()->handle(['jsonrpc' => '2.0', 'id' => 2, 'method' => 'tools/list'], $u)['result']['tools'], 'name');
-        self::assertSame(['list_my_projects', 'get_reviews', 'get_insights', 'get_improvement_context', 'list_review_targets', 'draft_update_log'], $tools);
+        self::assertSame(['list_my_projects', 'get_reviews', 'get_insights', 'get_improvement_context', 'list_review_targets'], $tools);
         self::assertSame(-32601, $this->server()->handle(['jsonrpc' => '2.0', 'id' => 3, 'method' => 'tools/write'], $u)['error']['code']);
     }
 
@@ -113,42 +105,5 @@ final class McpServerTest extends ReviewTestCase
         self::assertNull($this->tokens()->userFor($t['token']));
         self::assertNull($this->tokens()->userFor('fbp_mcp_wrong'));
         self::assertSame(0, (int)$this->pdo->query("SELECT COUNT(*) FROM mcp_tokens WHERE token_hash = '" . $t['token'] . "'")->fetchColumn());
-    }
-
-    public function test直したあとの更新ログはだれにも知らせない下書きになり作者が投稿すると消える(): void
-    {
-        $author = $this->user('Author');
-        $this->project('a', [$author]);
-        $locked = $this->review('a', $reviewer = $this->user('R'));
-        $author['mcp_client'] = 'Claude';
-
-        // まだ読めないレビューは、対応したレビューに選べない
-        $bad = $this->call($author, 'draft_update_log', ['project' => 'a', 'title' => '完了の表示', 'changes' => '登録のあとに完了の表示を出した', 'thoughts' => '押したことが分かるように', 'review_ids' => [$locked]]);
-        self::assertTrue($bad['isError']);
-        self::assertStringContainsString('読めるレビュー', $bad['content'][0]['text']);
-        self::assertTrue($this->call($author, 'draft_update_log', ['project' => 'a', 'title' => 'x', 'changes' => '', 'thoughts' => ''])['isError']);
-        self::assertTrue($this->call($this->user('Stranger'), 'draft_update_log', ['project' => 'a', 'title' => 'x', 'changes' => 'y', 'thoughts' => 'z'])['isError']);
-
-        $this->review($this->project('b', [$this->user('B')]), $author);
-        $before = (int)$this->pdo->query('SELECT COUNT(*) FROM notifications')->fetchColumn();
-        $d = $this->call($author, 'draft_update_log', ['project' => 'a', 'title' => '完了の表示', 'changes' => '登録のあとに完了の表示を出した', 'thoughts' => '押したことが分かるように', 'review_ids' => [$locked]])['structuredContent'];
-        self::assertSame('https://fb.example/projects/a/update-logs/new?draft=' . $d['draft_id'], $d['review_url']);
-        self::assertSame(0, (int)$this->pdo->query('SELECT COUNT(*) FROM update_logs')->fetchColumn(), '下書きは公開しない');
-        self::assertSame($before, (int)$this->pdo->query('SELECT COUNT(*) FROM notifications')->fetchColumn(), '下書きでは知らせない');
-
-        $clock = new Clock(new DateTimeImmutable($this->now));
-        $reviews = new ReviewRepository($this->pdo);
-        $feedback = new FeedbackService(new FeedbackRepository($this->pdo), $reviews, new ProjectRepository($this->pdo),
-            new UnlockService(new UnlockRepository($this->pdo), new SettingsRepository($this->pdo)),
-            new NotificationService(new NotificationRepository($this->pdo), new FileMailer(sys_get_temp_dir(), $clock), new Config([]), $clock), new Config([]), $clock);
-        $drafts = $feedback->drafts('a', $author);
-        self::assertSame('Claude', $drafts[0]['source']);
-        self::assertSame([$locked], $drafts[0]['review_ids']);
-        self::assertStringContainsString("## 直したところ\n\n登録のあとに完了の表示を出した\n\n## 工夫したこと、考えたこと\n\n押したことが分かるように", $drafts[0]['body']);
-
-        $feedback->postUpdateLog('a', $author, ['title' => $drafts[0]['title'], 'body' => $drafts[0]['body'], 'review_ids' => $drafts[0]['review_ids'], 'draft_id' => $drafts[0]['id']]);
-        self::assertSame([], $feedback->drafts('a', $author));
-        self::assertSame($before + 1, (int)$this->pdo->query('SELECT COUNT(*) FROM notifications')->fetchColumn(), '投稿したときに、レビューを書いた人に知らせる');
-        unset($reviewer);
     }
 }

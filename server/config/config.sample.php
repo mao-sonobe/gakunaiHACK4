@@ -91,8 +91,6 @@ return [
         'update_log_title_max' => 100,
         'update_log_url_max' => 500,
         'update_log_body_max' => 5000,
-        // 自分のAIからMCPで作る更新ログの下書き：作品ごとにこの数まで（docs/07_ai.mdの9.4）
-        'update_log_drafts_max' => 20,
         'mcp_tokens_per_user' => 5,
         // GoogleとGitHubのログイン：向こうの画面から戻るまで、初めての人が表示名を決めるまでの時間
         'oauth_state_ttl_sec' => 600,

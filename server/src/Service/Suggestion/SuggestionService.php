@@ -53,7 +53,8 @@ final class SuggestionService
         $rows = $this->suggestions->listForProject((int)$project['id'], self::LIST_LIMIT);
         $items = $this->suggestions->itemsFor(array_map(static fn ($r) => (int)$r['id'], $rows));
         $data = array_map(fn ($r) => $this->present($r, $items[(int)$r['id']] ?? []), $rows);
-        return ['data' => $data, 'meta' => $this->limitMeta((int)$project['id'])];
+        // server_ai：チームのキーでサーバーが作れるか。falseなら画面はこの仕組みを出さない
+        return ['data' => $data, 'meta' => $this->limitMeta((int)$project['id']) + ['server_ai' => $this->quota !== null]];
     }
 
     /** @param array<string, mixed> $user @return array<string, mixed> */

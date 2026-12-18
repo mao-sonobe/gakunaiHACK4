@@ -35,37 +35,6 @@ final class FeedbackRepository
         return $id;
     }
 
-    /** 更新ログの下書き（docs/03_database.mdの3.15b） @param list<int> $reviewIds */
-    public function createDraft(int $projectId, int $authorId, string $title, string $body, ?string $changeUrl, array $reviewIds, string $source, string $at): int
-    {
-        $this->pdo->prepare('INSERT INTO update_log_drafts (project_id, author_id, title, body, change_url, review_ids, source, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
-            ->execute([$projectId, $authorId, $title, $body, $changeUrl, implode(',', $reviewIds), $source, $at]);
-        return (int)$this->pdo->lastInsertId();
-    }
-
-    public function countDrafts(int $projectId): int
-    {
-        $st = $this->pdo->prepare('SELECT COUNT(*) FROM update_log_drafts WHERE project_id = ?');
-        $st->execute([$projectId]);
-        return (int)$st->fetchColumn();
-    }
-
-    /** @return list<array<string, mixed>> */
-    public function drafts(int $projectId): array
-    {
-        $st = $this->pdo->prepare('SELECT * FROM update_log_drafts WHERE project_id = ? ORDER BY created_at DESC, id DESC');
-        $st->execute([$projectId]);
-        return $st->fetchAll();
-    }
-
-    /** 消せたらtrue（ほかの作品の下書きは消さない） */
-    public function deleteDraft(int $projectId, int $draftId): bool
-    {
-        $st = $this->pdo->prepare('DELETE FROM update_log_drafts WHERE id = ? AND project_id = ?');
-        $st->execute([$draftId, $projectId]);
-        return $st->rowCount() > 0;
-    }
-
     /** @param list<int> $reviewIds */
     public function linkReviews(int $logId, array $reviewIds): void
     {

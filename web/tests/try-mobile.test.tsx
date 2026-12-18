@@ -140,7 +140,13 @@ describe("S-19 スマートフォンの枠の形", () => {
     });
     renderAt("/projects/ofukuro/try");
     await userEvent.click(await screen.findByRole("button", { name: "付箋を貼る（いま0枚）" }));
+    // 付箋モードのあいだは、×の丸の上に紙飛行機の丸を出し、押すだけで見直して送る画面へ進める
+    expect(screen.getByRole("link", { name: "付箋0枚を見直して送る" })).toHaveAttribute(
+      "href",
+      "/reviews/120/edit",
+    );
     await userEvent.click(screen.getByRole("button", { name: "やめる" }));
+    expect(screen.queryByRole("link", { name: "付箋0枚を見直して送る" })).toBeNull();
     expect(screen.queryByText("付箋を貼りたい場所を押してください")).toBeNull();
 
     fireEvent.contextMenu(screen.getByRole("button", { name: "付箋を貼る（いま0枚）" }));

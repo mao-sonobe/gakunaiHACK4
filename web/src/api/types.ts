@@ -280,20 +280,8 @@ export interface UpdateLogInput {
   body: string;
   change_url: string;
   review_ids: string[];
-  /** AIが作った下書きから投稿するとき。投稿できたらその下書きを消す */
+  /** AIの下書きから公開するときの、その下書きのID */
   draft_id?: string;
-}
-
-/** 自分のAIからMCPで作った更新ログの下書き（GET /projects/{slug}/update-log-drafts） */
-export interface UpdateLogDraft {
-  id: string;
-  title: string;
-  body: string;
-  change_url: string | null;
-  review_ids: string[];
-  /** どのAIから来たか（つないだアプリの名前） */
-  source: string;
-  created_at: string;
 }
 
 // マイページ（S-12）と通知（S-13）

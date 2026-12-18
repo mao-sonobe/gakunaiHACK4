@@ -513,14 +513,11 @@ S-01の帯とS-09の提出後に出す、レビューを待っている作品で
 - `title`は1〜100字、`body`は1〜5000字（`config.php`の`limits.update_log_body_max`）、`change_url`は`https://`で始まるURL
 - 作品の`last_update_log_at`を更新する（作品一覧の「最近更新された」と、継続の指標に使う）
 - 成功：201と`{ "id": "15", "notified_reviewers": 2 }`。通知は、同じ人のレビューが複数選ばれても1人1件
-- `draft_id`を付けると、投稿できたときにその下書き（`update_log_drafts`）を消す
+- 本文に`draft_id`があれば、その下書き（MCPの`save_update_log_draft`が書いたもの）を公開したことにして、下書きを消す
 
-### GET /projects/{slug}/update-log-drafts、DELETE /projects/{slug}/update-log-drafts/{id}
+### GET /projects/{slug}/update-log-drafts、DELETE /update-log-drafts/{id}
 
-自分のAIからMCPで作った更新ログの下書き（[07_ai.md](07_ai.md)の9.4）。作品のメンバーだけ（ほかは404）。
-
-- `GET`：新しい順に`id`、`title`、`body`、`change_url`、`review_ids`、`source`、`created_at`
-- `DELETE`：下書きを消す。204
+作者だけ。AIがMCPで書いた改善の記録の下書き（新しい順）と、その削除。1件の形は`{ "id", "title", "body", "change_url", "review_ids", "client_name", "created_at" }`。`client_name`は書いたAIの名前（つないだときの名前）
 
 ### GET・PATCH /admin/users、/admin/projects、/admin/settings
 
