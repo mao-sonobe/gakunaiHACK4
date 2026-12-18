@@ -105,6 +105,10 @@
 | POST | `/oauth/authorize` | 要 | 許可する、断る（`{ "request": {...}, "allow": true }`）。戻るURLを`redirect_to`で返す |
 | POST | `/oauth/register` | なし | つなぐアプリの登録（RFC 7591） |
 | POST | `/oauth/token` | なし | コードやリフレッシュトークンをトークンに換える |
+| POST | `/me/campus-verification` | 要 | 大学のアドレスに確認のメールを送る |
+| POST | `/campus-verification/confirm` | 要 | 確認のトークンで学内にする |
+| GET | `/me/alumni-application` | 要 | 自分のOB・OGの申請（なければ`null`） |
+| POST | `/me/alumni-application` | 要 | OB・OGとして申請する |
 | GET | `/me/mcp-connections` | 要 | つないでいるアプリの一覧 |
 | DELETE | `/me/mcp-connections/{id}` | 要 | つながりを切る |
 | POST | `/mcp` | 個人用トークンかOAuth | MCP（[07_ai.md](07_ai.md)の9章）。Cookieは見ない |
@@ -126,6 +130,9 @@
 | POST | `/widget/pins/{id}/screenshot` | widget | 付箋のスクリーンショット |
 | GET | `/admin/users` | 運営 | |
 | PATCH | `/admin/users/{id}` | 運営 | 権限、所属の承認 |
+| GET | `/admin/alumni-applications` | 運営 | OB・OGの申請の一覧（`?status=pending`） |
+| POST | `/admin/alumni-applications/{id}/approve` | 運営 | 承認してOB・OGにする |
+| POST | `/admin/alumni-applications/{id}/reject` | 運営 | 断る（`{ "reason": "..." }`） |
 | GET | `/admin/projects` | 運営 | |
 | PATCH | `/admin/projects/{id}` | 運営 | 非公開化 |
 | GET | `/admin/reports` | 運営 | 通報一覧 |
@@ -141,14 +148,17 @@
 ### POST /auth/register
 
 ```json
-{ "email": "s2512345@stu.example.ac.jp", "password": "********", "display_name": "まお" }
+{ "email": "s2512345@stu.example.ac.jp", "password": "********", "display_name": "まお", "status": "student" }
 ```
 
 - `email`：形式チェック、小文字化、既存と重複したら409
 - `password`：10文字以上、よく使われるパスワード一覧に入っていないこと
 - `display_name`：1〜50文字
-- 大学のドメイン（`config.php`の`campus_email_domains`）なら`affiliation=campus`、それ以外は`pending`
-- 成功：201。確認メールを送り、ログイン状態にする
+- `status`：`student`（在学中）か`alumni`（卒業した）。省略したら`student`
+- `student`：大学のドメイン（`config.php`の`campus_email_domains`）でなければ422（`fields.email`）。`affiliation=pending`で作り、そのアドレスに学内の確認のメールを送る。リンクを開いたら`campus`になる
+- `alumni`：`alumni_name`（1〜50字）と`graduation_year`も要る。`affiliation=pending`で作り、OB・OGの申請も一緒に作る
+- 成功：201。ログイン状態にする。返すユーザーに`campus_verification_sent_to`（在学中）か`alumni_application`（卒業した）を付ける
+- Google・GitHubで初めて入った人（S-04b、`POST /auth/external/complete`）も、同じ`status`と欄を受け取る
 
 ### POST /auth/password/forgot、POST /auth/password/reset
 
@@ -740,3 +750,12 @@ S-01の帯とS-09の提出後に出す、レビューを待っている作品で
 - `scroll_xy`は貼ったときのスクロール位置。スクリーンショット（見えている範囲）の上に付箋の丸を重ねるのに使います
 - `/widget/*`は、作品に登録されたオリジンにだけCORSのヘッダーを返します。エラーのときも付けるので、ウィジェットは理由を読めます
 - 付箋の画像は`GET /api/files/pins/{id}.jpg`で返します。見られるのは、書いた本人と、そのレビューが解放されている作品の作者だけです
+
+### 学内の確認とOB・OGの申請
+
+- `POST /me/campus-verification`：`{ "email": "..." }`。大学のドメインでなければ422（`fields.email`）。すでに学内なら409。送りすぎは429。送ったら202で`{ "data": { "email": "...", "expires_at": "..." } }`
+- `POST /campus-verification/confirm`：`{ "token": "..." }`。期限切れ、使用済み、ほかの人のトークンは400（`invalid_token`）。確かめたら200で自分のユーザー（`affiliation: "campus"`）
+- `POST /me/alumni-application`：`{ "name": "...", "graduation_year": 2024 }`。名前は1〜50字、卒業年度は大学ができた年から今年まで。学内かOB・OGの人、申請中の人は409。201で申請を返す
+- `GET /admin/alumni-applications`：申請した人（表示名、メールアドレス）、`name`、`graduation_year`、`status`、`created_at`。50件ずつ、新しい順
+- `POST /admin/alumni-applications/{id}/approve`・`/reject`：申請中のものだけ（ほかは409）。断る理由は1〜300字で、本人に見せる。どちらも本人に通知する
+- ユーザーを返すところ（`/auth/me`、レビューを書いた人、チームのメンバー）には`affiliation`と`popular`（届いたレビューが`badge.popular_reviews`以上か）を付ける
