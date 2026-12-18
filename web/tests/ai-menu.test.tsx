@@ -65,47 +65,64 @@ describe("右上のAIとつなぐボタン", () => {
     expect(dialog).not.toBeVisible();
   });
 
-  it("AIを押すと、URLをコピーしてそのAIの設定を開く", async () => {
+  it("閉じるボタン、もう一度押す、くわしいつなぎ方で窓が閉じる", async () => {
     mockFetch({ "GET /me/mcp-connections": () => ({ status: 200, body: { data: [] } }) });
-    const open = vi.fn();
-    vi.stubGlobal("open", open);
+    const user = userEvent.setup();
+    renderButton();
+
+    const button = await screen.findByRole("button", { name: "AIとつなぐ" });
+    await user.click(button);
+    const dialog = screen.getByRole("dialog", { name: "AIとつなぐ" });
+    await user.click(within(dialog).getByRole("button", { name: "閉じる" }));
+    expect(dialog).not.toBeVisible();
+    expect(button).toHaveFocus();
+
+    await user.click(button);
+    expect(dialog).toBeVisible();
+    await user.click(button);
+    expect(dialog).not.toBeVisible();
+
+    await user.click(button);
+    await user.click(within(dialog).getByRole("link", { name: "くわしいつなぎ方" }));
+    expect(dialog).not.toBeVisible();
+  });
+
+  it("AIを選ぶと、URLのコピー、設定を開く、許可するの手順と、つないだあとの頼み方を出す", async () => {
+    mockFetch({ "GET /me/mcp-connections": () => ({ status: 200, body: { data: [] } }) });
     const user = userEvent.setup();
     renderButton();
 
     await user.click(await screen.findByRole("button", { name: "AIとつなぐ" }));
     const dialog = screen.getByRole("dialog", { name: "AIとつなぐ" });
     expect(within(dialog).getByRole("heading", { name: "使っているAIを選びます" })).toBeVisible();
-    await user.click(within(dialog).getByRole("button", { name: "Gemini" }));
-
-    expect(open).toHaveBeenCalledWith("https://gemini.google.com/", "_blank", "noopener");
-    expect(await navigator.clipboard.readText()).toBe(`${window.location.origin}/api/mcp`);
-    expect(within(dialog).getByText(/Geminiの設定を開きました/)).toBeVisible();
-  });
-
-  it("Claudeをまだつないでいなければ、Claude Codeの1行コマンドを出してコピーできる", async () => {
-    mockFetch({ "GET /me/mcp-connections": () => ({ status: 200, body: { data: [] } }) });
-    const user = userEvent.setup();
-    renderButton();
-
-    await user.click(await screen.findByRole("button", { name: "AIとつなぐ" }));
-    const dialog = screen.getByRole("dialog", { name: "AIとつなぐ" });
-    const command = `claude mcp add --transport http gakunai-feedback ${window.location.origin}/api/mcp`;
-    expect(
-      within(dialog).getByRole("heading", { name: "Claude Codeなら1行でつなげます" }),
-    ).toBeVisible();
-    expect(within(dialog).getByText(command)).toBeVisible();
-
-    await user.click(within(dialog).getByRole("button", { name: "コマンドをコピー" }));
-    expect(await navigator.clipboard.readText()).toBe(command);
-  });
-
-  it("Claudeをつないでいれば、Claude Codeのコマンドは出さない", async () => {
-    mockFetch({ "GET /me/mcp-connections": () => ({ status: 200, body: { data: [claude] } }) });
-    const user = userEvent.setup();
-    renderButton();
-
-    await user.click(await screen.findByRole("button", { name: "AIとつなぐ（つないでいます）" }));
-    const dialog = screen.getByRole("dialog", { name: "AIとつなぐ" });
     expect(within(dialog).queryByText(/claude mcp add/)).not.toBeInTheDocument();
+    await user.click(within(dialog).getByRole("button", { name: "ChatGPT" }));
+    expect(within(dialog).getByRole("button", { name: "ChatGPT" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+
+    const steps = within(dialog).getByRole("list", { name: "ChatGPTとのつなぎ方" });
+    const url = `${window.location.origin}/api/mcp`;
+    expect(within(steps).getByText(url)).toBeVisible();
+    await user.click(within(steps).getByRole("button", { name: "URLをコピー" }));
+    expect(await navigator.clipboard.readText()).toBe(url);
+    expect(within(steps).getByText(/Add custom MCP server/)).toBeVisible();
+    expect(within(steps).getByRole("link", { name: "ChatGPTの設定を開く" })).toHaveAttribute(
+      "href",
+      "https://chatgpt.com/plugins",
+    );
+    expect(within(steps).getByText(/「許可する」を押します/)).toBeVisible();
+
+    expect(within(dialog).getByRole("heading", { name: "つないだら、こう頼めます" })).toBeVisible();
+    expect(within(dialog).getByText(/＠を打ち、作ったプラグインを選んで/)).toBeVisible();
+    expect(within(dialog).getByText(/届いたレビューをまとめて/)).toBeVisible();
+
+    await user.click(within(dialog).getByRole("button", { name: "Gemini" }));
+    expect(within(dialog).getByRole("link", { name: "Geminiの設定を開く" })).toHaveAttribute(
+      "href",
+      "https://gemini.google.com/customize/connectors",
+    );
+    expect(within(dialog).getByText(/アメリカの18歳以上/)).toBeVisible();
   });
 });
