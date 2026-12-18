@@ -135,12 +135,17 @@ final class AdminManageServiceTest extends ReviewTestCase
         $r1 = $this->review($a, $this->user('R1'));
         $this->review($b, $author);
         $this->pdo->exec('DELETE FROM review_unlocks');
+        // 前のルールで、同じ作品への2件目としてクレジットにならなかったレビュー
+        $second = $this->review($b, $author);
+        $this->pdo->exec("UPDATE reviews SET counts_for_credit = 0 WHERE id = {$second}");
+        $this->pdo->exec('DELETE FROM review_unlocks');
 
         $this->pdo->exec((string)file_get_contents(__DIR__ . '/../../migrations/0018_unlock_one_for_one.sql'));
         self::assertSame('"one_for_one"', $this->pdo->query("SELECT value FROM settings WHERE `key` = 'unlock.mode'")->fetchColumn());
         self::assertSame([$r1], $this->readable($a, $author));
         // 作品bにはクレジットがないので、届いていたレビューは解放しない
         self::assertSame(1, (int)$this->pdo->query('SELECT COUNT(*) FROM review_unlocks')->fetchColumn());
+        self::assertSame(0, (int)$this->pdo->query("SELECT COUNT(*) FROM reviews WHERE status = 'submitted' AND counts_for_credit = 0")->fetchColumn());
     }
 
     public function test作品を消してもレビューは残る(): void

@@ -239,7 +239,7 @@ erDiagram
 | via_widget | TINYINT(1) | NO | 0 | 作品の画面上で書いたか |
 | is_anonymous | TINYINT(1) | NO | 0 | |
 | author_status | ENUM('none','planned','done','wontfix') | NO | 'none' | 作者の対応状況 |
-| counts_for_credit | TINYINT(1) | NO | 0 | 解放の数に数えるか（同じ作品で2件目以降は0） |
+| counts_for_credit | TINYINT(1) | NO | 0 | 解放の数に数えるか（提出したレビューはすべて1。前は同じ作品で2件目以降を0にしていた） |
 | submitted_at | DT(3) | YES | NULL | |
 | editable_until | DT(3) | YES | NULL | 提出から24時間 |
 

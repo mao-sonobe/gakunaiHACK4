@@ -80,14 +80,6 @@ final class ReviewRepository
         $this->pdo->prepare("DELETE FROM reviews WHERE id = ? AND status = 'draft'")->execute([$id]);
     }
 
-    /** 同じ人が同じ作品に、すでに提出したレビューがあるか */
-    public function hasSubmittedFor(int $reviewerId, int $projectId, int $excludeId): bool
-    {
-        $st = $this->pdo->prepare("SELECT 1 FROM reviews WHERE reviewer_id = ? AND project_id = ? AND status IN ('submitted', 'hidden') AND id <> ? LIMIT 1");
-        $st->execute([$reviewerId, $projectId, $excludeId]);
-        return (bool)$st->fetchColumn();
-    }
-
     public function countSubmittedSince(int $reviewerId, string $since): int
     {
         $st = $this->pdo->prepare("SELECT COUNT(*) FROM reviews WHERE reviewer_id = ? AND status <> 'draft' AND submitted_at >= ?");

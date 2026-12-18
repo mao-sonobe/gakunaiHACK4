@@ -102,7 +102,8 @@ final class ReviewService
             if ($this->reviews->countSubmittedSince((int)$user['id'], $since) >= $max) {
                 throw new HttpException(429, 'rate_limited', "レビューの提出は1日{$max}件までです", [], 3600);
             }
-            $gotCredit = !$this->reviews->hasSubmittedFor((int)$user['id'], $projectId, $id);
+            // 同じ作品への2件目以降もクレジットに数える（docs/08_business_rules.mdの1.2）
+            $gotCredit = true;
             $now = $this->clock->now();
             $hours = (int)$this->settings->get('review.edit_hours', 24);
             $this->reviews->markSubmitted(

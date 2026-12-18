@@ -77,7 +77,7 @@ final class McpServerTest extends ReviewTestCase
         $r = $this->call($this->user('Stranger'), 'get_reviews', ['project' => 'a']);
         self::assertTrue($r['isError']);
         self::assertSame(['b'], array_column($this->call($author, 'list_review_targets')['structuredContent']['data'], 'slug'));
-        // 提出済みの作品はすすめない（同じ作品に書いてもクレジットにならない）
+        // 提出済みの作品はすすめない（まだレビューしていない作品を先にすすめる）
         $this->review('b', $author);
         self::assertSame([], $this->call($author, 'list_review_targets')['structuredContent']['data']);
         self::assertSame(['a'], array_column($this->call($author, 'list_my_projects')['structuredContent']['data'], 'slug'));

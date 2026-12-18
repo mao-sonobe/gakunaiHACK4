@@ -406,7 +406,7 @@ S-22の画面が使う形です。表示名は今までどおり`PATCH /me`（`d
     }
   ],
   "meta": {
-    "unlock": { "mode": "one_for_one", "locked_count": 1, "available_credits": 0, "next_action": "まだレビューしていない作品に1件書くと、古い順にもう1件読めます" }
+    "unlock": { "mode": "one_for_one", "locked_count": 1, "available_credits": 0, "next_action": "ほかの作品にレビューを1件書くと、古い順にもう1件読めます" }
   }
 }
 ```
@@ -475,7 +475,7 @@ S-22の画面が使う形です。表示名は今までどおり`PATCH /me`（`d
 - 自分の作品ならエラー（403）
 - 提出すると、次を1つのトランザクションで行います
   1. `status=submitted`、`submitted_at`、`editable_until`を入れる
-  2. 同じ作品への提出済みレビューがなければ`counts_for_credit=1`
+  2. `counts_for_credit=1`（同じ作品への2件目以降も数える）
   3. レビュアーが作者になっている作品の解放を更新する（[08_business_rules.md](08_business_rules.md)）
   4. レビューされた作品の作者全員に`review.received`の通知
   5. `projects.review_count`を1増やす
