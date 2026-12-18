@@ -157,6 +157,9 @@ erDiagram
 | last_update_log_at | DT(3) | YES | NULL | 最後の更新ログ |
 | repo_synced_at | DT(3) | YES | NULL | 最後にGitHubと同期した日時 |
 | review_count | INT U | NO | 0 | 提出済みレビュー数（集計用キャッシュ） |
+| thumbnail_path | VARCHAR(255) | YES | NULL | サムネイルの画像（`storage/uploads/`からの相対パス）。ないときはNULL |
+| thumbnail_source | ENUM('upload','og','github','readme') | YES | NULL | サムネイルをどこから取ったか。`upload`は作者が選んだ画像で、自動で取り直しても上書きしない |
+| thumbnail_checked_at | DT(3) | YES | NULL | 最後にサムネイルを探した日時。NULLの作品は定期処理が探す（登録したときと、デプロイ先URLかGitHubリポジトリを変えたときにNULLへ戻す） |
 | created_by | BIGINT U | NO | | `users.id` |
 | deleted_at | DT(3) | YES | NULL | |
 

@@ -80,6 +80,7 @@ Header always set Content-Security-Policy "default-src 'self'; img-src 'self' da
 - GitHubのトークンは「公開リポジトリの読み取り」だけの権限にします
 - Claude APIに送るのは、作品の情報、解放済みのレビュー（名前を除く）、行動ログの集計、公開リポジトリのファイルだけです
 - Claude APIの利用上限金額を、Anthropicのコンソールでも設定します
+- 作品のサムネイルを取るために、サーバーから作品のページ、GitHub、READMEの画像を読みに行きます。`https://`だけ、公開されたIPアドレスだけにつなぎ、リダイレクトのたびに確かめ直します。受け取る大きさと時間に上限を設け、画像はGDで読み直してから保存します（[04_api.md](04_api.md)の`POST /projects/{slug}/thumbnail`）
 
 ## 7. 公開リポジトリに上げないもの
 

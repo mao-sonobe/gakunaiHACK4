@@ -184,13 +184,13 @@ final class ReviewRepository
         return array_fill_keys(array_map('intval', $st->fetchAll(PDO::FETCH_COLUMN)), true);
     }
 
-    /** 書いた人の画面に出す作品の情報 @return array{slug: string, title: string, deploy_url: string, thumbnail_url: null} */
+    /** 書いた人の画面に出す作品の情報 @return array{slug: string, title: string, deploy_url: string, thumbnail_url: ?string} */
     public function projectBrief(int $projectId): array
     {
-        $st = $this->pdo->prepare('SELECT slug, title, deploy_url FROM projects WHERE id = ?');
+        $st = $this->pdo->prepare('SELECT id, slug, title, deploy_url, thumbnail_path, thumbnail_checked_at FROM projects WHERE id = ?');
         $st->execute([$projectId]);
-        $p = $st->fetch() ?: ['slug' => '', 'title' => '', 'deploy_url' => ''];
-        return ['slug' => $p['slug'], 'title' => $p['title'], 'deploy_url' => $p['deploy_url'], 'thumbnail_url' => null];
+        $p = $st->fetch() ?: ['id' => 0, 'slug' => '', 'title' => '', 'deploy_url' => '', 'thumbnail_path' => null, 'thumbnail_checked_at' => null];
+        return ['slug' => $p['slug'], 'title' => $p['title'], 'deploy_url' => $p['deploy_url'], 'thumbnail_url' => \Fbp\Service\ThumbnailService::urlFor($p)];
     }
 
     public function reviewerName(int $userId): string

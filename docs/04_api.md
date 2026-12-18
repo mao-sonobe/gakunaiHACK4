@@ -191,7 +191,7 @@ S-05の画面が使う形です。
   "title": "おふくろの味",
   "summary": "家庭の味をレシピとして残すアプリ",
   "deploy_url": "https://ofukuro.vercel.app",
-  "thumbnail_url": "/api/files/projects/12/1.jpg",
+  "thumbnail_url": "/api/files/projects/12.jpg?v=1765950000",
   "tags": [{ "slug": "react", "name": "React" }],
   "origin": { "type": "hackathon", "label": "第4回学内ハッカソン" },
   "review_count": 4,
@@ -298,6 +298,26 @@ S-05の画面が使う形です。
 ```json
 "members": [{ "id": "3", "display_name": "まお", "role": "owner" }]
 ```
+
+### サムネイル（POST /projects/{slug}/thumbnail、POST・DELETE /projects/{slug}/thumbnail/image）
+
+作品のサムネイルは、作者が選んだ画像をいちばん優先し、選んでいなければ自動で取ります。どれもなければ`thumbnail_url`は`null`で、画面は色を付けた絵を出します。3つとも作品のメンバーだけが呼べます（ほかの人は404）。どれも`{ "data": { "thumbnail_url": "/api/files/projects/12.jpg?v=1765950000", "source": "readme" } }`の形で返します。
+
+- `POST /projects/{slug}/thumbnail/image`：作者が画像を選ぶ（`multipart/form-data`の`image`）。画面が幅1280pxまでのJPEGに縮めてから送ります。サーバーが受け取るのはJPEGかPNGで、`limits.thumbnail_upload_max_bytes`（2MB）までです。`source`は`upload`になり、自動では上書きしない
+- `DELETE /projects/{slug}/thumbnail/image`：選んだ画像を外し、その場で自動で取り直す
+- `POST /projects/{slug}/thumbnail`：自動で取り直す。作者が画像を選んでいるときは何もせず、いまのサムネイルを返す
+
+自動で取るときは、次の順に探し、最初に見つかったものを使います。
+
+1. `og`：デプロイ先のページの`og:image`（なければ`twitter:image`）
+2. `github`：GitHubのリポジトリのページの`og:image`。GitHubが自動で作るカード（`opengraph.githubassets.com`）は使わず、作者がSocial previewに設定した画像だけを使う
+3. `readme`：READMEの最初の画像。バッジ（`shields.io`など）とSVGは飛ばす
+
+- 外への問い合わせは`https://`だけです。名前を引いた先が学内や手元のアドレス（プライベート、予約済みのIP）なら問い合わせません。リダイレクトは3回までたどり、そのたびに同じことを確かめます。1回5秒で打ち切ります（SSRFを防ぐため）
+- 自動で取る画像はJPEG、PNG、GIF（サーバーのGDが読めればWebPも）で、`limits.thumbnail_fetch_max_bytes`（5MB）までです。縦横の画素数は`limits.screenshot_max_pixels`まで、幅200px、高さ100pxより小さい画像（アイコンなど）は使いません。どの画像もGDで読み直して幅736px（`limits.thumbnail_width`）に縮め、JPEGで保存するので、元の画像のメタデータは残りません
+- 自動で取り直すのは、作品ごとに1時間に10回（`limits.thumbnail_refresh_per_hour`）までです
+- 作品を登録したときと、デプロイ先URLかGitHubリポジトリを変えたときは、定期処理（[02_architecture.md](02_architecture.md)の5.3）が1分ほどで取ります
+- 保存した画像は`GET /api/files/projects/{id}.jpg`で返します。公開の作品はだれでも、非公開の作品はメンバーだけが開けます
 
 ### GET /projects/{slug}/frame-check
 

@@ -85,6 +85,17 @@ export interface ProjectDetail extends ProjectSummary {
   my_role: "owner" | "member" | null;
   widget_key?: string;
   origins?: string[];
+  /** サムネイルをどこから取ったか（メンバーにだけ返る）。null はまだないか、見つからなかった */
+  thumbnail_source?: ThumbnailSource | null;
+}
+
+/** upload：作者が選んだ画像、og：作品のページの画像、github：GitHubのSocial preview、readme：READMEの最初の画像 */
+export type ThumbnailSource = "upload" | "og" | "github" | "readme";
+
+/** POST /projects/{slug}/thumbnail などの返り値 */
+export interface ThumbnailState {
+  thumbnail_url: string | null;
+  source: ThumbnailSource | null;
 }
 
 export type ProjectSort = "new" | "needs_review" | "recently_updated" | "recommended";
