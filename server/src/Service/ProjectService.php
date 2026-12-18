@@ -237,7 +237,8 @@ final class ProjectService
         if ($has('repo_url')) {
             $v = trim((string)($b['repo_url'] ?? ''));
             if ($v === '') {
-                $fields += ['repo_url' => null, 'repo_owner' => null, 'repo_name' => null];
+                // GitHubのリポジトリは必須（レビューの材料とAIの改善提案に使う）
+                $errors['repo_url'] = 'GitHubのリポジトリのURLを入力してください';
             } elseif (preg_match('#^https://github\.com/([A-Za-z0-9-]{1,39})/([A-Za-z0-9._-]{1,100})/?$#', $v, $m) === 1) {
                 $name = preg_replace('/\.git$/', '', $m[2]);
                 $fields += ['repo_url' => 'https://github.com/' . $m[1] . '/' . $name, 'repo_owner' => $m[1], 'repo_name' => $name];

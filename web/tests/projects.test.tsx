@@ -325,9 +325,23 @@ describe("S-06 作品の登録", () => {
       origin_label: "",
       visibility: "public",
     });
-    expect(Object.keys(e).sort()).toEqual(
-      ["deploy_url", "repo_url", "summary", "tag_ids", "title"].sort(),
-    );
+    // 技術タグは任意
+    expect(Object.keys(e).sort()).toEqual(["deploy_url", "repo_url", "summary", "title"].sort());
+  });
+
+  it("GitHubのリポジトリは必須にする", () => {
+    const e = checkProjectInput({
+      title: "おふくろの味",
+      summary: "家庭の味",
+      description: "",
+      deploy_url: "https://ofukuro.example.app",
+      repo_url: " ",
+      tag_ids: [],
+      origin_type: "hackathon",
+      origin_label: "",
+      visibility: "public",
+    });
+    expect(e).toEqual({ repo_url: "GitHubのリポジトリのURLを入力してください" });
   });
 
   it("登録できたらウィジェットの設定へ移る。サーバーの入力エラーは項目の下に出す", async () => {
@@ -377,6 +391,7 @@ describe("S-06 作品の登録", () => {
     await user.type(await screen.findByLabelText(/作品名/), "おふくろの味");
     await user.type(screen.getByLabelText(/概要/), "家庭の味をレシピとして残すアプリ");
     await user.type(screen.getByLabelText(/デプロイ先URL/), "https://ofukuro.example.app");
+    await user.type(screen.getByLabelText(/GitHubリポジトリ/), "https://github.com/mao/ofukuro");
     await user.click(await screen.findByRole("checkbox", { name: "React" }));
     await user.click(screen.getByRole("button", { name: "登録する" }));
 
