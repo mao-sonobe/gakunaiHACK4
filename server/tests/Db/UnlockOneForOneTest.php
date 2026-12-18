@@ -85,4 +85,23 @@ final class UnlockOneForOneTest extends ReviewTestCase
         // レビュアーの名前は入れない
         self::assertStringNotContainsString('R1', $json);
     }
+
+    public function test付箋だけのレビューも未解放なら付箋のコメントを1字も返さない(): void
+    {
+        $this->mode('one_for_one');
+        $author = $this->user('Author');
+        $a = $this->project('a', [$author]);
+        $r = $this->user('R');
+        $svc = $this->service();
+        $draft = $svc->startDraft($a, $r);
+        $this->pin((int)$draft['id'], '保存ボタンを押したあと、保存できたか分かりませんでした');
+        $svc->submit((int)$draft['id'], $r);
+        $item = $svc->listForProject($a, $author)['data'][0];
+        self::assertTrue($item['locked']);
+        self::assertSame('short', $item['size']);
+        self::assertArrayNotHasKey('teaser', $item);
+        self::assertSame(1, $item['pin_count']);
+        self::assertStringNotContainsString('保存', json_encode($item, JSON_UNESCAPED_UNICODE));
+        self::assertArrayNotHasKey('pins', $item);
+    }
 }

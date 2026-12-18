@@ -21,7 +21,6 @@ final class AdminManageService
     public const SETTINGS = [
         'unlock.mode' => ['type' => 'enum', 'label' => '解放のしかた', 'options' => ['all_after_one', 'one_for_one']],
         'unlock.alumni_counts' => ['type' => 'bool', 'label' => 'OB・OGのレビューも解放に数える'],
-        'review.min_one_fix_chars' => ['type' => 'int', 'label' => '「1つ直すなら」の最低文字数', 'min' => 1, 'max' => 200],
         'review.edit_hours' => ['type' => 'int', 'label' => '提出のあと直せる時間（時間）', 'min' => 0, 'max' => 168],
         'ai.daily_limit_per_project' => ['type' => 'int', 'label' => 'AI改善提案の1作品1日の回数', 'min' => 0, 'max' => 50],
         'tracking.retention_days' => ['type' => 'int', 'label' => '行動の記録を残す日数', 'min' => 7, 'max' => 730],

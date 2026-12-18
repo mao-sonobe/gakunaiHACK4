@@ -17,6 +17,7 @@ const pin: WriterPin = {
   viewport_w: 400,
   viewport_h: 600,
 };
+const frameable = () => ({ status: 200, body: { data: { frameable: true } } });
 const draft = (pins: WriterPin[]): MyReview => ({
   id: "120",
   project_id: "12",
@@ -45,6 +46,7 @@ describe("S-19 上から付箋を貼る", () => {
     let pins: WriterPin[] = [];
     const calls = mockFetch({
       "GET /auth/me": loggedIn,
+      "GET /projects/ofukuro/frame-check": frameable,
       "POST /projects/ofukuro/reviews": () => ({ status: 201, body: { data: draft([]) } }),
       "GET /reviews/120": () => ({ status: 200, body: { data: draft(pins) } }),
       "POST /reviews/120/pins": () => {
@@ -69,31 +71,28 @@ describe("S-19 上から付箋を貼る", () => {
     });
     await userEvent.type(await screen.findByLabelText("気になったこと"), "文字が小さい");
     await userEvent.click(screen.getByRole("button", { name: "貼る" }));
-    expect(
-      await screen.findByRole("link", { name: "レビューを仕上げる（付箋1枚）" }),
-    ).toHaveAttribute("href", "/reviews/120/edit");
+    expect(await screen.findByRole("link", { name: "付箋1枚を見直して送る" })).toHaveAttribute(
+      "href",
+      "/reviews/120/edit",
+    );
     const sent = calls.find((c) => c.key === "POST /reviews/120/pins");
     expect(JSON.parse(String(sent?.init?.body))).toEqual({
       comment: "文字が小さい",
-      page_path: "/",
       page_xy: [300, 50],
       viewport: [400, 600],
     });
 
-    await userEvent.click(screen.getByRole("button", { name: "最後の付箋をはがす" }));
-    await waitFor(() =>
-      expect(screen.getByRole("link", { name: "レビューを仕上げる" })).toBeInTheDocument(),
-    );
     vi.restoreAllMocks();
   });
 
-  it("書いた画面を送り、次の付箋にも残す。スマホの大きさでも見られる", async () => {
+  it("画面のURLは書かせずに送る。スマホの大きさでも見られる", async () => {
     vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue(
       new DOMRect(0, 0, 390, 844),
     );
     let pins: WriterPin[] = [];
     const calls = mockFetch({
       "GET /auth/me": loggedIn,
+      "GET /projects/ofukuro/frame-check": frameable,
       "POST /projects/ofukuro/reviews": () => ({ status: 201, body: { data: draft([]) } }),
       "GET /reviews/120": () => ({ status: 200, body: { data: draft(pins) } }),
       "POST /reviews/120/pins": () => {
@@ -104,11 +103,11 @@ describe("S-19 上から付箋を貼る", () => {
     renderAt("/projects/ofukuro/try");
     await screen.findByTitle("おふくろの味の画面");
 
-    const sizes = screen.getByRole("group", { name: "表示の大きさ" });
-    const phone = within(sizes).getByRole("button", { name: "スマホ" });
+    const tools = screen.getByRole("toolbar", { name: "付箋の道具" });
+    const phone = within(tools).getByRole("button", { name: "スマホの大きさで見る" });
     await userEvent.click(phone);
     expect(phone).toHaveAttribute("aria-pressed", "true");
-    expect(within(sizes).getByRole("button", { name: "パソコン" })).toHaveAttribute(
+    expect(within(tools).getByRole("button", { name: "パソコンの大きさで見る" })).toHaveAttribute(
       "aria-pressed",
       "false",
     );
@@ -121,27 +120,24 @@ describe("S-19 上から付箋を貼る", () => {
         detail: 1,
       });
     place();
-    const path = await screen.findByLabelText(/^画面/);
-    expect(path).toHaveValue("/");
-    await userEvent.clear(path);
-    await userEvent.type(path, "/recipes");
+    // どの画面かは書いてもらわない
+    await screen.findByLabelText("気になったこと");
+    expect(screen.queryByLabelText(/^画面/)).not.toBeInTheDocument();
     await userEvent.type(screen.getByLabelText("気になったこと"), "ボタンが小さい");
     await userEvent.click(screen.getByRole("button", { name: "貼る" }));
-    await screen.findByRole("link", { name: "レビューを仕上げる（付箋1枚）" });
+    await screen.findByRole("link", { name: "付箋1枚を見直して送る" });
 
-    place();
-    expect(await screen.findByLabelText(/^画面/)).toHaveValue("/recipes");
     const sent = calls.filter((c) => c.key === "POST /reviews/120/pins");
-    expect(JSON.parse(String(sent[0]?.init?.body))).toMatchObject({
-      page_path: "/recipes",
-      viewport: [390, 844],
-    });
+    const body = JSON.parse(String(sent[0]?.init?.body));
+    expect(body).toMatchObject({ viewport: [390, 844] });
+    expect(body).not.toHaveProperty("page_path");
     vi.restoreAllMocks();
   });
 
   it("作者は自分の作品に付箋を貼れないので、理由を出す", async () => {
     mockFetch({
       "GET /auth/me": loggedIn,
+      "GET /projects/ofukuro/frame-check": frameable,
       "POST /projects/ofukuro/reviews": () => ({
         status: 403,
         body: { error: { code: "forbidden", message: "自分の作品はレビューできません" } },
@@ -151,22 +147,53 @@ describe("S-19 上から付箋を貼る", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("自分の作品はレビューできません");
   });
 
-  it.each(["/projects/ofukuro/try", "/projects/ofukuro/review"])(
-    "StrictModeでも先へ進み、下書きは1回だけ作る（%s）",
-    async (path) => {
-      const calls = mockFetch({
-        "GET /auth/me": loggedIn,
-        "POST /projects/ofukuro/reviews": () => ({ status: 201, body: { data: draft([]) } }),
-        "GET /reviews/120": () => ({ status: 200, body: { data: draft([]) } }),
-      });
-      renderAt(path, { strict: true });
-      await waitFor(() => expect(calls.some((c) => c.key === "GET /reviews/120")).toBe(true));
-      expect(calls.filter((c) => c.key === "POST /projects/ofukuro/reviews")).toHaveLength(1);
-    },
-  );
+  it("StrictModeでも先へ進み、下書きは1回だけ作る。前のフォームの入口も使ってレビューする画面へ移る", async () => {
+    const calls = mockFetch({
+      "GET /auth/me": loggedIn,
+      "GET /projects/ofukuro/frame-check": frameable,
+      "POST /projects/ofukuro/reviews": () => ({ status: 201, body: { data: draft([]) } }),
+      "GET /reviews/120": () => ({ status: 200, body: { data: draft([]) } }),
+    });
+    const router = renderAt("/projects/ofukuro/review", { strict: true });
+    await waitFor(() => expect(calls.some((c) => c.key === "GET /reviews/120")).toBe(true));
+    expect(router.state.location.pathname).toBe("/projects/ofukuro/try");
+    expect(calls.filter((c) => c.key === "POST /projects/ofukuro/reviews")).toHaveLength(1);
+  });
+
+  it("枠に出せない作品でも、サイトを開いて場所なしの付箋を書ける", async () => {
+    const http = {
+      ...draft([]),
+      project: { ...draft([]).project!, deploy_url: "http://a.example/" },
+    };
+    const calls = mockFetch({
+      "GET /auth/me": loggedIn,
+      "GET /projects/ofukuro/frame-check": frameable,
+      "POST /projects/ofukuro/reviews": () => ({ status: 201, body: { data: http } }),
+      "GET /reviews/120": () => ({ status: 200, body: { data: http } }),
+      "POST /reviews/120/pins": () => ({ status: 201, body: { data: { ...pin, id: "9" } } }),
+    });
+    renderAt("/projects/ofukuro/try");
+    expect(await screen.findByText(/この作品はここに出せません/)).toBeInTheDocument();
+    expect(screen.queryByTitle(/の画面$/)).toBeNull();
+    expect(screen.queryByRole("button", { name: "付箋を貼る" })).toBeNull();
+    expect(screen.getByRole("link", { name: /おふくろの味/ })).toHaveAttribute(
+      "href",
+      "http://a.example/",
+    );
+    const user = userEvent.setup();
+    await user.type(screen.getByLabelText("気になったこと"), "読み込みが遅い");
+    await user.click(screen.getByRole("button", { name: "貼る" }));
+    await waitFor(() => expect(calls.some((c) => c.key === "POST /reviews/120/pins")).toBe(true));
+    const sent = JSON.parse(
+      String(calls.find((c) => c.key === "POST /reviews/120/pins")?.init?.body),
+    );
+    expect(sent).toMatchObject({ comment: "読み込みが遅い", page_xy: [0, 0], viewport: [0, 0] });
+  });
 
   it("枠に出せるURLにする", () => {
     expect(frameUrl("http://a.example/")).toBeNull();
+    // この画面も作品も手元のhttpで動かす確かめでは、枠に出す
+    expect(frameUrl("http://localhost:8090/")).toBe("http://localhost:8090/");
     expect(frameUrl("よくない")).toBeNull();
     expect(frameUrl("https://a.example/x?y=1")).toBe("https://a.example/x?y=1");
     expect(frameUrl("https://a.streamlit.app/")).toBe("https://a.streamlit.app/?embed=true");
@@ -182,7 +209,7 @@ describe("S-19 上から付箋を貼る", () => {
   });
 });
 
-describe("S-09 貼った付箋を整える", () => {
+describe("S-09 付箋を見直して整える", () => {
   it("はがす、1つ上へ移す", async () => {
     const second: WriterPin = { ...pin, id: "8", comment: "色がよい" };
     let pins = [pin, second];
@@ -190,7 +217,7 @@ describe("S-09 貼った付箋を整える", () => {
       "GET /auth/me": loggedIn,
       "GET /reviews/120": () => ({
         status: 200,
-        body: { data: { ...draft(pins), rules: { one_fix_min: 20, edit_hours: 24 } } },
+        body: { data: { ...draft(pins), rules: { edit_hours: 24 } } },
       }),
       "PUT /reviews/120/pins/order": () => {
         pins = [second, pin];
@@ -202,8 +229,7 @@ describe("S-09 貼った付箋を整える", () => {
       },
     });
     renderAt("/reviews/120/edit");
-    expect(await screen.findByText("0字（20字以上）")).toBeInTheDocument();
-    expect(screen.getByText("提出してから24時間は編集できます。")).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "おふくろの味" })).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "付箋2を1つ上へ" }));
     await waitFor(() => expect(screen.getAllByRole("listitem")[0]).toHaveTextContent("色がよい"));
     const put = calls.find((c) => c.key === "PUT /reviews/120/pins/order");

@@ -1,4 +1,5 @@
 import type { WriterPin } from "../../api/types";
+import { PlaceMark } from "../../components/StickyPaper";
 import { PinNumber } from "../../components/Thumbnail";
 
 /** 画面のどこに貼ったか（0〜1）。画面の大きさが分からない付箋はnull */
@@ -37,6 +38,55 @@ export function PinPlace({ pin, n }: { pin: WriterPin; n: number }) {
           style={{ left: `${at.x * 100}%`, top: `${at.y * 100}%` }}
         >
           <PinNumber n={n} />
+        </span>
+      )}
+    </span>
+  );
+}
+
+/**
+ * 付箋の写真と、貼った場所の印（S-09、作品ページの「みんなのレビュー」）。
+ * 写真がない付箋は、画面のパスと場所の言葉だけの小さな枠にする
+ */
+export function PinShot({
+  pin,
+  n,
+  className = "",
+}: {
+  pin: WriterPin;
+  n: number;
+  className?: string;
+}) {
+  const at = pinRatio(pin);
+  if (!pin.screenshot_url) {
+    return (
+      <span
+        className={`flex flex-col items-start justify-center gap-0.5 rounded-lg bg-gray-100 px-3 py-2.5 text-sm text-gray-600 ${className}`}
+      >
+        {pin.page_path !== "/" && (
+          <code className="max-w-full truncate font-mono text-[13px]">{pin.page_path}</code>
+        )}
+        {at && <span className="text-hint">{placeLabel(at)}</span>}
+      </span>
+    );
+  }
+  return (
+    <span
+      className={`relative block overflow-hidden rounded-lg border border-gray-200 bg-white ${className}`}
+    >
+      <img
+        src={pin.screenshot_url}
+        alt={`付箋${n}を貼った画面`}
+        loading="lazy"
+        className="block w-full"
+      />
+      {at && (
+        <span
+          aria-hidden="true"
+          className="absolute -translate-x-1/2 -translate-y-full"
+          style={{ left: `${at.x * 100}%`, top: `${at.y * 100}%` }}
+        >
+          <PlaceMark size={28} />
         </span>
       )}
     </span>
