@@ -1,7 +1,7 @@
 import { Link } from "react-router-dom";
 import { relativeTime } from "../../lib/time";
 import { isConnected, openAiMenu } from "../me/AiConnectMenu";
-import { mcpApps } from "../me/McpConnectSteps";
+import { mcpApps, type McpApp } from "../me/McpConnectSteps";
 import { useMcpConnections, type McpConnection } from "../me/useMcp";
 import type { Voice } from "../reviews/VoiceBoard";
 import { fixPinPrompt, promptChatUrl } from "./fixPinPrompt";
@@ -12,8 +12,8 @@ import {
   useUpdateLogDrafts,
 } from "./useImprove";
 
-/** つないだAIのうち、最後に使ったもの。どのAIをつなぐかは、右上のAIとつなぐ窓で選ぶ */
-function lastUsedApp(connections: McpConnection[]) {
+/** つないだAI。最後に使ったものから並べる。どのAIをつなぐかは、右上のAIとつなぐ窓で選ぶ */
+function connectedApps(connections: McpConnection[]) {
   const lastUsed = (name: string) =>
     Math.max(
       0,
@@ -21,16 +21,15 @@ function lastUsedApp(connections: McpConnection[]) {
         .filter((c) => c.name.toLowerCase().includes(name.toLowerCase()))
         .map((c) => Date.parse(c.last_used_at ?? c.created_at) || 0),
     );
-  return (
-    mcpApps
-      .filter((a) => isConnected(a.name, connections))
-      .sort((a, b) => lastUsed(b.name) - lastUsed(a.name))[0] ?? null
-  );
+  return mcpApps
+    .filter((a) => isConnected(a.name, connections))
+    .sort((a, b) => lastUsed(b.name) - lastUsed(a.name));
 }
 
 /**
- * 付箋1枚に1つ置く、AIと直すボタン（docs/05_screens.mdのS-08、docs/07_ai.mdの9.8）。「直した」の横に置く。
- * つないでいなければ右上のAIとつなぐ窓を開き、つないでいれば頼む文を入れてAIの新しいチャットを開く
+ * 付箋に置く、AIと直すボタン（docs/05_screens.mdのS-08、docs/07_ai.mdの9.8）。「直した」の横に置く。
+ * つないでいなければ「AIとつなぐ」で右上の窓を開く。つないでいれば、つないだAIの数だけ「AI改善提案（AIの名前）」を並べ、
+ * 押したボタンのAIで、頼む文を入れた新しいチャットを開く。まだつないでいないAIがあれば「ほかのAIとつなぐ」も置く
  */
 export function NoteAiButton({
   slug,
@@ -44,8 +43,8 @@ export function NoteAiButton({
 }) {
   const { data, isPending } = useMcpConnections();
   if (isPending || voice === null) return null;
-  const app = lastUsedApp(data ?? []);
-  if (app === null) {
+  const apps = connectedApps(data ?? []);
+  if (apps.length === 0) {
     return (
       <button type="button" className="btn btn-outline bg-white/60" onClick={openAiMenu}>
         AIとつなぐ
@@ -53,7 +52,7 @@ export function NoteAiButton({
     );
   }
 
-  const onOpen = async () => {
+  const onOpen = async (app: McpApp) => {
     const prompt = voice.pin
       ? fixPinPrompt(slug, "pin", voice.pin.id, voice.path)
       : fixPinPrompt(slug, "review", voice.review.id, "");
@@ -72,9 +71,23 @@ export function NoteAiButton({
   };
 
   return (
-    <button type="button" className="btn btn-outline bg-white/60" onClick={onOpen}>
-      AI改善提案（{app.name}）↗
-    </button>
+    <>
+      {apps.map((app) => (
+        <button
+          key={app.id}
+          type="button"
+          className="btn btn-outline bg-white/60"
+          onClick={() => onOpen(app)}
+        >
+          AI改善提案（{app.name}）↗
+        </button>
+      ))}
+      {apps.length < mcpApps.length && (
+        <button type="button" className="btn btn-outline bg-white/60" onClick={openAiMenu}>
+          ほかのAIとつなぐ
+        </button>
+      )}
+    </>
   );
 }
 
