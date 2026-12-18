@@ -1,14 +1,13 @@
 import { Link } from "react-router-dom";
-import type { ProjectSummary } from "../api/types";
-import { canTry } from "../features/overlay/frame";
-import { useReviewLauncher } from "../features/overlay/launch";
-import { Icon } from "./Icon";
+import type { ProjectReason, ProjectSummary } from "../api/types";
+import { reasonLabels } from "../lib/labels";
 import { relativeTime } from "../lib/time";
+import { Avatar } from "./Avatar";
 import { Thumbnail } from "./Thumbnail";
 
-/** 作品カード（docs/05_screens.md の S-01）。カードのどこを押しても作品へ移る */
+/** 作品カード（docs/05_screens.md の S-01、FigmaのA1）。カードのどこを押しても作品へ移る */
 export function ProjectCard({ project }: { project: ProjectSummary }) {
-  const few = project.review_count <= 1;
+  const author = project.members[0];
   return (
     <li className="card relative flex flex-col overflow-hidden transition-colors focus-within:border-ink hover:border-ink">
       <Thumbnail
@@ -23,45 +22,33 @@ export function ProjectCard({ project }: { project: ProjectSummary }) {
             {project.title}
           </Link>
         </h2>
-        <p className="mt-1.5 line-clamp-2 min-h-[46px] text-sm text-gray-700">{project.summary}</p>
-        {project.tags.length > 0 && (
-          <ul className="mt-2.5 flex flex-wrap gap-1.5" aria-label="技術タグ">
-            {project.tags.slice(0, 3).map((t) => (
-              <li key={t.slug} className="pill">
-                {t.name}
-              </li>
-            ))}
-          </ul>
-        )}
-        <p className="mt-auto flex flex-wrap gap-x-3.5 pt-[9px] text-xs font-normal text-gray-600">
-          <span className={few ? "font-bold text-accent" : ""}>
-            レビュー{project.review_count}件
-          </span>
-          {project.last_activity_at && <span>{relativeTime(project.last_activity_at)}に更新</span>}
-          {project.widget_connected && <span>ウィジェット接続済み</span>}
+        <p className="mt-1.5 line-clamp-2 text-sm text-gray-700">{project.summary}</p>
+        {project.reason && <ReasonChip reason={project.reason} />}
+        <p className="mt-auto flex items-center gap-2 pt-[17px] text-[13px] font-normal">
+          {author && (
+            <>
+              <Avatar name={author.display_name} size="sm" />
+              <span>{author.display_name}</span>
+            </>
+          )}
+          {project.last_activity_at && (
+            <span className="text-gray-600">{relativeTime(project.last_activity_at)}に更新</span>
+          )}
         </p>
-        {!project.widget_connected && canTry(project.deploy_url) && (
-          <StartButton project={project} />
-        )}
       </div>
     </li>
   );
 }
 
-/** 一覧からそのままレビューを始める（docs/05_screens.md の S-01）。カードのリンクより上に置く */
-function StartButton({ project }: { project: ProjectSummary }) {
-  const { start, prefetch } = useReviewLauncher(project);
+/** 先に出している理由。黄はまだレビューがない作品、緑は直している作品 */
+export function ReasonChip({ reason }: { reason: NonNullable<ProjectReason> }) {
   return (
-    <button
-      type="button"
-      onClick={() => void start()}
-      onPointerEnter={prefetch}
-      onFocus={prefetch}
-      aria-label={`${project.title}をレビューする`}
-      className="relative z-10 mt-3 flex min-h-11 items-center justify-center gap-1.5 self-start rounded-full bg-brand px-4 text-sm font-bold text-white hover:bg-brand-dark"
+    <span
+      className={`mt-[10.5px] self-start rounded-md px-2 py-[3px] text-xs font-bold ${
+        reason === "no_reviews" ? "bg-[#fcf2c7] text-[#8c660d]" : "bg-[#ecf4e9] text-[#386b33]"
+      }`}
     >
-      <Icon name="pin" size={16} />
-      レビューする
-    </button>
+      {reasonLabels[reason]}
+    </span>
   );
 }

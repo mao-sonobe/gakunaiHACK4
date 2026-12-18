@@ -1,4 +1,4 @@
-import type { OriginType, ProjectSort } from "../api/types";
+import type { OriginType, ProjectReason, ProjectSort } from "../api/types";
 
 export const originLabels: Record<OriginType, string> = {
   hackathon: "学内ハッカソン",
@@ -11,4 +11,11 @@ export const sortLabels: Record<ProjectSort, string> = {
   new: "新着",
   needs_review: "レビュー募集中",
   recently_updated: "最近更新された",
+  recommended: "おすすめ",
+};
+
+/** 作品カードの理由のラベル（docs/05_screens.md の S-01） */
+export const reasonLabels: Record<NonNullable<ProjectReason>, string> = {
+  no_reviews: "まだレビューがありません",
+  improving: "レビューをもとに直しています",
 };

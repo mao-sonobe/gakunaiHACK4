@@ -26,6 +26,16 @@ final class ProjectController
         return Response::data($page['items'], 200, ['next_cursor' => $page['next_cursor']]);
     }
 
+    public function accounts(Request $request): Response
+    {
+        return Response::data($this->projects->searchAccounts((string)($request->query['q'] ?? '')));
+    }
+
+    public function supported(Request $request): Response
+    {
+        return Response::data($this->projects->supported($this->auth->requireCurrentUser()));
+    }
+
     public function create(Request $request): Response
     {
         return Response::data($this->projects->create($this->auth->requireCurrentUser(), $request->json()), 201);

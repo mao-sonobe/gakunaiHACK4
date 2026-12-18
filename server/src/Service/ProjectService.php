@@ -14,7 +14,7 @@ final class ProjectService
 {
     private const ORIGIN_TYPES = ['hackathon', 'personal', 'class', 'other'];
     private const VISIBILITIES = ['public', 'private'];
-    private const SORTS = ['new', 'needs_review', 'recently_updated'];
+    private const SORTS = ['new', 'needs_review', 'recently_updated', 'recommended'];
     /** 画面のパスと重なるので、slugにしない語（docs/05_screens.mdの /projects/new） */
     private const RESERVED_SLUGS = ['new'];
 
@@ -97,8 +97,10 @@ final class ProjectService
         $q = trim((string)($query['q'] ?? ''));
         $limit = min($this->config->int('limits.list_page_max'), max(1, (int)($query['limit'] ?? $this->config->int('limits.list_page_size'))));
         $after = self::decodeCursor((string)($query['cursor'] ?? ''), $sort);
+        $user = (string)($query['user'] ?? '');
+        $memberId = ctype_digit($user) ? (int)$user : null;
         // 1件多く取り、次のページがあるかを見る
-        $rows = $this->projects->listPublic($sort, $tags, $origin, $q === '' ? null : $q, $limit + 1, $after);
+        $rows = $this->projects->listPublic($sort, $tags, $origin, $q === '' ? null : $q, $limit + 1, $after, $memberId);
         $more = count($rows) > $limit;
         $rows = array_slice($rows, 0, $limit);
         $last = $rows === [] ? null : $rows[count($rows) - 1];
@@ -129,6 +131,23 @@ final class ProjectService
         return [$v[1], $v[2], $v[3]];
     }
 
+    /** 自分がレビューを送った作品（GET /me/supported-projects） @param array<string, mixed> $user @return list<array<string, mixed>> */
+    public function supported(array $user): array
+    {
+        return $this->presentMany($this->projects->reviewedBy((int)$user['id']));
+    }
+
+    /** 作品一覧の検索で出すアカウント（GET /users） @return list<array{id: string, display_name: string, project_count: int}> */
+    public function searchAccounts(string $q): array
+    {
+        $q = trim($q);
+        if ($q === '') {
+            return [];
+        }
+        $max = $this->config->int('limits.account_search_max');
+        return array_map(static fn (array $u) => ['id' => (string)$u['id']] + $u, $this->projects->searchMembers(mb_substr($q, 0, 50), $max));
+    }
+
     /** 自分の作品（GET /me/projects のもと） @param array<string, mixed> $user @return list<array<string, mixed>> */
     public function mine(array $user): array
     {
@@ -141,7 +160,8 @@ final class ProjectService
         $ids = array_map(static fn (array $p) => (int)$p['id'], $rows);
         $tags = $this->projects->tagsFor($ids);
         $members = $this->projects->membersFor($ids);
-        return array_map(static function (array $p) use ($tags, $members): array {
+        $improving = array_flip($this->projects->improvingIds($ids));
+        return array_map(static function (array $p) use ($tags, $members, $improving): array {
             $id = (int)$p['id'];
             $times = array_filter([$p['last_commit_at'], $p['last_update_log_at']]);
             return [
@@ -157,6 +177,7 @@ final class ProjectService
                 'last_activity_at' => $times === [] ? null : self::iso((string)max($times)),
                 'widget_connected' => $p['widget_connected_at'] !== null,
                 'members' => $members[$id] ?? [],
+                'reason' => (int)$p['review_count'] === 0 ? 'no_reviews' : (isset($improving[$id]) ? 'improving' : null),
             ];
         }, $rows);
     }

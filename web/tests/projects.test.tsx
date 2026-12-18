@@ -26,63 +26,211 @@ const tags = [
 const loggedIn = () => ({ status: 200, body: { data: { user: sampleUser, csrf_token: "t" } } });
 
 describe("S-01 作品一覧", () => {
-  it("作品カードを並べ、並び替えとタグでAPIのクエリが変わる", async () => {
+  it("おすすめ順に並べ、理由のラベルと作った人を出す", async () => {
+    mockFetch({
+      "GET /auth/me": guestMe,
+      "GET /projects?sort=recommended": () => ({
+        status: 200,
+        body: {
+          data: [
+            { ...summary, reason: "no_reviews" },
+            { ...summary, id: "13", slug: "kakeibo", title: "家計簿", reason: "improving" },
+          ],
+        },
+      }),
+    });
+    renderAt("/");
+    const card = (await screen.findByRole("link", { name: "おふくろの味" })).closest("li")!;
+    expect(within(card).getByText("まだレビューがありません")).toBeInTheDocument();
+    expect(within(card).getByText("まお")).toBeInTheDocument();
+    expect(screen.getByText("レビューをもとに直しています")).toBeInTheDocument();
+    expect(screen.getByText("2件")).toBeInTheDocument();
+    // 並び替え、技術タグ、出どころは置かない
+    expect(screen.queryByRole("button", { name: "新着" })).not.toBeInTheDocument();
+    expect(screen.queryByText("技術タグ")).not.toBeInTheDocument();
+  });
+
+  it("打つとアカウントと作品の候補を出し、アカウントを選ぶとその人の作品だけにする", async () => {
     const calls = mockFetch({
       "GET /auth/me": guestMe,
-      "GET /tags": () => ({ status: 200, body: { data: tags } }),
-      "GET /projects?sort=new": () => ({ status: 200, body: { data: [summary] } }),
-      "GET /projects?sort=needs_review": () => ({ status: 200, body: { data: [summary] } }),
-      "GET /projects?sort=needs_review&tag=react%2Cphp": () => ({
+      "GET /projects?sort=recommended": () => ({ status: 200, body: { data: [summary] } }),
+      "GET /users?q=%E3%81%BE": () => ({
+        status: 200,
+        body: { data: [{ id: "3", display_name: "まお", project_count: 2 }] },
+      }),
+      "GET /projects?sort=recommended&q=%E3%81%BE&limit=3": () => ({
+        status: 200,
+        body: { data: [summary] },
+      }),
+      "GET /projects?sort=recommended&user=3": () => ({ status: 200, body: { data: [summary] } }),
+    });
+    const router = renderAt("/");
+    const user = userEvent.setup();
+    await user.type(await screen.findByPlaceholderText("作品の名前やアカウントで探す"), "ま");
+    const account = await screen.findByRole("button", { name: /まお\s*作品2件/ });
+    expect(screen.getByRole("button", { name: /おふくろの味/ })).toBeInTheDocument();
+    await user.click(account);
+    await waitFor(() => expect(router.state.location.search).toBe("?user=3"));
+    expect(await screen.findByText("まおさんの作品")).toBeInTheDocument();
+    expect(calls.map((c) => c.key)).toContain("GET /projects?sort=recommended&user=3");
+  });
+
+  it("Enterで作品名と概要で絞り込み、続きがあれば「もっと見る」で足す", async () => {
+    const page = (title: string, next: string | null) => () => ({
+      status: 200,
+      body: { data: [{ ...summary, id: title, slug: title, title }], meta: { next_cursor: next } },
+    });
+    mockFetch({
+      "GET /auth/me": guestMe,
+      "GET /projects?sort=recommended": page("a", null),
+      "GET /projects?sort=recommended&q=%E5%91%B3": page("b", "c2"),
+      "GET /projects?sort=recommended&q=%E5%91%B3&cursor=c2": page("c", null),
+      "GET /users?q=%E5%91%B3": () => ({ status: 200, body: { data: [] } }),
+      "GET /projects?sort=recommended&q=%E5%91%B3&limit=3": () => ({
         status: 200,
         body: { data: [] },
       }),
     });
     renderAt("/");
     const user = userEvent.setup();
-    const card = (await screen.findByRole("link", { name: "おふくろの味" })).closest("li")!;
-    expect(within(card).getByText("レビュー4件")).toBeInTheDocument();
-
-    await user.click(screen.getByRole("button", { name: "レビュー募集中" }));
-    await user.click(await screen.findByRole("checkbox", { name: "React" }));
-    await user.click(screen.getByRole("checkbox", { name: "PHP" }));
-    expect(await screen.findByText("この条件に合う作品はありません。")).toBeInTheDocument();
-    expect(calls.map((c) => c.key)).toContain("GET /projects?sort=needs_review&tag=react%2Cphp");
-  });
-
-  it("出どころで絞り込み、続きがあれば「もっと見る」で足す", async () => {
-    const page = (title: string, next: string | null) => () => ({
-      status: 200,
-      body: {
-        data: [{ ...summary, id: title, slug: title, title }],
-        meta: { next_cursor: next },
-      },
-    });
-    mockFetch({
-      "GET /auth/me": guestMe,
-      "GET /tags": () => ({ status: 200, body: { data: tags } }),
-      "GET /projects?sort=new": page("a", null),
-      "GET /projects?sort=new&origin=class": page("b", "c2"),
-      "GET /projects?sort=new&origin=class&cursor=c2": page("c", null),
-    });
-    renderAt("/");
-    const user = userEvent.setup();
-    await user.click(await screen.findByRole("radio", { name: "授業課題" }));
+    await user.type(
+      await screen.findByPlaceholderText("作品の名前やアカウントで探す"),
+      "味{Enter}",
+    );
     await user.click(await screen.findByRole("button", { name: "もっと見る" }));
     expect(await screen.findByRole("link", { name: "c" })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "b" })).toBeInTheDocument();
+    expect(screen.getByText("「味」を含む作品")).toBeInTheDocument();
     expect(screen.getByText("2件")).toBeInTheDocument();
   });
 
   it("作品がないときは、登録をすすめる", async () => {
     mockFetch({
       "GET /auth/me": loggedIn,
-      "GET /tags": () => ({ status: 200, body: { data: [] } }),
-      "GET /projects?sort=new": () => ({ status: 200, body: { data: [] } }),
+      "GET /notifications": () => ({ status: 200, body: { data: [] } }),
+      "GET /projects?sort=recommended": () => ({ status: 200, body: { data: [] } }),
     });
     renderAt("/");
     expect(
       await screen.findByText("まだ作品がありません。最初の作品を登録しましょう。"),
     ).toBeInTheDocument();
+  });
+});
+
+describe("おまかせで選ぶ（レビューを書く）", () => {
+  const other = {
+    ...summary,
+    id: "20",
+    slug: "kakeibo",
+    title: "家計簿",
+    reason: "no_reviews" as const,
+    members: [{ id: "9", display_name: "りか" }],
+  };
+  const third = { ...other, id: "21", slug: "map", title: "新歓マップ", reason: null };
+  const reviewed = { ...other, id: "22", slug: "done", title: "送った作品" };
+
+  it("自分の作品とレビューを送った作品を除いて1つ選び、ほかの作品に替えられる", async () => {
+    mockFetch({
+      "GET /auth/me": loggedIn,
+      "GET /notifications": () => ({ status: 200, body: { data: [] } }),
+      "GET /projects?sort=recommended": () => ({
+        status: 200,
+        body: { data: [summary, reviewed, other, third] },
+      }),
+      "GET /me/supported-projects": () => ({ status: 200, body: { data: [reviewed] } }),
+    });
+    const router = renderAt("/");
+    const user = userEvent.setup();
+    await user.click((await screen.findAllByRole("link", { name: "レビューを書く" }))[0]!);
+    const sheet = await screen.findByRole("dialog");
+    expect(await within(sheet).findByRole("heading", { name: "家計簿" })).toBeInTheDocument();
+    expect(within(sheet).getByText("まだレビューが届いていない作品です")).toBeInTheDocument();
+    expect(within(sheet).getByText("つくった人：りか")).toBeInTheDocument();
+
+    await user.click(within(sheet).getByRole("button", { name: "ほかの作品にする" }));
+    expect(within(sheet).getByRole("heading", { name: "新歓マップ" })).toBeInTheDocument();
+    await user.click(within(sheet).getByRole("button", { name: "ほかの作品にする" }));
+    expect(within(sheet).getByRole("heading", { name: "家計簿" })).toBeInTheDocument();
+
+    await user.click(within(sheet).getByRole("button", { name: "閉じる" }));
+    await waitFor(() => expect(router.state.location.search).toBe(""));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it("ログインしていなければ、ログインへ送る", async () => {
+    mockFetch({
+      "GET /auth/me": guestMe,
+      "GET /projects?sort=recommended": () => ({ status: 200, body: { data: [] } }),
+    });
+    const router = renderAt("/?pick=1");
+    await waitFor(() => expect(router.state.location.pathname).toBe("/login"));
+  });
+});
+
+describe("S-20 応援したい作品", () => {
+  it("レビューを送った作品を並べる。ないときはレビューを書くをすすめる", async () => {
+    mockFetch({
+      "GET /auth/me": loggedIn,
+      "GET /notifications": () => ({ status: 200, body: { data: [] } }),
+      "GET /me/supported-projects": () => ({ status: 200, body: { data: [] } }),
+    });
+    renderAt("/supporting");
+    expect(await screen.findByText("まだレビューを送った作品はありません。")).toBeInTheDocument();
+    expect(screen.getAllByRole("link", { name: "応援したい作品" })[0]).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+  });
+});
+
+describe("ヘッダーの通知の一覧", () => {
+  it("ベルを押すと、読めないレビューの案内と通知を吹き出しで出し、既読にする", async () => {
+    const calls = mockFetch({
+      "GET /auth/me": loggedIn,
+      "GET /projects?sort=recommended": () => ({ status: 200, body: { data: [] } }),
+      "GET /notifications": () => ({
+        status: 200,
+        body: {
+          data: [
+            {
+              id: "1",
+              type: "review.received",
+              text: "新しいレビューが届きました",
+              link: "/projects/ofukuro/dashboard",
+              read: false,
+              created_at: new Date().toISOString(),
+            },
+          ],
+          meta: { unread_count: 1 },
+        },
+      }),
+      "GET /me/unlock-status": () => ({
+        status: 200,
+        body: {
+          data: [
+            {
+              project_slug: "ofukuro",
+              project_title: "おふくろの味",
+              locked_count: 2,
+              unlocked_count: 0,
+              next_action: "ほかの作品にレビューを1件書くと読めます。",
+            },
+          ],
+        },
+      }),
+      "POST /notifications/read": () => ({ status: 200, body: { data: { unread_count: 0 } } }),
+    });
+    renderAt("/");
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "通知（未読1件）" }));
+    expect(
+      await screen.findByText("「おふくろの味」に、まだ読めないレビューが2件届いています。"),
+    ).toBeInTheDocument();
+    expect(screen.getByText("ほかの作品にレビューを1件書くと読めます。")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "新しいレビューが届きました" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "レビューを書いて読む" }).getAttribute("href")).toBe(
+      "/?pick=1",
+    );
+    await waitFor(() => expect(calls.map((c) => c.key)).toContain("POST /notifications/read"));
   });
 });
 

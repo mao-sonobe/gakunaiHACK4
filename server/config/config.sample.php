@@ -101,6 +101,8 @@ return [
         'project_tags_max' => 10,
         // 一覧の1ページの件数（docs/04_api.mdの1章）
         'list_page_size' => 20,
+        // 作品一覧の検索で出すアカウントの数（GET /users）
+        'account_search_max' => 5,
         'list_page_max' => 50,
         // 最後の操作から14日でログアウト（docs/09_security_privacy.mdの2章）
         'session_lifetime_sec' => 14 * 24 * 3600,
