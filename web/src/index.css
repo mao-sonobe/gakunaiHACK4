@@ -89,9 +89,58 @@ h3 {
   }
 }
 
+/* S-19 小窓の付箋の動き（pages/try/NoteDeck.tsx）。刺した印が落ちて止まる、山が少しはずむ、束が揺れて誘う */
+@keyframes pin-drop {
+  0% {
+    transform: translateY(-22px) scale(0.6);
+    opacity: 0;
+  }
+  60% {
+    transform: translateY(2px) scale(1.08);
+    opacity: 1;
+  }
+  100% {
+    transform: none;
+  }
+}
+.pin-drop {
+  display: inline-block;
+  transform-origin: 50% 100%;
+  animation: pin-drop 0.38s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+@keyframes pile-bump {
+  50% {
+    transform: scale(1.07);
+  }
+}
+.pile-bump {
+  animation: pile-bump 0.32s ease-out;
+}
+@keyframes deck-hint {
+  0%,
+  70%,
+  100% {
+    transform: rotate(-1deg);
+  }
+  80% {
+    transform: translate(6px, -10px) rotate(-7deg);
+  }
+  90% {
+    transform: translate(2px, -4px) rotate(-3deg);
+  }
+}
+.deck-hint > :last-child {
+  animation: deck-hint 2.4s ease-in-out infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   * {
     transition: none !important;
+  }
+  .pin-drop,
+  .pile-bump,
+  .deck-hint > :last-child {
+    animation: none;
   }
 }
 

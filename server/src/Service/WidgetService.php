@@ -98,6 +98,13 @@ final class WidgetService
     }
 
     /** DELETE /reviews/{id}/pins/{pinId} @param array<string, mixed> $user */
+    /** PATCH /reviews/{id}/pins/{pinId}：送る前の付箋の文を直す。場所と写真はそのまま @param array<string, mixed> $user @param array<string, mixed> $b */
+    public function updateOwnPin(int $reviewId, int $pinId, array $user, array $b): void
+    {
+        $this->ownDraftPin($reviewId, $pinId, $user);
+        $this->widget->updatePinComment($pinId, $this->pinComment($b));
+    }
+
     public function deleteOwnPin(int $reviewId, int $pinId, array $user): void
     {
         $this->ownDraftPin($reviewId, $pinId, $user);
@@ -133,11 +140,7 @@ final class WidgetService
     private function storePin(int $reviewId, array $b): array
     {
         $max = $this->config->int('limits.pins_per_review');
-        $comment = trim((string)($b['comment'] ?? ''));
-        $commentMax = $this->config->int('limits.pin_comment_max');
-        if ($comment === '' || mb_strlen($comment) > $commentMax) {
-            throw HttpException::validation(['comment' => "コメントは1〜{$commentMax}字で書いてください"]);
-        }
+        $comment = $this->pinComment($b);
         $pageUrl = self::stripQuery((string)($b['page_url'] ?? ''));
         if ($pageUrl === '') {
             throw HttpException::validation(['page_url' => '画面のURLが正しくありません']);
@@ -177,6 +180,17 @@ final class WidgetService
     {
         $this->ownPin($pinId, $b, $origin);
         $this->removePin($pinId);
+    }
+
+    /** 付箋の文。前後の空白を落とし、長さを確かめる @param array<string, mixed> $b */
+    private function pinComment(array $b): string
+    {
+        $comment = trim(is_scalar($b['comment'] ?? null) ? (string)$b['comment'] : '');
+        $commentMax = $this->config->int('limits.pin_comment_max');
+        if ($comment === '' || mb_strlen($comment) > $commentMax) {
+            throw HttpException::validation(['comment' => "コメントは1〜{$commentMax}字で書いてください"]);
+        }
+        return $comment;
     }
 
     private function removePin(int $pinId): void
