@@ -39,6 +39,12 @@ final class AiQuotaTest extends TestCase
         self::assertSame(12, $usage->lastProjectId);
     }
 
+    public function test今日あと何回頼めるかを返す(): void
+    {
+        $this->assertSame(2, $this->quota($this->usage(1), '2026-12-16T03:00:00Z')->remainingToday(1));
+        $this->assertSame(0, $this->quota($this->usage(5), '2026-12-16T03:00:00Z')->remainingToday(1));
+    }
+
     public function test1日の回数を使い切ると翌日の0時まで待つ(): void
     {
         // UTC 03:00 は日本時間 12:00。次の日本時間0時（UTC 15:00）まで12時間
