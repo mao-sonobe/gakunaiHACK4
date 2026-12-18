@@ -141,7 +141,11 @@ export function ProjectFormPage() {
         {editing ? (
           current && <ThumbnailField project={current} />
         ) : (
-          <NewThumbnailField file={thumbnail} onChange={setThumbnail} />
+          <NewThumbnailField
+            file={thumbnail}
+            onChange={setThumbnail}
+            workUrl={v.deploy_url.trim()}
+          />
         )}
 
         <div className="flex flex-col gap-1">
