@@ -517,7 +517,7 @@ IPアドレスとユーザーエージェントの生の値は保存しません
 | key | 初期値 | 説明 |
 | --- | --- | --- |
 | `unlock.mode` | `"one_for_one"` | `all_after_one`（1件書けば全部）か`one_for_one`（1件ごとに1件） |
-| `unlock.exempt_roles` | `["admin"]` | 解放ルールの対象外にする書き手 |
+| `unlock.exempt_roles` | `[]` | 解放ルールの対象外にする書き手 |
 | `unlock.alumni_counts` | `true` | OB・OGのレビューもロック対象にするか |
 | `review.edit_hours` | `24` | |
 | `ai.daily_limit_per_project` | `3` | |

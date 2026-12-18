@@ -140,13 +140,46 @@ final class ReviewServiceTest extends ReviewTestCase
         self::assertSame(200, $code());
     }
 
-    public function test運営のレビューは書いた時点で解放される(): void
+    public function test運営のレビューもほかと同じくモザイクで届く(): void
     {
         $this->mode('one_for_one');
         $author = $this->user('Author');
         $a = $this->project('a', [$author]);
+        $this->review($a, $this->user('Admin', 'admin'));
+        self::assertSame([], $this->readable($a, $author));
+    }
+
+    public function test対象外の権限を設定すればその人のレビューは書いた時点で解放される(): void
+    {
+        $this->mode('one_for_one');
+        $this->pdo->prepare('REPLACE INTO settings (`key`, value) VALUES (?, ?)')->execute(['unlock.exempt_roles', json_encode(['admin'])]);
+        $author = $this->user('Author');
+        $a = $this->project('a', [$author]);
         $admin = $this->review($a, $this->user('Admin', 'admin'));
         self::assertSame([$admin], $this->readable($a, $author));
+    }
+
+    public function testマイグレーションで今のルールでは読めないはずのレビューをモザイクに戻す(): void
+    {
+        $this->mode('one_for_one');
+        $this->pdo->prepare('REPLACE INTO settings (`key`, value) VALUES (?, ?)')->execute(['unlock.exempt_roles', json_encode(['admin'])]);
+        $author = $this->user('Author');
+        $a = $this->project('a', [$author]);
+        $b = $this->project('b', [$this->user('B')]);
+        $exempt = $this->review($a, $this->user('Admin', 'admin'));
+        $early = $this->review($a, $this->user('R1'));
+        // 届いたあとに書いた分で解放されたもの（残す）
+        $this->review($b, $author);
+        // 届く前に書いた分で解放されたもの（前のルールで、ためていたクレジットで解放された）
+        $credit = $this->review($this->project('c', [$this->user('C')]), $author);
+        $late = $this->review($a, $this->user('R2'));
+        $this->pdo->prepare("INSERT INTO review_unlocks (review_id, project_id, reason, credit_review_id) VALUES (?, (SELECT id FROM projects WHERE slug = ?), 'credit', ?)")
+            ->execute([$late, $a, $credit]);
+        self::assertSame([$exempt, $early, $late], $this->readable($a, $author));
+
+        $this->pdo->exec((string)file_get_contents(__DIR__ . '/../../migrations/0019_unlock_no_exempt.sql'));
+        self::assertSame([$early], $this->readable($a, $author));
+        self::assertSame('[]', $this->pdo->query("SELECT value FROM settings WHERE `key` = 'unlock.exempt_roles'")->fetchColumn());
     }
 
     public function test自分の作品にはレビューを書けない(): void

@@ -5,7 +5,7 @@ declare(strict_types=1);
 // settingsの初期値（docs/03_database.mdの3.19）
 return [
     'unlock.mode' => 'one_for_one',
-    'unlock.exempt_roles' => ['admin'],
+    'unlock.exempt_roles' => [],
     'unlock.alumni_counts' => true,
     'review.edit_hours' => 24,
     'ai.daily_limit_per_project' => 3,
