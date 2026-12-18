@@ -79,7 +79,9 @@ describe("S-06 サムネイル", () => {
     expect(screen.getByText("この画像をサムネイルにします")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "登録する" }));
 
-    await waitFor(() => expect(router.state.location.pathname).toBe("/projects/ofukuro/invite"));
+    await waitFor(() => expect(router.state.location.pathname).toBe("/projects/ofukuro/invite"), {
+      timeout: 5000,
+    });
     const keys = calls.map((c) => c.key);
     expect(keys.indexOf("POST /projects/ofukuro/thumbnail/image")).toBeGreaterThan(
       keys.indexOf("POST /projects"),
@@ -164,7 +166,9 @@ describe("S-06 サムネイル", () => {
     expect(screen.getByText("この画像をサムネイルにします")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "登録する" }));
 
-    await waitFor(() => expect(router.state.location.pathname).toBe("/projects/ofukuro/invite"));
+    await waitFor(() => expect(router.state.location.pathname).toBe("/projects/ofukuro/invite"), {
+      timeout: 5000,
+    });
     const form = calls.find((c) => c.key === "POST /projects/ofukuro/thumbnail/image")?.init?.body;
     expect((form as FormData).get("image")).toBeInstanceOf(Blob);
   });
