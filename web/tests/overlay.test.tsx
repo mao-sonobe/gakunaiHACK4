@@ -85,6 +85,36 @@ describe("S-19 上から付箋を貼る", () => {
     vi.restoreAllMocks();
   });
 
+  it("付箋の下の＋をつまんで作品の上に落とすと、その場所に付箋が書ける", async () => {
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue(
+      new DOMRect(0, 100, 400, 600),
+    );
+    const calls = mockFetch({
+      "GET /auth/me": loggedIn,
+      "GET /projects/ofukuro/frame-check": frameable,
+      "POST /projects/ofukuro/reviews": () => ({ status: 201, body: { data: draft([]) } }),
+      "GET /reviews/120": () => ({ status: 200, body: { data: draft([]) } }),
+      "POST /reviews/120/pins": () => ({ status: 201, body: { data: { id: "7" } } }),
+    });
+    renderAt("/projects/ofukuro/try");
+    await screen.findByTitle("おふくろの味の画面");
+
+    // jsdomにはPointerEventがないので、座標を持てるMouseEventで代える
+    vi.stubGlobal("PointerEvent", MouseEvent);
+    const grab = screen.getByRole("button", { name: "付箋を貼る" });
+    fireEvent.pointerDown(grab, { clientX: 500, clientY: 200, pointerId: 1 });
+    fireEvent.pointerMove(grab, { clientX: 300, clientY: 150, pointerId: 1 });
+    fireEvent.pointerUp(grab, { clientX: 300, clientY: 150, pointerId: 1 });
+    await userEvent.type(await screen.findByLabelText("気になったこと"), "文字が小さい");
+    await userEvent.click(screen.getByRole("button", { name: "貼る" }));
+    await waitFor(() => expect(calls.some((c) => c.key === "POST /reviews/120/pins")).toBe(true));
+    const sent = calls.find((c) => c.key === "POST /reviews/120/pins");
+    expect(JSON.parse(String(sent?.init?.body))).toMatchObject({ page_xy: [300, 50] });
+
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
   it("画面のURLは書かせずに送る。スマホの大きさでも見られる", async () => {
     vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue(
       new DOMRect(0, 0, 390, 844),
