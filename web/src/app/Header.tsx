@@ -32,7 +32,7 @@ export function ServiceName() {
 const tabs = (loggedIn: boolean) =>
   loggedIn
     ? [
-        { to: "/supporting", label: "応援したい作品", end: false },
+        { to: "/supporting", label: "自分でレビューした作品", end: false },
         { to: "/mypage", label: "マイページ", end: false },
       ]
     : [];
@@ -56,9 +56,15 @@ export function Header() {
       <div className="mx-auto flex h-[67px] max-w-page items-center gap-2 px-4 sm:gap-5">
         <ServiceName />
         {user && (
-          <nav aria-label="メイン" className="hidden items-center gap-7 md:flex">
+          // タブは幅が足りる1024px以上で出す（それより狭いときは、アカウントのメニューから開く）
+          <nav aria-label="メイン" className="hidden items-center gap-7 lg:flex">
             {tabs(Boolean(user)).map((t) => (
-              <NavLink key={t.to} to={t.to} end={t.end} className={navClass}>
+              <NavLink
+                key={t.to}
+                to={t.to}
+                end={t.end}
+                className={(a) => `${navClass(a)} whitespace-nowrap`}
+              >
                 {t.label}
               </NavLink>
             ))}
@@ -99,6 +105,9 @@ export function Header() {
                 closeOnSelect
               >
                 <div className="flex w-56 flex-col">
+                  <Link to="/supporting" className={`${menuItem} lg:hidden`}>
+                    自分でレビューした作品
+                  </Link>
                   <Link to="/account" className={menuItem}>
                     アカウント情報
                   </Link>

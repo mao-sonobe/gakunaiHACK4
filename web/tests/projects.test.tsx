@@ -26,7 +26,7 @@ const tags = [
 const loggedIn = () => ({ status: 200, body: { data: { user: sampleUser, csrf_token: "t" } } });
 
 describe("S-01 作品一覧", () => {
-  it("ログインしていると、タブは応援したい作品とマイページの2つで、右下の＋から作品を登録できる", async () => {
+  it("ログインしていると、タブは自分でレビューした作品とマイページの2つで、右下の＋から作品を登録できる", async () => {
     mockFetch({
       "GET /auth/me": () => ({
         status: 200,
@@ -47,7 +47,7 @@ describe("S-01 作品一覧", () => {
       within(nav)
         .getAllByRole("link")
         .map((a) => a.textContent),
-    ).toEqual(["応援したい作品", "マイページ"]);
+    ).toEqual(["自分でレビューした作品", "マイページ"]);
     // 作品の一覧へはロゴで戻る
     expect(screen.getByRole("link", { name: "学内フィードバック" })).toHaveAttribute("href", "/");
   });
@@ -203,16 +203,50 @@ describe("おまかせで選ぶ（レビューを書く）", () => {
   });
 });
 
-describe("S-21 応援したい作品", () => {
-  it("レビューを送った作品を並べる。ないときはレビューを書くをすすめる", async () => {
+describe("S-21 自分でレビューした作品", () => {
+  it("レビューした作品に、自分のレビューのようす（いつ、作者の対応）を出す", async () => {
+    mockFetch({
+      "GET /auth/me": loggedIn,
+      "GET /notifications": () => ({ status: 200, body: { data: [] } }),
+      "GET /me/supported-projects": () => ({ status: 200, body: { data: [summary] } }),
+      "GET /me/reviews": () => ({
+        status: 200,
+        body: {
+          data: [
+            {
+              id: "7",
+              project: { slug: summary.slug, title: summary.title },
+              status: "submitted",
+              submitted_at: new Date(Date.now() - 3 * 86400000).toISOString(),
+              author_status: "done",
+              helpful_count: 1,
+              led_to_update: true,
+            },
+          ],
+          meta: { written: 1, helpful: 1, led_to_update: 1, improved_projects: 1 },
+        },
+      }),
+    });
+    renderAt("/supporting");
+    expect(
+      await screen.findByRole("heading", { name: "自分でレビューした作品" }),
+    ).toBeInTheDocument();
+    const card = (await screen.findByRole("link", { name: summary.title })).closest("li")!;
+    expect(await within(card).findByText("作者の対応：対応した")).toBeInTheDocument();
+    expect(within(card).getByText("3日前にレビュー")).toBeInTheDocument();
+    expect(within(card).getByText("更新につながった")).toBeInTheDocument();
+  });
+
+  it("ないときはレビューを書くをすすめる", async () => {
     mockFetch({
       "GET /auth/me": loggedIn,
       "GET /notifications": () => ({ status: 200, body: { data: [] } }),
       "GET /me/supported-projects": () => ({ status: 200, body: { data: [] } }),
+      "GET /me/reviews": () => ({ status: 200, body: { data: [] } }),
     });
     renderAt("/supporting");
-    expect(await screen.findByText("まだレビューを送った作品はありません。")).toBeInTheDocument();
-    expect(screen.getAllByRole("link", { name: "応援したい作品" })[0]).toHaveAttribute(
+    expect(await screen.findByText("まだレビューした作品はありません。")).toBeInTheDocument();
+    expect(screen.getAllByRole("link", { name: "自分でレビューした作品" })[0]).toHaveAttribute(
       "aria-current",
       "page",
     );

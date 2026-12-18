@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 import type { ProjectReason, ProjectSummary } from "../api/types";
 import { reasonLabels } from "../lib/labels";
@@ -5,8 +6,17 @@ import { relativeTime } from "../lib/time";
 import { Avatar } from "./Avatar";
 import { Thumbnail } from "./Thumbnail";
 
-/** 作品カード（docs/05_screens.md の S-01、FigmaのA1）。カードのどこを押しても作品へ移る */
-export function ProjectCard({ project }: { project: ProjectSummary }) {
+/**
+ * 作品カード（docs/05_screens.md の S-01、FigmaのA1）。カードのどこを押しても作品へ移る。
+ * children は概要の下に足す行（S-21の、自分のレビューのようす）
+ */
+export function ProjectCard({
+  project,
+  children,
+}: {
+  project: ProjectSummary;
+  children?: ReactNode;
+}) {
   const author = project.members[0];
   return (
     <li className="card relative flex flex-col overflow-hidden transition-colors focus-within:border-ink hover:border-ink">
@@ -23,6 +33,7 @@ export function ProjectCard({ project }: { project: ProjectSummary }) {
         </h2>
         <p className="mt-1.5 line-clamp-2 text-sm text-gray-700">{project.summary}</p>
         {project.reason && <ReasonChip reason={project.reason} />}
+        {children}
         <p className="mt-auto flex items-center gap-2 pt-[17px] text-[13px] font-normal">
           {author && (
             <>
