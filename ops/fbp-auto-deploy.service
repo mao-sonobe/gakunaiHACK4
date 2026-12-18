@@ -1,0 +1,12 @@
+# 本番（EC2）で、GHCRに新しいイメージがあれば入れ替える（ops/auto-deploy.sh）
+# 置き方は ops/README.md（__USER__ は置くときにサーバーのユーザー名に置き換える）
+[Unit]
+Description=学内フィードバック：新しいイメージがあれば入れ替える
+After=docker.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=__USER__
+Environment=HOME=/home/__USER__
+ExecStart=/bin/bash /home/__USER__/fbp/ops/auto-deploy.sh

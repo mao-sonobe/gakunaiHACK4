@@ -177,11 +177,13 @@ LLMの応答には数十秒かかることがあります。APIは「受け付�
 
 ### 5.2 デプロイの手順
 
-1. EC2にSSHで入り、リポジトリを`git pull`する
-2. `docker compose -f compose.prod.yml up -d --build`（画面、ウィジェット、PHPのライブラリのビルドもこの中で行う）
-3. DBを変えたときは`docker compose -f compose.prod.yml exec web php bin/migrate.php`
+mainにマージされると、自動で本番に出ます。手順と止め方は[ops/README.md](../ops/README.md)にあります。
 
-慣れてきたら、GitHub Actionsから同じ手順を動かす形にします。手順は[11_dev_guide.md](11_dev_guide.md)と`README.md`に書きます。
+1. CIが通ると、`.github/workflows/image.yml`が本番用のイメージ（画面、ウィジェット、PHPのライブラリのビルドを含む）を作り、GHCRに置きます
+2. EC2のタイマーが5分おきに`ops/auto-deploy.sh`を動かし、新しいイメージがあれば、DBの控えを取ってから入れ替え、`php bin/migrate.php`を流します
+3. DBの更新か状態確認（`/api/health`）が失敗したら、前の版に戻します。DBの更新は戻らないので、控えから戻すかは人が決めます
+
+EC2の鍵はGitHubに預けません。t2.microでビルドすると重いので、ビルドはGitHub側で行います。
 
 ### 5.3 定期処理
 
