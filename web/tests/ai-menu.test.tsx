@@ -126,10 +126,30 @@ describe("右上のAIとつなぐボタン", () => {
     await user.click(within(dialog).getByRole("button", { name: "Gemini" }));
     const gemini = within(dialog).getByRole("list", { name: "Geminiとのつなぎ方" });
     expect(within(gemini).getByText("3. 許可の画面で「許可する」を押します")).toBeVisible();
+    expect(within(dialog).getByText(/学校や仕事のGoogleアカウントでは使えません/)).toBeVisible();
     expect(within(dialog).getByRole("link", { name: "Geminiの設定を開く" })).toHaveAttribute(
       "href",
       "https://gemini.google.com/customize/connectors",
     );
     expect(within(dialog).getByText(/アメリカの18歳以上/)).toBeVisible();
+  });
+
+  it("Claudeの設定を開いてから戻ると、まだつながっていなければ接続するの押し忘れを知らせる", async () => {
+    mockFetch({ "GET /me/mcp-connections": () => ({ status: 200, body: { data: [] } }) });
+    const user = userEvent.setup();
+    renderButton();
+
+    await user.click(await screen.findByRole("button", { name: "AIとつなぐ" }));
+    const dialog = screen.getByRole("dialog", { name: "AIとつなぐ" });
+    await user.click(within(dialog).getByRole("button", { name: "Claude" }));
+    expect(within(dialog).queryByRole("status")).not.toBeInTheDocument();
+
+    const link = within(dialog).getByRole("link", { name: "Claudeの設定を開く" });
+    link.addEventListener("click", (e) => e.preventDefault());
+    await user.click(link);
+    document.dispatchEvent(new Event("visibilitychange"));
+    expect(await within(dialog).findByRole("status")).toHaveTextContent(
+      "まだつながっていません。Claudeの画面で、最後に「接続する」を押しましたか？",
+    );
   });
 });

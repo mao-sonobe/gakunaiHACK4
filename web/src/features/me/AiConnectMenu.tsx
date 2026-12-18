@@ -120,6 +120,17 @@ export function AiConnectMenu({ onClose }: { onClose?: () => void }) {
   const [selected, setSelected] = useState<string | null>(null);
   const app = others.find((a) => a.id === selected) ?? null;
   const local = isLocalHost(window.location.hostname);
+  // AIの設定を開いたあと、このタブに戻ってきたか。まだつながっていなければ押し忘れを知らせる（#144）
+  const [opened, setOpened] = useState<string | null>(null);
+  const [returned, setReturned] = useState(false);
+  useEffect(() => {
+    if (!opened) return;
+    const onBack = () => {
+      if (document.visibilityState === "visible") setReturned(true);
+    };
+    document.addEventListener("visibilitychange", onBack);
+    return () => document.removeEventListener("visibilitychange", onBack);
+  }, [opened]);
 
   return (
     <div className="flex flex-col gap-4">
@@ -197,6 +208,11 @@ export function AiConnectMenu({ onClose }: { onClose?: () => void }) {
               </button>
             ))}
           </div>
+          {app?.id === "gemini" && (
+            <p className="note text-sm font-bold text-danger">
+              Geminiは、学校や仕事のGoogleアカウントでは使えません。個人のアカウントで使ってください。
+            </p>
+          )}
           {app && (
             <ol className="flex flex-col gap-3 pt-2" aria-label={`${app.name}とのつなぎ方`}>
               <li className="flex flex-col gap-2">
@@ -215,6 +231,10 @@ export function AiConnectMenu({ onClose }: { onClose?: () => void }) {
                     target="_blank"
                     rel="noopener noreferrer"
                     className="btn btn-outline min-h-11 px-5"
+                    onClick={() => {
+                      setOpened(app.id);
+                      setReturned(false);
+                    }}
                   >
                     {app.name}の設定を開く
                   </a>
@@ -235,6 +255,13 @@ export function AiConnectMenu({ onClose }: { onClose?: () => void }) {
                 </p>
               </li>
             </ol>
+          )}
+          {app && returned && opened === app.id && (
+            <p role="status" className="note text-sm font-bold text-danger">
+              {app.connect
+                ? `まだつながっていません。${app.name}の画面で、最後に「${app.connect.button}」を押しましたか？`
+                : `まだつながっていません。${app.name}の画面で、許可の画面まで進みましたか？`}
+            </p>
           )}
           {app && (
             <>
