@@ -1,8 +1,8 @@
 import { useEffect, useId, useRef, useState } from "react";
-import { Link } from "react-router-dom";
+import { useLocation } from "react-router-dom";
 import { CopyButton } from "../../components/CopyButton";
 import { relativeTime } from "../../lib/time";
-import { isLocalHost, mcpApps } from "./McpConnectSteps";
+import { isLocalHost, mcpApps, mcpExamples } from "./McpConnectSteps";
 import { useDisconnectMcp, useMcpConnections, type McpConnection } from "./useMcp";
 
 /** つないだアプリの名前（自分で名乗ったもの）から、どのAIかを当てる */
@@ -11,7 +11,7 @@ const isConnected = (name: string, connections: McpConnection[]) =>
 
 /**
  * ヘッダーの右上に置く、AIとつなぐボタン。押すと小さな窓が開く（docs/05_screens.md のS-12）。
- * ログインしているときだけ置く。外を押す、Escキー、フォーカスが外に出ると閉じる
+ * ログインしているときだけ置く。閉じるボタン、外を押す、Escキー、フォーカスが外に出る、ページを移ると閉じる。AIとつなぐ・切るは、この窓だけで行う（マイページには置かない）
  */
 export function AiConnectButton() {
   const [open, setOpen] = useState(false);
@@ -20,6 +20,10 @@ export function AiConnectButton() {
   const id = useId();
   const { data } = useMcpConnections();
   const connected = (data?.length ?? 0) > 0;
+  const { pathname, hash } = useLocation();
+
+  // ブラウザの戻るなどでページを移ったときも閉じる
+  useEffect(() => setOpen(false), [pathname, hash]);
 
   useEffect(() => {
     if (!open) return;
@@ -78,40 +82,65 @@ export function AiConnectButton() {
         aria-label="AIとつなぐ"
         hidden={!open}
         className={
-          "fixed inset-x-4 top-16 z-30 rounded-lg border border-gray-200 bg-white p-4 shadow-lg md:absolute md:inset-x-auto md:right-0 md:top-full md:mt-2 md:w-[360px]"
+          "fixed inset-x-4 top-16 z-30 max-h-[calc(100dvh-5rem)] overflow-y-auto rounded-lg border border-gray-200 bg-white p-4 shadow-lg md:absolute md:inset-x-auto md:right-0 md:top-full md:mt-2 md:w-[360px]"
         }
       >
-        {open && <AiConnectMenu />}
+        {open && (
+          <AiConnectMenu
+            onClose={() => {
+              setOpen(false);
+              trigger.current?.focus();
+            }}
+          />
+        )}
       </div>
     </div>
   );
 }
 
-/** 窓の中身。つないでいるAIと切るボタン、ほかのAIをつなぐボタン */
-export function AiConnectMenu() {
+/**
+ * 窓の中身。つないでいるAIと切るボタン、ほかのAIのつなぎ方、つないだあとに頼めること。
+ * AIを選ぶと、URLをコピーする、そのAIの設定を開く、許可するの3つの手順を出す
+ */
+export function AiConnectMenu({ onClose }: { onClose?: () => void }) {
   const { data: connections = [] } = useMcpConnections();
   const disconnect = useDisconnectMcp();
-  const [message, setMessage] = useState("");
   const url = `${window.location.origin}/api/mcp`;
   const others = mcpApps.filter((a) => !isConnected(a.name, connections));
-  // Claude Codeは手元のパソコンで動くので、このパソコンの中のURLにもつなげる
-  const claudeCode = others.find((a) => a.id === "claude")?.terminal ?? null;
-
-  const connect = async (app: (typeof mcpApps)[number]) => {
-    window.open(app.settingsUrl, "_blank", "noopener");
-    try {
-      await navigator.clipboard.writeText(url);
-      setMessage(
-        `URLをコピーして${app.name}の設定を開きました。そこに貼ると、許可の画面が開きます。`,
-      );
-    } catch {
-      setMessage(`${app.name}の設定を開きました。次のURLを貼ってください：${url}`);
-    }
-  };
+  const [selected, setSelected] = useState<string | null>(null);
+  const app = others.find((a) => a.id === selected) ?? null;
+  const local = isLocalHost(window.location.hostname);
 
   return (
     <div className="flex flex-col gap-4">
-      <h2 className="font-bold">AIとつなぐ</h2>
+      <div className="-my-2 -mr-2 flex items-center justify-between">
+        <h2 className="font-bold">AIとつなぐ</h2>
+        {onClose && (
+          <button
+            type="button"
+            className="flex h-11 w-11 items-center justify-center rounded-full text-gray-600 hover:bg-gray-100"
+            onClick={onClose}
+          >
+            <span className="sr-only">閉じる</span>
+            <svg
+              aria-hidden="true"
+              width="20"
+              height="20"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+            >
+              <path d="M6 6l12 12M18 6L6 18" />
+            </svg>
+          </button>
+        )}
+      </div>
+      <p className="text-sm">
+        ふだん使っているAIとつなぐと、そのAIに届いたレビューや使われ方を読ませて、相談できます。AIは読むだけで、レビューを書いたり作品を変えたりはしません。
+      </p>
+
       {connections.length > 0 && (
         <ul className="flex flex-col gap-2" aria-label="つないでいるAI">
           {connections.map((c) => (
@@ -139,53 +168,88 @@ export function AiConnectMenu() {
           ))}
         </ul>
       )}
+
       {others.length > 0 && (
         <section className="flex flex-col gap-2" aria-labelledby="ai-menu-add">
           <h3 id="ai-menu-add" className="text-sm font-bold">
             {connections.length > 0 ? "ほかのAIもつなぐ" : "使っているAIを選びます"}
           </h3>
-          <div className="flex flex-wrap gap-2">
+          <div role="group" aria-label="つなぐAI" className="flex flex-wrap gap-2">
             {others.map((a) => (
               <button
                 key={a.id}
                 type="button"
-                className="btn btn-outline min-h-11 px-5"
-                onClick={() => void connect(a)}
+                aria-pressed={selected === a.id}
+                className={`btn min-h-11 px-5 ${selected === a.id ? "btn-ink" : "btn-outline"}`}
+                onClick={() => setSelected(a.id)}
               >
                 {a.name}
               </button>
             ))}
           </div>
-          <p aria-live="polite" className="text-sm">
-            {message}
-          </p>
-          {isLocalHost(window.location.hostname) && (
-            <p className="note text-sm">
-              このURLはこのパソコンの中のものなので、AIのサイトやアプリからはつなげません。
-            </p>
+          {app && (
+            <ol className="flex flex-col gap-3 pt-2" aria-label={`${app.name}とのつなぎ方`}>
+              <li className="flex flex-col gap-2">
+                <p className="text-sm font-bold">1. このURLをコピーします</p>
+                <code className="block break-all rounded bg-gray-100 px-3 py-2 text-sm">{url}</code>
+                <div>
+                  <CopyButton text={url} label="URLをコピー" />
+                </div>
+              </li>
+              <li className="flex flex-col gap-2">
+                <p className="text-sm font-bold">2. {app.name}の設定に貼ります</p>
+                <p className="text-sm">{app.steps}</p>
+                <div>
+                  <a
+                    href={app.settingsUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="btn btn-outline min-h-11 px-5"
+                  >
+                    {app.name}の設定を開く
+                  </a>
+                </div>
+              </li>
+              <li className="flex flex-col gap-1">
+                <p className="text-sm font-bold">3. 許可の画面で「許可する」を押します</p>
+                <p className="text-sm">
+                  貼ると、このサイトの許可の画面が開きます。許可すると、ここに✓が付きます。
+                </p>
+              </li>
+            </ol>
+          )}
+          {app && (
+            <>
+              {app.note && <p className="text-hint text-gray-600">{app.note}</p>}
+              {local && (
+                <p className="note text-sm">
+                  このURLはこのパソコンの中のものなので、{app.name}
+                  のサイトやアプリからはつなげません。
+                </p>
+              )}
+            </>
           )}
         </section>
       )}
-      {claudeCode && (
+
+      {(connections.length > 0 || app) && (
         <section
           className="flex flex-col gap-2 border-t border-gray-200 pt-4"
-          aria-labelledby="ai-menu-terminal"
+          aria-labelledby="ai-menu-use"
         >
-          <h3 id="ai-menu-terminal" className="text-sm font-bold">
-            {claudeCode.name}なら1行でつなげます
+          <h3 id="ai-menu-use" className="text-sm font-bold">
+            つないだら、こう頼めます
           </h3>
-          <code className="block break-all rounded bg-ink px-3 py-2 text-sm text-white">
-            {claudeCode.command(url)}
-          </code>
-          <div>
-            <CopyButton text={claudeCode.command(url)} label="コマンドをコピー" />
-          </div>
-          <p className="text-sm">端末に貼って動かします。{claudeCode.after}</p>
+          {app && <p className="text-sm">{app.use}</p>}
+          <ul className="flex flex-col gap-1">
+            {mcpExamples.map((e) => (
+              <li key={e} className="rounded bg-gray-100 px-3 py-2 text-sm">
+                {e}
+              </li>
+            ))}
+          </ul>
         </section>
       )}
-      <Link to="/mypage#mcp" className="link text-sm">
-        くわしいつなぎ方
-      </Link>
     </div>
   );
 }

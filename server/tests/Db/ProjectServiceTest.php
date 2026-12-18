@@ -135,7 +135,7 @@ final class ProjectServiceTest extends DbTestCase
         foreach (['a', 'b', 'c', 'd', 'e'] as $title) {
             $this->service()->create($u, $this->body(['title' => $title]));
         }
-        foreach (['new', 'needs_review', 'recently_updated'] as $sort) {
+        foreach (['new', 'needs_review', 'recently_updated', 'recommended'] as $sort) {
             $seen = [];
             $cursor = '';
             $pages = 0;
@@ -150,6 +150,49 @@ final class ProjectServiceTest extends DbTestCase
         }
         $this->expectExceptionMessage('cursorが正しくありません');
         $this->service()->page(['cursor' => 'xxxx']);
+    }
+
+    private function review(string $projectId, int $reviewerId, string $authorStatus = 'none'): void
+    {
+        $this->pdo->prepare("INSERT INTO reviews (project_id, reviewer_id, status, author_status, submitted_at) VALUES (?, ?, 'submitted', ?, NOW(3))")
+            ->execute([$projectId, $reviewerId, $authorStatus]);
+        $this->pdo->prepare('UPDATE projects SET review_count = review_count + 1 WHERE id = ?')->execute([$projectId]);
+    }
+
+    public function testおすすめ順はレビューなし直している作品ほかの順で理由を付ける(): void
+    {
+        $u = $this->user();
+        $r = $this->user('r@stu.example.ac.jp', 'りか');
+        $plain = $this->service()->create($u, $this->body(['title' => 'plain']));
+        $fixing = $this->service()->create($u, $this->body(['title' => 'fixing']));
+        $this->service()->create($u, $this->body(['title' => 'empty']));
+        $this->review($plain['id'], (int)$r['id']);
+        $this->review($fixing['id'], (int)$r['id'], 'planned');
+
+        $items = $this->service()->page(['sort' => 'recommended'])['items'];
+        self::assertSame(['empty', 'fixing', 'plain'], array_column($items, 'title'));
+        self::assertSame(['no_reviews', 'improving', null], array_column($items, 'reason'));
+    }
+
+    public function test人で絞り込みアカウントを探し応援した作品を返す(): void
+    {
+        $mao = $this->user();
+        $rika = $this->user('r@stu.example.ac.jp', 'りか');
+        $this->user('s@stu.example.ac.jp', 'まおまお'); // 公開の作品がない人は出さない
+        $a = $this->service()->create($mao, $this->body(['title' => 'a']));
+        $this->service()->create($rika, $this->body(['title' => 'b']));
+        $this->service()->create($mao, $this->body(['title' => 'hidden', 'visibility' => 'private']));
+
+        $mine = $this->service()->page(['sort' => 'recommended', 'user' => (string)$mao['id']])['items'];
+        self::assertSame(['a'], array_column($mine, 'title'));
+
+        $found = $this->service()->searchAccounts('まお');
+        self::assertSame([['id' => (string)$mao['id'], 'display_name' => 'まお', 'project_count' => 1]], $found);
+        self::assertSame([], $this->service()->searchAccounts('  '));
+
+        $this->review($a['id'], (int)$rika['id']);
+        self::assertSame(['a'], array_column($this->service()->supported($rika), 'title'));
+        self::assertSame([], $this->service()->supported($mao));
     }
 
     public function test画面のパスと重なるslugは使わない(): void

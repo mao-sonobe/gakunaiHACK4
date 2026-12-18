@@ -27,11 +27,7 @@ describe("S-04c どのAIをよく使いますか", () => {
     const router = renderAt(`/welcome/ai?next=${encodeURIComponent("/mypage")}`);
     const user = userEvent.setup();
     await user.click(await screen.findByRole("button", { name: "ChatGPT" }));
-    expect(open).toHaveBeenCalledWith(
-      "https://chatgpt.com/#settings/Connectors",
-      "_blank",
-      "noopener",
-    );
+    expect(open).toHaveBeenCalledWith("https://chatgpt.com/plugins", "_blank", "noopener");
     expect(await navigator.clipboard.readText()).toBe(`${window.location.origin}/api/mcp`);
     expect(screen.getByRole("status")).toHaveTextContent("ChatGPTの設定に貼ってください");
     await user.click(screen.getByRole("link", { name: "次へ進む" }));

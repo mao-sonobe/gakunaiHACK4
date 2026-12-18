@@ -7,7 +7,7 @@ import { Thumbnail } from "../../components/Thumbnail";
 import { UpdateTimeline } from "../../features/improve/UpdateTimeline";
 import { useProject } from "../../features/projects/useProjects";
 import { CommunityReviews } from "../../features/reviews/CommunityReviews";
-import { useCommunityReviews, useVisitorReviews } from "../../features/reviews/useReviews";
+import { useCommunityReviews } from "../../features/reviews/useReviews";
 import { useMe } from "../../features/auth/useAuth";
 import { useFrameCheck, useReviewLauncher } from "../../features/overlay/launch";
 import { canTry } from "../../features/overlay/frame";
@@ -212,20 +212,16 @@ function StartReview({ project: p }: { project: ProjectDetail }) {
 }
 
 /**
- * みんなのレビュー（docs/08_business_rules.mdの1.6）。学内と承認済みのOB・OGで作者以外の人には、コメント欄のように中身を出す。
- * 作者は、ダッシュボードで解放のルールどおりに読む。ログインしていない人と承認待ちの人には、件数と冒頭だけ
+ * みんなのレビュー（docs/08_business_rules.mdの1.6）。作品のメンバー以外には、ログインしていない人も含めて、
+ * 作者がすでに読めるレビューをコメント欄のように出す。作者がまだ読めないものは数だけ。
+ * 作者は、ダッシュボードで解放のルールどおりに読む
  */
 function Voices({ project: p }: { project: ProjectDetail }) {
-  const { data: user } = useMe();
   const member = p.my_role !== null;
-  // 承認待ちのアカウントには中身を見せない（作者が別のアカウントで自分の作品のレビューを読めないように）
-  const approved = !!user && user.affiliation !== "pending";
-  const community = useCommunityReviews(p.slug, approved && !member);
-  const visitor = useVisitorReviews(p.slug, !member && !approved);
-  const teasers = (visitor.data?.reviews ?? [])
-    .filter((r) => r.good_point_teaser !== "")
-    .slice(0, 3);
-  const count = community.data?.length ?? p.review_count;
+  const community = useCommunityReviews(p.slug, !member);
+  const reviews = community.data?.reviews ?? [];
+  const locked = community.data?.lockedCount ?? 0;
+  const count = community.data ? reviews.length + locked : p.review_count;
   return (
     <section className="flex flex-col gap-4">
       <h2 className="text-xl font-black">
@@ -236,32 +232,14 @@ function Voices({ project: p }: { project: ProjectDetail }) {
         <Link to={`/projects/${p.slug}/dashboard`} className="link self-start text-sm">
           届いたレビューはダッシュボードで読めます
         </Link>
-      ) : approved ? (
-        community.data && community.data.length > 0 && <CommunityReviews reviews={community.data} />
       ) : (
         <>
-          {teasers.length > 0 && (
-            <ul className="flex flex-col gap-2.5" aria-label="良かったところ（冒頭）">
-              {teasers.map((r) => (
-                <li key={r.id} className="note text-sm">
-                  {r.good_point_teaser}
-                </li>
-              ))}
-            </ul>
-          )}
-          {count > 0 && user && (
+          {reviews.length > 0 && <CommunityReviews reviews={reviews} />}
+          {locked > 0 && (
             <p className="text-sm text-gray-600">
-              学内の人か、承認されたOB・OGになると、レビューの中身が読めます
+              {reviews.length > 0 ? "ほかに" : ""}
+              {locked}件届いています。作者が読めるようになると、ここにも出ます
             </p>
-          )}
-          {count > 0 && !user && (
-            <Link
-              to="/login"
-              state={{ from: `/projects/${p.slug}` }}
-              className="link self-start text-sm"
-            >
-              ログインすると、レビューの中身が読めます
-            </Link>
           )}
         </>
       )}

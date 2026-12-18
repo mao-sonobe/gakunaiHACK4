@@ -287,6 +287,8 @@ try {
     $router->add('GET', '/me/identities', [$externalLogin, 'linked']);
     $router->add('GET', '/tags', [$projectController, 'tags']);
     $router->add('GET', '/projects', [$projectController, 'index']);
+    $router->add('GET', '/users', [$projectController, 'accounts']);
+    $router->add('GET', '/me/supported-projects', [$projectController, 'supported']);
     $router->add('POST', '/projects', [$projectController, 'create']);
     $router->add('GET', '/projects/{slug}', [$projectController, 'show']);
     $router->add('PATCH', '/projects/{slug}', [$projectController, 'update']);

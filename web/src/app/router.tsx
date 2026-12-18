@@ -3,6 +3,7 @@ import { DeployGuidePage } from "../pages/guide/DeployGuidePage";
 import { HomePage } from "../pages/home/HomePage";
 import { InvitePage } from "../pages/invite/InvitePage";
 import { TeamInvitePage } from "../pages/team-invite/TeamInvitePage";
+import { SupportingPage } from "../pages/supporting/SupportingPage";
 import { LoginPage } from "../pages/login/LoginPage";
 import { ConnectPage } from "../pages/connect/ConnectPage";
 import { DashboardPage } from "../pages/dashboard/DashboardPage";
@@ -69,6 +70,14 @@ export const routes: RouteObject[] = [
     children: [
       { path: "/", element: <HomePage /> },
       { path: "/guide/deploy", element: <DeployGuidePage /> },
+      {
+        path: "/supporting",
+        element: (
+          <RequireAuth>
+            <SupportingPage />
+          </RequireAuth>
+        ),
+      },
       { path: "/login", element: <LoginPage /> },
       { path: "/register", element: <RegisterPage /> },
       { path: "/password/forgot", element: <ForgotPasswordPage /> },

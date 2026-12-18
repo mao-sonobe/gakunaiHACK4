@@ -2,11 +2,11 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { Icon } from "../../components/Icon";
 import { Thumbnail } from "../../components/Thumbnail";
+import { usePickTo } from "../../features/home/PickSheet";
 import { useMyReviews, useMyUnlockStatus } from "../../features/me/useMe";
 import { authorStatusLabels } from "../../features/reviews/ReviewCard";
 import { relativeTime } from "../../lib/time";
 import { LoginMethods } from "./LoginMethods";
-import { McpSection } from "./McpSection";
 import { TeamSection } from "./TeamSection";
 
 /** S-12 マイページ。プロフィールの編集は、サーバーの PATCH /me が受け付けるようになったら足す */
@@ -16,7 +16,6 @@ export function MyPage() {
       <h1 className="text-2xl font-black">マイページ</h1>
       <MyProjects />
       <MyReviews />
-      <McpSection />
       <LoginMethods />
     </div>
   );
@@ -115,6 +114,7 @@ function MyProjects() {
 }
 
 function MyReviews() {
+  const pickTo = usePickTo();
   const { data, isPending, error } = useMyReviews();
   const stats = data?.stats;
   return (
@@ -148,8 +148,8 @@ function MyReviews() {
       ) : data.reviews.length === 0 ? (
         <p>
           まだレビューを書いていません。
-          <Link to="/?sort=needs_review" className="link">
-            レビューを待っている作品を見る
+          <Link to={pickTo} className="link">
+            レビューする作品を選ぶ
           </Link>
         </p>
       ) : (

@@ -72,61 +72,71 @@ final class ReviewServiceTest extends ReviewTestCase
         $this->service()->submit((int)$draft['id'], $r);
     }
 
-    public function testログインしていなければ件数とgood_pointの冒頭だけ(): void
+    public function test作者がまだ読めないレビューはだれにも中身を見せず件数だけ(): void
     {
-        $a = $this->project('a', [$this->user('Author')]);
-        $this->review($a, $this->user('R1'));
-        $out = $this->service()->listForProject($a, null);
-        self::assertSame(1, $out['meta']['count']);
-        self::assertSame(['id', 'submitted_at', 'good_point_teaser'], array_keys($out['data'][0]));
-    }
-
-    public function test承認待ちのアカウントにはみんなのレビューの中身を見せない(): void
-    {
-        // 作者が学外のアドレスで別のアカウントを作っても、自分の作品のレビューは読めない
+        // 作者がログアウトしたり、別のアカウントを作ったりしても、書かずに自分の作品のレビューは読めない
+        $this->mode('all_after_one');
         $author = $this->user('Author');
         $a = $this->project('a', [$author]);
-        $this->review($a, $this->user('R1'), '一覧の文字が小さくて読みにくい');
-        $sub = $this->user('AuthorSub', 'member', 'pending');
-        $out = $this->service()->listForProject($a, $sub);
-        self::assertSame(1, $out['meta']['count']);
-        self::assertSame(['id', 'submitted_at', 'good_point_teaser'], array_keys($out['data'][0]));
-        self::assertStringNotContainsString('読みにくい', json_encode($out, JSON_UNESCAPED_UNICODE));
-        // OB・OGとして承認されれば見られる
-        $alumni = $this->user('Alumni', 'member', 'alumni');
-        self::assertSame('一覧の文字が小さくて読みにくい', $this->service()->listForProject($a, $alumni)['data'][0]['pins'][0]['comment']);
+        $r1 = $this->user('R1');
+        $this->review($a, $r1, '一覧の文字が小さくて読みにくい');
+        foreach ([null, $this->user('AuthorSub', 'member', 'pending'), $this->user('Campus')] as $viewer) {
+            $out = $this->service()->listForProject($a, $viewer);
+            self::assertSame([], $out['data']);
+            self::assertSame(['count' => 1, 'locked_count' => 1], $out['meta']);
+            self::assertStringNotContainsString('読みにくい', json_encode($out, JSON_UNESCAPED_UNICODE));
+        }
+        // 書いた本人には、自分のレビューを見せる
+        $own = $this->service()->listForProject($a, $r1);
+        self::assertTrue($own['data'][0]['mine']);
+        self::assertSame(0, $own['meta']['locked_count']);
     }
 
-    public function testログインした作者以外にはコメント欄のように中身を見せ匿名は名前を出さない(): void
+    public function test作者が読めるようになったレビューはログインしていない人にも見せ匿名は名前を出さない(): void
     {
+        $this->mode('all_after_one');
         $author = $this->user('Author');
         $a = $this->project('a', [$author]);
         $r1 = $this->user('R1');
         $first = (int)$this->review($a, $r1, '一覧の文字が小さくて読みにくい');
         $this->review($a, $this->user('R2'), '保存したあとに何も出ない');
         $this->pdo->prepare('UPDATE reviews SET is_anonymous = 1 WHERE id = ?')->execute([$first]);
-        $out = $this->service()->listForProject($a, $r1);
-        self::assertSame(2, $out['meta']['count']);
+        // 作者がほかの作品に1件書くと、全部読めるようになる
+        $this->review($this->project('b', [$this->user('Other')]), $author);
+
+        $out = $this->service()->listForProject($a, null);
+        self::assertSame(['count' => 2, 'locked_count' => 0], $out['meta']);
         // 新しいものが上
         self::assertSame('保存したあとに何も出ない', $out['data'][0]['pins'][0]['comment']);
         self::assertSame('匿名', $out['data'][1]['reviewer']['display_name']);
         self::assertNull($out['data'][1]['reviewer']['id']);
-        self::assertTrue($out['data'][1]['mine']);
+        self::assertFalse($out['data'][1]['mine']);
         self::assertArrayNotHasKey('behavior', $out['data'][0]);
         self::assertArrayNotHasKey('author_status', $out['data'][0]);
+        self::assertTrue($this->service()->listForProject($a, $r1)['data'][1]['mine']);
         // 作者は、作品ページでも解放のルールどおり（コメント欄の形にはしない）
         self::assertArrayHasKey('unlock', $this->service()->listForProject($a, $author)['meta']);
     }
 
-    public function testコメント欄の写真は作者以外のログインした人なら開けるがログインしていなければ開けない(): void
+    public function testコメント欄の写真は作者が読めるようになってから、ログインしていない人にも開ける(): void
     {
-        $a = $this->project('a', [$this->user('Author')]);
+        $this->mode('all_after_one');
+        $author = $this->user('Author');
+        $a = $this->project('a', [$author]);
         $id = (int)$this->review($a, $this->user('R'));
         $pinId = (int)$this->pdo->query("SELECT id FROM review_pins WHERE review_id = {$id}")->fetchColumn();
         $this->pdo->prepare('UPDATE review_pins SET screenshot_path = ? WHERE id = ?')->execute(['pins/x.jpg', $pinId]);
-        self::assertSame('pins/x.jpg', $this->service()->pinScreenshotPath($pinId, $this->user('Visitor')));
-        $this->expectExceptionObject(HttpException::notFound());
-        $this->service()->pinScreenshotPath($pinId, null);
+        $code = function () use ($pinId): int {
+            try {
+                $this->service()->pinScreenshotPath($pinId, null);
+                return 200;
+            } catch (HttpException $e) {
+                return $e->status;
+            }
+        };
+        self::assertSame(404, $code());
+        $this->review($this->project('b', [$this->user('Other')]), $author);
+        self::assertSame(200, $code());
     }
 
     public function test運営のレビューは書いた時点で解放される(): void

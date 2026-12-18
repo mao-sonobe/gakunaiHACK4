@@ -8,6 +8,10 @@ interface Props {
   /** 中のリンクやボタンを押したら閉じる（メニュー）。絞り込みは開いたままにする */
   closeOnSelect?: boolean;
   align?: "left" | "right";
+  /** 開く板の形を変えるとき（通知の一覧など） */
+  panelClassName?: string;
+  /** 開いたとき、閉じたとき */
+  onOpenChange?: (open: boolean) => void;
   children: ReactNode;
 }
 
@@ -18,9 +22,21 @@ export function Dropdown({
   buttonClassName,
   closeOnSelect = false,
   align = "left",
+  panelClassName = "rounded-lg border border-gray-200 bg-white p-2 shadow-lg",
+  onOpenChange,
   children,
 }: Props) {
   const [open, setOpen] = useState(false);
+  const changed = useRef(onOpenChange);
+  changed.current = onOpenChange;
+  const first = useRef(true);
+  useEffect(() => {
+    if (first.current) {
+      first.current = false;
+      return;
+    }
+    changed.current?.(open);
+  }, [open]);
   const root = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const id = useId();
@@ -64,7 +80,7 @@ export function Dropdown({
       </button>
       <div
         id={id}
-        className={`${open ? "block" : "hidden"} absolute top-full z-20 mt-2 rounded-lg border border-gray-200 bg-white p-2 shadow-lg ${
+        className={`${open ? "block" : "hidden"} absolute top-full z-20 mt-2 ${panelClassName} ${
           align === "right" ? "right-0" : "left-0"
         }`}
         onClick={

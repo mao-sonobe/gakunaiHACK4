@@ -4,6 +4,7 @@ import type { LockedReview, ProjectReview, ReviewPin, UnlockedReview } from "../
 import mosaic from "../../assets/mosaic.svg";
 import { Icon } from "../../components/Icon";
 import { StickyPaper } from "../../components/StickyPaper";
+import { usePickTo } from "../home/PickSheet";
 import { relativeTime } from "../../lib/time";
 import { PinShot, pinRatio, placeLabel } from "./PinPlace";
 import { deviceLabels } from "./ReviewCard";
@@ -103,15 +104,18 @@ export function VoiceBoard({
   onReviewFixed,
   onReadAll,
 }: Props) {
+  const pickTo = usePickTo();
   const voices = toVoices(reviews);
   const locked = reviews.filter((r): r is LockedReview => r.locked);
-  const [open, setOpen] = useState<string | null>(null);
+  // 開いた束。押した束の声だけを開く（同じ画面でも、黄色の束と緑の束は別々に開く）。
+  // 開いている間に「直した」を付け外ししても、声は束から抜けない
+  const [open, setOpen] = useState<{ id: string; path: string; keys: string[] } | null>(null);
   const openers = useRef(new Map<string, HTMLButtonElement>());
 
-  const openVoices = open === null ? [] : voices.filter((v) => v.path === open);
+  const openVoices = open === null ? [] : voices.filter((v) => open.keys.includes(v.key));
   // 開いた束の声がなくなったら（ほかの人が消したなど）閉じる
   const shown = open !== null && openVoices.length > 0 ? open : null;
-  const rest = voices.filter((v) => v.path !== shown);
+  const rest = shown === null ? voices : voices.filter((v) => !shown.keys.includes(v.key));
   const todo = bundle(rest.filter((v) => !v.fixed));
   const done = bundle(rest.filter((v) => v.fixed));
   const lockedCount = locked.reduce((n, r) => n + Math.max(1, r.pin_count), 0);
@@ -121,7 +125,7 @@ export function VoiceBoard({
   const close = () => {
     const at = shown;
     setOpen(null);
-    if (at !== null) requestAnimationFrame(() => openers.current.get(at)?.focus());
+    if (at !== null) requestAnimationFrame(() => openers.current.get(at.id)?.focus());
   };
 
   const setFixed = (vs: Voice[], on: boolean) => {
@@ -131,20 +135,23 @@ export function VoiceBoard({
     if (plain.length > 0) onReviewFixed(plain, on);
   };
 
-  const note = (path: string, vs: Voice[], color: "yellow" | "green", i: number) => (
-    <li key={`${color}-${path}`}>
-      <BundleNote
-        voices={vs}
-        path={path}
-        color={color}
-        tilt={tilts[i % tilts.length]}
-        onOpen={() => setOpen(path)}
-        buttonRef={(el) => {
-          if (el) openers.current.set(path, el);
-        }}
-      />
-    </li>
-  );
+  const note = (path: string, vs: Voice[], color: "yellow" | "green", i: number) => {
+    const id = `${color}-${path}`;
+    return (
+      <li key={id}>
+        <BundleNote
+          voices={vs}
+          path={path}
+          color={color}
+          tilt={tilts[i % tilts.length]}
+          onOpen={() => setOpen({ id, path, keys: vs.map((v) => v.key) })}
+          buttonRef={(el) => {
+            if (el) openers.current.set(id, el);
+          }}
+        />
+      </li>
+    );
+  };
 
   const board = (
     <div className="flex min-w-0 flex-col gap-12">
@@ -170,7 +177,7 @@ export function VoiceBoard({
             <p className="text-[15px] font-medium">
               {nextAction ?? "モザイクの付箋は、ほかの作品にレビューを1件書くと読めます。"}
             </p>
-            <Link to="/?sort=needs_review" className="btn btn-ink">
+            <Link to={pickTo} className="btn btn-ink">
               レビューを書く
             </Link>
           </div>
@@ -201,7 +208,8 @@ export function VoiceBoard({
   return (
     <div className="flex flex-col gap-12 lg:grid lg:grid-cols-[minmax(0,548px)_minmax(0,1fr)] lg:items-start">
       <OpenNote
-        path={shown}
+        key={shown.id}
+        path={shown.path}
         voices={openVoices}
         busy={busy}
         onClose={close}
@@ -305,6 +313,7 @@ function BundleNote({
 
 /** まだ読めない声。文の代わりにモザイクを出す（文そのものは受け取っていない） */
 function LockedNote({ review, tilt }: { review: LockedReview; tilt: number }) {
+  const pickTo = usePickTo();
   return (
     <div
       className="relative aspect-square w-full max-w-[244px]"
@@ -321,7 +330,7 @@ function LockedNote({ review, tilt }: { review: LockedReview; tilt: number }) {
         <img src={mosaic} alt="" className="mt-4 h-auto w-full max-w-[192px]" />
       </NoteFace>
       <Link
-        to="/?sort=needs_review"
+        to={pickTo}
         aria-label="ほかの作品にレビューを書いて読めるようにする"
         title="レビューを書く"
         className="absolute right-4 top-3.5 flex size-9 items-center justify-center rounded-full bg-white/55 text-ink hover:bg-white/80"
