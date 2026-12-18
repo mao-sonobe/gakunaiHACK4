@@ -228,7 +228,9 @@ describe("S-08 改善タブ", () => {
     });
     const user = userEvent.setup();
     renderAt("/projects/ofukuro/dashboard?tab=improve");
-    expect(await screen.findByText(/^claude mcp add --transport http/)).toBeInTheDocument();
+    // つなぐ手順は、AIを選ぶと出る
+    await user.click(await screen.findByRole("button", { name: "Claude" }));
+    expect(screen.getByText(/^claude mcp add --transport http/)).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "文をコピー" }));
     expect(await screen.findByText("コピーしました")).toBeInTheDocument();
     expect(await navigator.clipboard.readText()).toContain("作品「ofukuro」");

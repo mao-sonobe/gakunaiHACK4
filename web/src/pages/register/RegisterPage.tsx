@@ -6,6 +6,7 @@ import { FormAlert } from "../../components/FormAlert";
 import { TextField } from "../../components/TextField";
 import { useRegister } from "../../features/auth/useAuth";
 import { fieldErrors, formMessage } from "../../lib/errors";
+import { afterSignupPath } from "../welcome-ai/WelcomeAiPage";
 
 /** S-04 登録 */
 export function RegisterPage() {
@@ -21,7 +22,7 @@ export function RegisterPage() {
     e.preventDefault();
     try {
       await register.mutateAsync({ email, password, display_name: displayName });
-      navigate(from, { replace: true });
+      navigate(afterSignupPath(from), { replace: true });
     } catch {
       // エラーは register.error から画面に出す
     }
@@ -62,7 +63,6 @@ export function RegisterPage() {
           value={password}
           onChange={(e) => setPassword(e.target.value)}
           error={errors.password}
-          hint="よく使われるパスワードは使えません"
         />
         <Button type="submit" disabled={register.isPending}>
           {register.isPending ? "登録しています" : "登録する"}

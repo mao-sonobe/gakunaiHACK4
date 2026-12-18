@@ -85,7 +85,7 @@ export function ResetPasswordPage() {
           type="password"
           autoComplete="new-password"
           required
-          hint={`${MIN_LENGTH}文字以上。よく使われるパスワードは使えません`}
+          hint={`${MIN_LENGTH}文字以上`}
           value={password}
           onChange={(e) => setPassword(e.target.value)}
           error={errors.password}

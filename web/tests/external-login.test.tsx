@@ -64,7 +64,9 @@ describe("GoogleとGitHubのログイン", () => {
     await user.clear(name);
     await user.type(name, "まお");
     await user.click(screen.getByRole("button", { name: "この名前で始める" }));
-    await waitFor(() => expect(router.state.location.pathname).toBe("/mypage"));
+    // 登録のすぐあとは、どのAIを使うかを聞く画面に進み、そのあと元の行き先に戻る
+    await waitFor(() => expect(router.state.location.pathname).toBe("/welcome/ai"));
+    expect(router.state.location.search).toBe(`?next=${encodeURIComponent("/mypage")}`);
     const sent = calls.find((c) => c.key === "POST /auth/external/complete");
     expect(JSON.parse(String(sent?.init?.body))).toEqual({ display_name: "まお" });
   });
@@ -90,6 +92,13 @@ describe("MCPの許可", () => {
       await screen.findByRole("heading", { name: "Claude Codeとつなぎますか" }),
     ).toBeInTheDocument();
     expect(screen.getByText("このパソコンの中のアプリ")).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "できるようになること" })).toHaveTextContent(
+      "集計を見る",
+    );
+    expect(screen.queryByRole("region", { name: "できないこと" })).not.toBeInTheDocument();
+    expect(
+      screen.getByText(/許可しなくても、ふだんの機能はこれまでどおり使えます/),
+    ).toBeInTheDocument();
     await userEvent.setup().click(screen.getByRole("button", { name: "許可する" }));
     await waitFor(() => expect(assign).toHaveBeenCalledWith("http://localhost:1/callback?code=c"));
     const sent = calls.find((c) => c.key === "POST /oauth/authorize");

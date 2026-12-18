@@ -17,6 +17,7 @@ import { TryPage } from "../pages/try/TryPage";
 import { SuggestionPage } from "../pages/suggestion/SuggestionPage";
 import { UpdateLogFormPage } from "../pages/update-log-form/UpdateLogFormPage";
 import { RegisterCompletePage } from "../pages/register-complete/RegisterCompletePage";
+import { WelcomeAiPage } from "../pages/welcome-ai/WelcomeAiPage";
 import { RegisterPage } from "../pages/register/RegisterPage";
 import { FocusLayout } from "./FocusLayout";
 import { AdminDashboardPage } from "../pages/admin/AdminDashboardPage";
@@ -64,6 +65,14 @@ export const routes: RouteObject[] = [
       { path: "/password/forgot", element: <ForgotPasswordPage /> },
       { path: "/password/reset", element: <ResetPasswordPage /> },
       { path: "/register/complete", element: <RegisterCompletePage /> },
+      {
+        path: "/welcome/ai",
+        element: (
+          <RequireAuth>
+            <WelcomeAiPage />
+          </RequireAuth>
+        ),
+      },
       {
         path: "/connect",
         element: (

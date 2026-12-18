@@ -50,6 +50,7 @@
 | C1 ログイン | `51:3305` | `51:3350` | S-03 | `pages/login/`、`components/ExternalLoginButtons.tsx`、`features/auth/` |
 | C2 登録 | `51:3390` | `51:3444` | S-04 | `pages/register/` |
 | C3 はじめてのGoogleログイン | `51:3493` | `51:3522` | S-04b | `pages/register-complete/` |
+| C8 どのAIをよく使いますか（C3とC4のあいだ） | `200:1898` | `200:1995` | S-04c | `pages/welcome-ai/` |
 | C4 Claudeとつなぐ許可 | `51:3546` | `51:3586` | S-12b | `pages/connect/` |
 | C5 マイページ | `55:1635` | `55:1721` | S-12 | `pages/mypage/`、`features/me/` |
 | C6 通知 | `51:3786` | `51:3838` | S-13 | `pages/notifications/` |

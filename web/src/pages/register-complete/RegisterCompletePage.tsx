@@ -10,6 +10,7 @@ import {
   type PendingSignup,
 } from "../../features/auth/useExternalLogin";
 import { fieldErrors, formMessage } from "../../lib/errors";
+import { afterSignupPath } from "../welcome-ai/WelcomeAiPage";
 
 /** S-04b 登録の確認。GoogleやGitHubで初めて入った人に、表示名を決めてもらう */
 export function RegisterCompletePage() {
@@ -41,7 +42,7 @@ function Form({ pending }: { pending: PendingSignup }) {
     e.preventDefault();
     try {
       const { return_to } = await complete.mutateAsync(displayName);
-      navigate(return_to, { replace: true });
+      navigate(afterSignupPath(return_to), { replace: true });
     } catch {
       // エラーは complete.error から画面に出す
     }
