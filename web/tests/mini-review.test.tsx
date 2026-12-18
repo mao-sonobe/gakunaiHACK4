@@ -321,8 +321,8 @@ describe("S-19 小窓の形（小窓が使えるパソコンのブラウザ）",
     // 作品を開くのは「作品を開く」だけ。上の作品名はリンクにしない
     expect(mini.queryByRole("link", { name: /おふくろの味/ })).not.toBeInTheDocument();
 
-    // 学内フィードバックに戻ると、開いた作品のタブを閉じ、また作品を開けるようにする
-    await userEvent.click(mini.getByRole("button", { name: "学内フィードバックに戻る" }));
+    // patch noteに戻ると、開いた作品のタブを閉じ、また作品を開けるようにする
+    await userEvent.click(mini.getByRole("button", { name: "patch noteに戻る" }));
     expect(work.close).toHaveBeenCalledTimes(1);
     expect(await mini.findByRole("button", { name: "作品を開く" })).toBeInTheDocument();
   });

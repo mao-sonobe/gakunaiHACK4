@@ -71,7 +71,7 @@ final class AccountService
         $this->mailer->send(
             $email,
             'メールアドレスの変更の確認',
-            "学内フィードバックのメールアドレスを、このアドレスに変える手続きを受け付けました。\n"
+            "patch noteのメールアドレスを、このアドレスに変える手続きを受け付けました。\n"
             . "次のURLを開き、「メールアドレスを変える」を押すと変わります（{$minutes}分間有効、1回だけ使えます）。\n\n{$url}\n\n"
             . "心当たりがなければ、このメールは捨ててください。メールアドレスは変わりません。\n",
         );
@@ -110,7 +110,7 @@ final class AccountService
             $this->mailer->send(
                 $oldEmail,
                 'メールアドレスが変わりました',
-                '学内フィードバックのメールアドレスが ' . self::mask($newEmail) . " に変わりました。\n"
+                'patch noteのメールアドレスが ' . self::mask($newEmail) . " に変わりました。\n"
                 . "心当たりがなければ、運営に知らせてください。\n",
             );
         } catch (\Throwable $e) {

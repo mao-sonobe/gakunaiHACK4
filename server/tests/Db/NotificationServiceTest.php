@@ -60,7 +60,7 @@ final class NotificationServiceTest extends ReviewTestCase
         $this->review('a', $this->user('R2'));
         self::assertSame(1, $this->notifications()->sendPendingEmails());
         self::assertSame('a1@stu.example.ac.jp', $this->mails[0][0]);
-        self::assertSame('【学内フィードバック】「A」にレビューが届きました ほか1件', $this->mails[0][1]);
+        self::assertSame('【patch note】「A」にレビューが届きました ほか1件', $this->mails[0][1]);
         self::assertStringContainsString('https://fbp.example/projects/a/dashboard?tab=reviews', $this->mails[0][2]);
         // 30分後に届いた分は、まだ送らない
         $this->now = '2026-12-16 03:30:00';

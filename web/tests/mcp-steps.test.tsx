@@ -21,13 +21,13 @@ describe("AIとつなぐ手順", () => {
     await user.click(screen.getByRole("button", { name: "URLをコピー" }));
     expect(await navigator.clipboard.readText()).toBe(url);
 
-    const command = screen.getByText(`gemini mcp add --transport http gakunai-feedback ${url}`);
+    const command = screen.getByText(`gemini mcp add --transport http patch-note ${url}`);
     expect(command).not.toBeVisible();
     await user.click(screen.getByText("ターミナルを使う人へ（Gemini CLI）"));
     expect(command).toBeVisible();
     await user.click(screen.getByRole("button", { name: "Gemini CLIのコマンドをコピー" }));
     expect(await navigator.clipboard.readText()).toBe(
-      `gemini mcp add --transport http gakunai-feedback ${url}`,
+      `gemini mcp add --transport http patch-note ${url}`,
     );
   });
 

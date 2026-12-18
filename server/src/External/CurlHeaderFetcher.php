@@ -38,7 +38,7 @@ final class CurlHeaderFetcher implements HeaderFetcher
             CURLOPT_PROTOCOLS => CURLPROTO_HTTPS,
             // 調べたIPアドレスにだけつなぐ（調べたあとに名前の向き先を変えられないように）
             CURLOPT_RESOLVE => ["{$host}:{$port}:{$ip}"],
-            CURLOPT_USERAGENT => 'gakunai-feedback-frame-check',
+            CURLOPT_USERAGENT => 'patch-note-frame-check',
             CURLOPT_HEADERFUNCTION => static function ($h, string $line) use (&$out): int {
                 $pos = strpos($line, ':');
                 if ($pos !== false) {

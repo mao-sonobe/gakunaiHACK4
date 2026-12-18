@@ -84,7 +84,7 @@ export function useReviewLauncher(project: Target) {
       const pip = await openMiniWindow().catch(() => null);
       // 小窓を開くと、押した操作は使い切る。ポップアップを許可している人なら、それでも作品のタブを開ける。
       // 止められたら null が返るので、小窓の「作品を開く」で開いてもらう
-      // opener は切らない。切ると、ほかのサイトのタブをこちらから閉じられなくなる（小窓の「学内フィードバック」で閉じる）
+      // opener は切らない。切ると、ほかのサイトのタブをこちらから閉じられなくなる（小窓の「patch note」で閉じる）
       const work = pip ? window.open(project.deploy_url, "_blank") : null;
       pending = {
         slug: project.slug,

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type MouseEvent } from "react";
 import { Link, useParams } from "react-router-dom";
+import { Wordmark } from "../../app/Header";
 import type { MyReview } from "../../api/types";
 import { FormAlert } from "../../components/FormAlert";
 import { Icon, type IconName } from "../../components/Icon";
@@ -320,7 +321,7 @@ function Overlay({ review, frameable, stream, shareError }: OverlayProps) {
             className="flex h-11 items-center gap-1 rounded px-2 text-sm font-bold hover:bg-gray-100"
           >
             <Icon name="chevronLeft" size={16} />
-            学内フィードバック
+            <Wordmark />
           </Link>
           <span aria-hidden="true" className="text-gray-300">
             ｜

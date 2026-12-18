@@ -8,7 +8,7 @@ export interface FocusStatus {
   done: boolean;
 }
 
-/** 上の帯の「学内フィードバック｜作品名」に出す作品。作品名を押すと作品のサイトが開く */
+/** 上の帯の「patch note｜作品名」に出す作品。作品名を押すと作品のサイトが開く */
 export interface FocusWork {
   title: string;
   url: string;

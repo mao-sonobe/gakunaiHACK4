@@ -49,7 +49,7 @@ describe("S-01 作品一覧", () => {
         .map((a) => a.textContent),
     ).toEqual(["自分でレビューした作品", "マイページ"]);
     // 作品の一覧へはロゴで戻る
-    expect(screen.getByRole("link", { name: "学内フィードバック" })).toHaveAttribute("href", "/");
+    expect(screen.getByRole("link", { name: "patch note" })).toHaveAttribute("href", "/");
   });
 
   it("ログインしていなければ、タブと右下の＋は出さない", async () => {

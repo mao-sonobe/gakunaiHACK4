@@ -37,7 +37,7 @@ final class McpOAuthService
     {
         return [
             'resource' => $this->resource(),
-            'resource_name' => '学内フィードバックプラットフォーム',
+            'resource_name' => 'patch note',
             'authorization_servers' => [$this->url('')],
             'bearer_methods_supported' => ['header'],
             'scopes_supported' => ['mcp'],
