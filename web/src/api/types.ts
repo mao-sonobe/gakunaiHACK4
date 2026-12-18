@@ -145,13 +145,6 @@ export interface UnlockMeta {
   next_action: string | null;
 }
 
-/** 作者以外が GET /projects/{slug}/reviews を呼んだときの1件 */
-export interface VisitorReview {
-  id: string;
-  submitted_at: string;
-  good_point_teaser: string;
-}
-
 /** 自分が書いているレビュー（GET /reviews/{id}） */
 export interface MyReview {
   id: string;
@@ -182,7 +175,7 @@ export type PinPosition = Pick<
   "page_x" | "page_y" | "viewport_w" | "viewport_h" | "scroll_x" | "scroll_y"
 >;
 
-/** 作品ページの「みんなのレビュー」の1件（GET /projects/{slug}/reviews、作者以外のログインした人） */
+/** 作品ページの「みんなのレビュー」の1件（GET /projects/{slug}/reviews、作品のメンバー以外。ログインしていない人も含む） */
 export interface CommunityReview {
   id: string;
   reviewer: { id: string | null; display_name: string };
@@ -362,15 +355,6 @@ export interface InsightsReviews {
   flow: { started: number; with_pins: number; sent: number };
   daily: { date: string; reviews: number }[];
   screens: { path: string; pins: number; reviewers: number; fixed: number }[];
-  pin_map: {
-    path: string;
-    device: HeatmapDevice;
-    pins: number;
-    /** 見えていた範囲に対する [x, y] の割合 */
-    points: [number, number][];
-  } | null;
-  /** until_sec が null の段は、最後の区切りより後 */
-  timing: { until_sec: number | null; pins: number }[];
 }
 
 // 運営（docs/04_api.md の /admin/*）

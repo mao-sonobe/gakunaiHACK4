@@ -166,7 +166,7 @@ describe("おまかせで選ぶ（レビューを書く）", () => {
   });
 });
 
-describe("S-20 応援したい作品", () => {
+describe("S-21 応援したい作品", () => {
   it("レビューを送った作品を並べる。ないときはレビューを書くをすすめる", async () => {
     mockFetch({
       "GET /auth/me": loggedIn,

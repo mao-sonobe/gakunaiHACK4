@@ -182,8 +182,10 @@ erDiagram
 | email | VARCHAR(255) | 招待先 |
 | token_hash | CHAR(64) | トークンのSHA-256。生のトークンはメールのURLにだけ入れる |
 | invited_by | BIGINT U | |
-| expires_at | DT(3) | 7日後 |
+| expires_at | DT(3) | 7日後（`limits.invite_valid_days`） |
 | accepted_at | DT(3) NULL | |
+
+取り消した招待と、同じメールアドレスへ送り直したときの前の招待は、行ごと消します。人数の上限（[08_business_rules.md](08_business_rules.md)の3.1）は、`project_members`と、`accepted_at`がNULLで期限内の`project_invites`を合わせて数えます。
 
 ### 3.5 project_origins / project_images
 

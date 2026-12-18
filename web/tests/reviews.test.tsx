@@ -69,7 +69,7 @@ const community = [
 ];
 
 describe("S-02 からレビューを始める", () => {
-  it("ログインしていなければ、件数と良かったところの冒頭だけを出す", async () => {
+  it("ログインしていなくても、作者が読めるレビューは中身を出し、まだ読めないものは数だけを出す", async () => {
     mockFetch({
       "GET /auth/me": () => ({
         status: 401,
@@ -78,23 +78,17 @@ describe("S-02 からレビューを始める", () => {
       "GET /projects/ofukuro": () => ({ status: 200, body: { data: project } }),
       "GET /projects/ofukuro/reviews": () => ({
         status: 200,
-        body: {
-          data: [
-            {
-              id: "1",
-              submitted_at: "2026-12-12T03:00:00.000Z",
-              good_point_teaser: "色が見やすい",
-            },
-            { id: "2", submitted_at: "2026-12-12T03:00:00.000Z", good_point_teaser: "" },
-          ],
-          meta: { count: 2 },
-        },
+        body: { data: community, meta: { count: 3, locked_count: 2 } },
       }),
     });
     renderAt("/projects/ofukuro");
-    const teasers = await screen.findByRole("list", { name: "良かったところ（冒頭）" });
-    expect(within(teasers).getAllByRole("listitem")).toHaveLength(1);
-    expect(screen.getByRole("link", { name: /ログインすると/ })).toBeInTheDocument();
+    const list = await screen.findByRole("list", { name: "みんなのレビュー" });
+    expect(list).toHaveTextContent("登録ボタンの反応がない");
+    expect(screen.getByRole("heading", { name: /みんなのレビュー\s*3件/ })).toBeInTheDocument();
+    expect(
+      screen.getByText("ほかに2件届いています。作者が読めるようになると、ここにも出ます"),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/ログインすると|承認されたOB・OG/)).toBeNull();
   });
 
   it("作者以外には、みんなのレビューをコメント欄のように出す。匿名は名前を出さない", async () => {
@@ -117,12 +111,9 @@ describe("S-02 からレビューを始める", () => {
     );
   });
 
-  it("承認待ちのアカウントには、中身を出さず冒頭だけにする", async () => {
+  it("作者がまだ1件も読めないときは、中身を出さず数だけを出す", async () => {
     mockFetch({
-      "GET /auth/me": () => ({
-        status: 200,
-        body: { data: { user: { ...sampleUser, affiliation: "pending" }, csrf_token: "t1" } },
-      }),
+      "GET /auth/me": loggedIn,
       "GET /projects/ofukuro": () => ({ status: 200, body: { data: project } }),
       "GET /projects/ofukuro/frame-check": () => ({
         status: 200,
@@ -130,24 +121,15 @@ describe("S-02 からレビューを始める", () => {
       }),
       "GET /projects/ofukuro/reviews": () => ({
         status: 200,
-        body: {
-          data: [
-            {
-              id: "1",
-              submitted_at: "2026-12-12T03:00:00.000Z",
-              good_point_teaser: "色が見やすい",
-            },
-          ],
-          meta: { count: 1 },
-        },
+        body: { data: [], meta: { count: 1, locked_count: 1 } },
       }),
     });
     renderAt("/projects/ofukuro");
-    expect(await screen.findByRole("list", { name: "良かったところ（冒頭）" })).toHaveTextContent(
-      "色が見やすい",
-    );
+    expect(
+      await screen.findByText("1件届いています。作者が読めるようになると、ここにも出ます"),
+    ).toBeInTheDocument();
     expect(screen.queryByRole("list", { name: "みんなのレビュー" })).not.toBeInTheDocument();
-    expect(screen.getByText(/承認されたOB・OGになると/)).toBeInTheDocument();
+    expect(screen.queryByText("まだありません。最初の1件を書いてみませんか。")).toBeNull();
   });
 
   it("レビューするを押すと、間の画面なしで作品の上に付箋を貼る画面へ進む", async () => {
@@ -404,6 +386,46 @@ describe("S-08 レビュータブ", () => {
     expect(
       screen.queryByRole("region", { name: "ここを押しても反応がない" }),
     ).not.toBeInTheDocument();
+  });
+
+  it("同じ画面でも、緑の束を開くと直した声だけを緑のまま開く", async () => {
+    const [first] = reviews;
+    if (first.locked) throw new Error("読めるレビューを用意してください");
+    const pin = first.pins[0];
+    const both: ProjectReview[] = [
+      {
+        ...first,
+        pins: [
+          { ...pin, fixed: true },
+          { ...pin, id: "302", comment: "入力欄が小さい", fixed: false },
+        ],
+      },
+    ];
+    mockFetch({
+      "GET /auth/me": loggedIn,
+      "GET /projects/ofukuro": () => ({
+        status: 200,
+        body: { data: { ...project, my_role: "owner" } },
+      }),
+      "GET /projects/ofukuro/reviews": () => ({
+        status: 200,
+        body: { data: both, meta: { unlock: { mode: "all_after_one", locked_count: 0 } } },
+      }),
+    });
+    const user = userEvent.setup();
+    renderAt("/projects/ofukuro/dashboard");
+    const done = (await screen.findByRole("heading", { name: /^直した/ })).closest("section")!;
+    await user.click(within(done).getByRole("button", { name: /^\/register：.*を開く$/ }));
+
+    const open = screen.getByRole("region", { name: "ここを押しても反応がない" });
+    expect(within(open).getAllByRole("checkbox")).toHaveLength(1);
+    expect(within(open).getByRole("checkbox")).toBeChecked();
+    expect(open.querySelector(".paper")).toHaveClass("paper-green");
+    // 黄色の束は、開いていないので板に残る
+    const todo = screen.getByRole("heading", { name: /まだ直していない/ }).closest("section")!;
+    expect(
+      within(todo).getByRole("button", { name: "/register：入力欄が小さい（1枚）を開く" }),
+    ).toBeInTheDocument();
   });
 
   it("メンバーでなければ、レビューを取りに行かない", async () => {

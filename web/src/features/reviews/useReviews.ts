@@ -9,7 +9,6 @@ import type {
   ProjectSummary,
   ReviewInput,
   UnlockMeta,
-  VisitorReview,
 } from "../../api/types";
 
 const listKey = (slug: string | undefined) => ["reviews", "project", slug];
@@ -28,24 +27,18 @@ export function useProjectReviews(slug: string | undefined, enabled = true) {
   });
 }
 
-/** 作者以外向け：届いたレビューの数と、良かったところの冒頭 */
-export function useVisitorReviews(slug: string | undefined, enabled: boolean) {
-  return useQuery({
-    queryKey: ["reviews", "visitor", slug],
-    queryFn: async () => {
-      const res = await api.get<VisitorReview[]>(`/projects/${slug}/reviews`);
-      const count = res.meta?.count;
-      return { reviews: res.data, count: typeof count === "number" ? count : res.data.length };
-    },
-    enabled: enabled && slug !== undefined,
-  });
-}
-
-/** 作品ページの「みんなのレビュー」（ログインしている作者以外の人。docs/08_business_rules.mdの1.6） */
+/**
+ * 作品ページの「みんなのレビュー」（作品のメンバー以外。ログインしていない人も含む。docs/08_business_rules.mdの1.6）。
+ * 作者がすでに読めるものと、自分で書いたものだけが返る。lockedCountは、作者がまだ読めないので中身が返らなかった数
+ */
 export function useCommunityReviews(slug: string | undefined, enabled: boolean) {
   return useQuery({
     queryKey: ["reviews", "community", slug],
-    queryFn: async () => (await api.get<CommunityReview[]>(`/projects/${slug}/reviews`)).data,
+    queryFn: async () => {
+      const res = await api.get<CommunityReview[]>(`/projects/${slug}/reviews`);
+      const locked = res.meta?.locked_count;
+      return { reviews: res.data, lockedCount: typeof locked === "number" ? locked : 0 };
+    },
     enabled: enabled && slug !== undefined,
   });
 }

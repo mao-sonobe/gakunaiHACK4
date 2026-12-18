@@ -10,9 +10,9 @@ use Fbp\Repository\ReviewInsightsRepository;
 use Fbp\Support\Config;
 
 /**
- * データタブの「レビューから分かること」（docs/10_analytics.mdの2.1と6.1、docs/04_api.mdのGET /projects/{slug}/insightsのreviews）。
+ * データタブの「レビューから分かること」（docs/10_analytics.mdの2.1、docs/04_api.mdのGET /projects/{slug}/insightsのreviews）。
  * ウィジェットを入れていない作品でも出せるように、レビューと付箋だけから数える。
- * 文や書いた人は返さず、数と位置だけを返すので、解放のルール（ReviewPresenter）を通さない。まだ読めないレビューも数に入れる
+ * 文や書いた人は返さず、数だけを返すので、解放のルール（ReviewPresenter）を通さない。まだ読めないレビューも数に入れる
  */
 final class ReviewInsightsService
 {
@@ -21,10 +21,10 @@ final class ReviewInsightsService
     }
 
     /**
-     * @param ?string $from 期間の始まり（UTC）。全期間ならnull @param string $device pcかmobile（付箋の場所に使う）
+     * @param ?string $from 期間の始まり（UTC）。全期間ならnull
      * @return array<string, mixed>
      */
-    public function summary(int $projectId, ?string $from, DateTimeImmutable $now, string $device, ?string $pinPath): array
+    public function summary(int $projectId, ?string $from, DateTimeImmutable $now): array
     {
         $reviews = $this->repo->reviewsSince($projectId, $from);
         $pins = $this->repo->pinsSince($projectId, $from);
@@ -44,9 +44,6 @@ final class ReviewInsightsService
         }
         $sentPins = array_values(array_filter($pins, static fn ($p) => isset($sentById[(int)$p['review_id']])));
 
-        $screens = self::screens($sentPins);
-        $mapPath = $pinPath !== null && $pinPath !== '' ? $pinPath : ($screens[0]['path'] ?? null);
-
         return [
             'submitted' => count($sent),
             'drafts' => count(array_filter($started, static fn ($r) => $r['status'] === 'draft')),
@@ -60,9 +57,7 @@ final class ReviewInsightsService
                 'sent' => count(array_filter($started, static fn ($r) => $r['status'] === 'submitted')),
             ],
             'daily' => self::daily($sent, $from, $now),
-            'screens' => $screens,
-            'pin_map' => $mapPath === null ? null : self::pinMap($sentPins, $sentById, $mapPath, $device),
-            'timing' => $this->timing($sentPins, $sentById),
+            'screens' => self::screens($sentPins),
         ];
     }
 
@@ -140,55 +135,6 @@ final class ReviewInsightsService
         }
         $out = array_map(static fn ($s) => ['path' => $s['path'], 'pins' => $s['pins'], 'reviewers' => count($s['reviews']), 'fixed' => $s['fixed']], array_values($by));
         usort($out, static fn ($a, $b) => [$b['pins'], $a['path']] <=> [$a['pins'], $b['path']]);
-        return $out;
-    }
-
-    /**
-     * 付箋の場所（docs/10_analytics.mdの6.1）。見えていた範囲に対する割合の点。範囲の外は数えない
-     * @param list<array<string, mixed>> $pins @param array<int, array<string, mixed>> $sentById
-     * @return array{path: string, device: string, pins: int, points: list<array{0: float, 1: float}>}
-     */
-    private static function pinMap(array $pins, array $sentById, string $path, string $device): array
-    {
-        $points = [];
-        foreach ($pins as $p) {
-            $type = $sentById[(int)$p['review_id']]['device_type'];
-            $class = in_array($type, ['mobile', 'tablet'], true) ? 'mobile' : 'pc';
-            if ($p['page_path'] !== $path || $class !== $device || (int)$p['viewport_w'] <= 0 || (int)$p['viewport_h'] <= 0) {
-                continue;
-            }
-            $x = ((int)$p['page_x'] - (int)$p['scroll_x']) / (int)$p['viewport_w'];
-            $y = ((int)$p['page_y'] - (int)$p['scroll_y']) / (int)$p['viewport_h'];
-            if ($x < 0 || $x > 1 || $y < 0 || $y > 1) {
-                continue;
-            }
-            $points[] = [round($x, 3), round($y, 3)];
-        }
-        return ['path' => $path, 'device' => $device, 'pins' => count($points), 'points' => $points];
-    }
-
-    /**
-     * 付箋が、レビューを始めてから何秒後に貼られたか。区切りごとの枚数で、最後の段（until_secがnull）は最後の区切りより後
-     * @param list<array<string, mixed>> $pins @param array<int, array<string, mixed>> $sentById
-     * @return list<array{until_sec: ?int, pins: int}>
-     */
-    private function timing(array $pins, array $sentById): array
-    {
-        $bounds = $this->config->ints('insights.pin_timing_buckets_sec');
-        sort($bounds);
-        $out = array_map(static fn ($b) => ['until_sec' => $b, 'pins' => 0], $bounds);
-        $out[] = ['until_sec' => null, 'pins' => 0];
-        if ($pins === []) {
-            return [];
-        }
-        foreach ($pins as $p) {
-            $sec = max(0, self::sec($p['created_at']) - self::sec($sentById[(int)$p['review_id']]['created_at']));
-            $i = 0;
-            while ($i < count($bounds) && $sec >= $bounds[$i]) {
-                $i++;
-            }
-            $out[$i]['pins']++;
-        }
         return $out;
     }
 

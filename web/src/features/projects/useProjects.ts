@@ -71,7 +71,7 @@ export function useSearchSuggestions(q: string) {
   return { accounts: accounts.data ?? [], projects: projects.data ?? [] };
 }
 
-/** 自分がレビューを送った作品（S-20） */
+/** 自分がレビューを送った作品（S-21） */
 export function useSupportedProjects(enabled = true) {
   return useQuery({
     queryKey: ["me", "supported-projects"],

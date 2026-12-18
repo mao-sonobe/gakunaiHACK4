@@ -59,7 +59,9 @@ export function ConnectPage() {
           ))}
         </ul>
       </section>
-      <p>許可しなくても、ふだんの機能はこれまでどおり使えます。あとからマイページで切れます。</p>
+      <p>
+        許可しなくても、ふだんの機能はこれまでどおり使えます。あとから、右上のAIとつなぐボタンで切れます。
+      </p>
       <p className="text-sm text-gray-600">
         戻り先：
         <strong>{info.data.local ? "このパソコンの中のアプリ" : info.data.redirect_host}</strong>

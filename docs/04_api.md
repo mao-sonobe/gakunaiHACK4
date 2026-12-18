@@ -69,7 +69,11 @@
 | POST | `/projects/{slug}/images` | 作者 | スクリーンショットの追加 |
 | DELETE | `/projects/{slug}/images/{id}` | 作者 | |
 | POST | `/projects/{slug}/invites` | owner | メンバー招待 |
+| GET | `/projects/{slug}/invites` | owner | 招待中（まだ受けていない、期限内）の一覧 |
+| DELETE | `/projects/{slug}/invites/{id}` | owner | 招待の取り消し |
+| GET | `/invites/{token}` | 任意 | S-20に出す招待の中身（作品名、招待した人、状態） |
 | POST | `/invites/{token}/accept` | 要 | 招待を受ける。招待したメールアドレスと同じアカウントだけが受けられる（違うときは404） |
+| DELETE | `/projects/{slug}/members/me` | 作者 | 自分でチームから抜ける。最後のownerは抜けられない（409） |
 | DELETE | `/projects/{slug}/members/{userId}` | owner | メンバーを外す |
 | GET | `/projects/{slug}/widget` | 作者 | 埋め込みコードと接続状況 |
 | PUT | `/projects/{slug}/origins` | 作者 | 許可するオリジンの設定 |
@@ -183,7 +187,7 @@ S-05の画面が使う形です。
   "review_count": 4,
   "last_activity_at": "2026-12-10T05:00:00.000Z",
   "widget_connected": true,
-  "members": [{ "id": "3", "display_name": "まお" }],
+  "members": [{ "id": "3", "display_name": "まお", "role": "owner" }],
   "reason": "improving"
 }
 ```
@@ -208,7 +212,7 @@ S-05の画面が使う形です。
 
 ### GET /me/supported-projects
 
-自分がレビューを送った公開の作品を、送った日が新しい順に返します（S-20）。1件の形は`GET /projects`と同じです。
+自分がレビューを送った公開の作品を、送った日が新しい順に返します（S-21）。1件の形は`GET /projects`と同じです。
 
 ### POST /projects
 
@@ -231,6 +235,57 @@ S-05の画面が使う形です。
 - `repo_url`：`https://github.com/{owner}/{repo}`の形のみ。GitHub APIで公開かを確認し、非公開か見つからないなら422（`fields.repo_url = "公開リポジトリのみ登録できます"`）。GitHubにつながらないときは登録を止めない
 - 成功：201。`slug`と`widget_key`を含めて返す
 
+### チームの招待（POST・GET /projects/{slug}/invites、GET /invites/{token}）
+
+チームのメンバーは、ownerがメールアドレスで招待します。招待を受けた人は、届いたレビューを解放のルールどおりに読めるようになります。決まりは[08_business_rules.md](08_business_rules.md)の3.1にあります。
+
+`POST /projects/{slug}/invites`
+
+```json
+{ "email": "hanako@example.ac.jp" }
+```
+
+- 成功：201。`{ "id": "5", "email": "hanako@example.ac.jp", "expires_at": "2026-12-25T03:00:00.000Z" }`
+- すでにメンバーなら409（`この人はすでにメンバーです`）
+- メンバーと招待中を合わせて`limits.max_members`（6人）に達していたら409（`チームは6人までです`）
+- 同じメールアドレスへの招待中のものがあれば、それを消してから作り直す（前のURLは使えなくなる）
+- 招待のURLはメールにだけ入れる（生のトークンをDBや通知に残さない。[03_database.md](03_database.md)の3.4）。そのため通知の一覧には出さず、メールは`notify_email`に関係なく送る
+- 1人1日`limits.invites_per_day`通まで（429）
+
+`GET /projects/{slug}/invites`：招待中の一覧。受けたもの、期限切れのものは返さない。
+
+```json
+{ "data": [{ "id": "5", "email": "hanako@example.ac.jp", "invited_by": { "id": "3", "display_name": "まお" }, "expires_at": "2026-12-25T03:00:00.000Z" }] }
+```
+
+`DELETE /projects/{slug}/invites/{id}`：招待の行を消す。204。ないか、この作品の招待でなければ404。
+
+`GET /invites/{token}`：ログインしていなくても読める。招待先のメールアドレスは返さない（URLを見ただけの人に知られないように）。
+
+```json
+{
+  "data": {
+    "status": "usable",
+    "project": { "slug": "ofukuro-no-aji", "title": "おふくろの味" },
+    "invited_by": { "display_name": "まお" },
+    "expires_at": "2026-12-25T03:00:00.000Z",
+    "matches_you": true
+  }
+}
+```
+
+- `status`：`usable`（受けられる）、`expired`（期限切れ）、`accepted`（受け取り済み）。`expired`と`accepted`のときは`project`と`invited_by`を返さない
+- `matches_you`：ログインしている人のメールアドレスが招待先と同じなら`true`、違えば`false`、ログインしていなければ`null`
+- トークンの形が違う、見つからない、作品が削除済みのときは404
+
+`POST /invites/{token}/accept`：成功は200で`{ "slug": "ofukuro-no-aji" }`。画面はS-08へ進む。
+
+`GET /projects`と`GET /projects/{slug}`の`members`には、`role`（`owner`、`member`）も入れる。ownerが先に並ぶ。
+
+```json
+"members": [{ "id": "3", "display_name": "まお", "role": "owner" }]
+```
+
 ### GET /projects/{slug}/frame-check
 
 作品をプラットフォームの枠（iframe）に出せるかを返します。ログインが要ります。S-19を始めるボタン（S-01、S-02）が、押される前に呼んでおきます。
@@ -248,8 +303,7 @@ S-05の画面が使う形です。
 呼んだ人によって中身が変わります（[08_business_rules.md](08_business_rules.md)の1.6）。
 
 - 作品のメンバー：下のとおり、解放状態によって中身が変わります
-- メンバー以外で、学内か承認済みのOB・OGの人（`affiliation`が`campus`か`alumni`）：作品ページの「みんなのレビュー」。送られたレビューを新しい順に、`id`、`reviewer`（匿名なら`{ "id": null, "display_name": "匿名" }`）、`mine`（自分のレビューか）、`submitted_at`、`device_type`、`one_fix`、`stuck_point`、`good_point`、`free_text`、`pins`で返します。`meta.count`は件数です。付箋の写真（`GET /reviews/{id}/pins/{pin_id}/screenshot`）も、この人たちは開けます
-- ログインしていない人と承認待ちの人（`pending`）：`id`、`submitted_at`、`good_point_teaser`（冒頭20字）と`meta.count`だけです。承認待ちのアカウントは学外のアドレスですぐ作れるので、作者が別のアカウントで自分の作品のレビューを読めないようにするためです
+- メンバー以外（ログインしていない人も含む）：作品ページの「みんなのレビュー」。作者がすでに読めるレビューと、呼んだ人が自分で書いたレビューを新しい順に、`id`、`reviewer`（匿名なら`{ "id": null, "display_name": "匿名" }`）、`mine`（自分のレビューか）、`submitted_at`、`device_type`、`one_fix`、`stuck_point`、`good_point`、`free_text`、`pins`で返します。`meta.count`は届いたレビューの数、`meta.locked_count`はそのうち作者がまだ読めないため中身を返さなかった数です。返したレビューの付箋の写真（`GET /api/files/pins/{pin_id}.jpg`）は、ログインしていなくても開けます。作者がまだ読めないレビューは、だれにも中身を返しません（作者がログアウトや別のアカウントで、書かずに読めないようにするため）
 
 作者が呼んだ場合は、次のようになります。
 
@@ -495,9 +549,9 @@ S-01の帯とS-09の提出後に出す、レビューを待っている作品で
 
 作品のメンバーだけ（ほかの人は404）。行動ログを集計した数だけを返し、人ごとの記録は返しません。定義は[10_analytics.md](10_analytics.md)の2.1と6章です。
 
-クエリ：`days`（`7`、`30`、`all`。省略すると`30`）、`path`（ヒートマップの画面。省略するとセッション数がいちばん多い画面）、`device`（`pc`か`mobile`。省略すると`pc`。付箋の場所にも使う）、`pin_path`（付箋の場所の画面。省略すると付箋がいちばん多い画面）
+クエリ：`days`（`7`、`30`、`all`。省略すると`30`）、`path`（ヒートマップの画面。省略するとセッション数がいちばん多い画面）、`device`（`pc`か`mobile`。省略すると`pc`）
 
-ウィジェットのない作品のために、レビューと付箋から数えた`reviews`も返します（[10_analytics.md](10_analytics.md)の2.1と6.1）。
+ウィジェットのない作品のために、レビューと付箋から数えた`reviews`も返します（[10_analytics.md](10_analytics.md)の2.1）。
 
 ```json
 {
@@ -526,9 +580,7 @@ S-01の帯とS-09の提出後に出す、レビューを待っている作品で
       "median_duration_sec": 420,
       "flow": { "started": 8, "with_pins": 7, "sent": 6 },
       "daily": [ { "date": "2026-12-15", "reviews": 2 }, { "date": "2026-12-16", "reviews": 4 } ],
-      "screens": [ { "path": "/register", "pins": 8, "reviewers": 4, "fixed": 3 } ],
-      "pin_map": { "path": "/register", "device": "pc", "pins": 6, "points": [[0.412, 0.255], [0.5, 0.731]] },
-      "timing": [ { "until_sec": 60, "pins": 3 }, { "until_sec": 180, "pins": 6 }, { "until_sec": 600, "pins": 4 }, { "until_sec": null, "pins": 2 } ]
+      "screens": [ { "path": "/register", "pins": 8, "reviewers": 4, "fixed": 3 } ]
     }
   }
 }
@@ -543,8 +595,8 @@ S-01の帯とS-09の提出後に出す、レビューを待っている作品で
 - `heatmap`：画面を`grid`×`grid`のマスに分けたクリックの数（`[x, y, 回数]`）。タブレットはスマートフォンに入れます。背景の画像は、まだ返しません（付箋のスクリーンショットはレビューの一部なので、解放のルールを通さずには出せないため）
 - 集計表（`behavior_daily`、`behavior_click_cells`）を作る定期処理はまだないので、毎回生のイベントから数えます。1回に読むのは新しいほうから`insights.max_events`件までで、超えたら`truncated: true`
 - `tracking_enabled`が`false`なら、S-08は「行動ログを取っていません」と出します
-- `reviews`は、行動ログがなくても返します。`submitted`、`devices`、`pins`、`fixed_pins`、`daily`、`screens`、`pin_map`、`timing`は期間内に`submitted_at`がある提出済みレビューから、`drafts`と`flow`は期間内に作られたレビューから数えます
-- `median_duration_sec`は付箋のあるレビューがなければ`null`。`pin_map`は付箋が1枚もなければ`null`。`timing`の`until_sec`が`null`の段は、最後の区切りより後
+- `reviews`は、行動ログがなくても返します。`submitted`、`devices`、`pins`、`fixed_pins`、`daily`、`screens`は期間内に`submitted_at`がある提出済みレビューから、`drafts`と`flow`は期間内に作られたレビューから数えます
+- `median_duration_sec`は付箋のあるレビューがなければ`null`
 - `reviews`には文や書いた人を入れません。まだ読めないレビューも数に入れます
 
 ### GET /admin/dashboard

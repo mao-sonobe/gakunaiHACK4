@@ -3,7 +3,7 @@ import { ProjectCard } from "../../components/ProjectCard";
 import { usePickTo } from "../../features/home/PickSheet";
 import { useSupportedProjects } from "../../features/projects/useProjects";
 
-/** S-20 応援したい作品（自分がレビューを送った作品） */
+/** S-21 応援したい作品（自分がレビューを送った作品） */
 export function SupportingPage() {
   const { data, isPending, isError } = useSupportedProjects();
   const pickTo = usePickTo();
