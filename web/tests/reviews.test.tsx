@@ -69,7 +69,7 @@ const community = [
 ];
 
 describe("S-02 からレビューを始める", () => {
-  it("ログインしていなければ、件数と良かったところの冒頭だけを出す", async () => {
+  it("ログインしていなくても、作者が読めるレビューは中身を出し、まだ読めないものは数だけを出す", async () => {
     mockFetch({
       "GET /auth/me": () => ({
         status: 401,
@@ -78,23 +78,17 @@ describe("S-02 からレビューを始める", () => {
       "GET /projects/ofukuro": () => ({ status: 200, body: { data: project } }),
       "GET /projects/ofukuro/reviews": () => ({
         status: 200,
-        body: {
-          data: [
-            {
-              id: "1",
-              submitted_at: "2026-12-12T03:00:00.000Z",
-              good_point_teaser: "色が見やすい",
-            },
-            { id: "2", submitted_at: "2026-12-12T03:00:00.000Z", good_point_teaser: "" },
-          ],
-          meta: { count: 2 },
-        },
+        body: { data: community, meta: { count: 3, locked_count: 2 } },
       }),
     });
     renderAt("/projects/ofukuro");
-    const teasers = await screen.findByRole("list", { name: "良かったところ（冒頭）" });
-    expect(within(teasers).getAllByRole("listitem")).toHaveLength(1);
-    expect(screen.getByRole("link", { name: /ログインすると/ })).toBeInTheDocument();
+    const list = await screen.findByRole("list", { name: "みんなのレビュー" });
+    expect(list).toHaveTextContent("登録ボタンの反応がない");
+    expect(screen.getByRole("heading", { name: /みんなのレビュー\s*3件/ })).toBeInTheDocument();
+    expect(
+      screen.getByText("ほかに2件届いています。作者が読めるようになると、ここにも出ます"),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/ログインすると|承認されたOB・OG/)).toBeNull();
   });
 
   it("作者以外には、みんなのレビューをコメント欄のように出す。匿名は名前を出さない", async () => {
@@ -117,12 +111,9 @@ describe("S-02 からレビューを始める", () => {
     );
   });
 
-  it("承認待ちのアカウントには、中身を出さず冒頭だけにする", async () => {
+  it("作者がまだ1件も読めないときは、中身を出さず数だけを出す", async () => {
     mockFetch({
-      "GET /auth/me": () => ({
-        status: 200,
-        body: { data: { user: { ...sampleUser, affiliation: "pending" }, csrf_token: "t1" } },
-      }),
+      "GET /auth/me": loggedIn,
       "GET /projects/ofukuro": () => ({ status: 200, body: { data: project } }),
       "GET /projects/ofukuro/frame-check": () => ({
         status: 200,
@@ -130,24 +121,15 @@ describe("S-02 からレビューを始める", () => {
       }),
       "GET /projects/ofukuro/reviews": () => ({
         status: 200,
-        body: {
-          data: [
-            {
-              id: "1",
-              submitted_at: "2026-12-12T03:00:00.000Z",
-              good_point_teaser: "色が見やすい",
-            },
-          ],
-          meta: { count: 1 },
-        },
+        body: { data: [], meta: { count: 1, locked_count: 1 } },
       }),
     });
     renderAt("/projects/ofukuro");
-    expect(await screen.findByRole("list", { name: "良かったところ（冒頭）" })).toHaveTextContent(
-      "色が見やすい",
-    );
+    expect(
+      await screen.findByText("1件届いています。作者が読めるようになると、ここにも出ます"),
+    ).toBeInTheDocument();
     expect(screen.queryByRole("list", { name: "みんなのレビュー" })).not.toBeInTheDocument();
-    expect(screen.getByText(/承認されたOB・OGになると/)).toBeInTheDocument();
+    expect(screen.queryByText("まだありません。最初の1件を書いてみませんか。")).toBeNull();
   });
 
   it("レビューするを押すと、間の画面なしで作品の上に付箋を貼る画面へ進む", async () => {

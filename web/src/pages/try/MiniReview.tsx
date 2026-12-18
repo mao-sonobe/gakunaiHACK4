@@ -56,7 +56,7 @@ export function MiniReview({ review, slug, pip: opened, work }: Props) {
   const pins = review.pins ?? [];
   // この作品に、前に送ったレビュー。みんなのレビューのうち、自分のもの
   const community = useCommunityReviews(slug, true);
-  const sent = (community.data ?? []).filter((r) => r.mine && r.id !== review.id);
+  const sent = (community.data?.reviews ?? []).filter((r) => r.mine && r.id !== review.id);
   // 小窓の後ろのタブも、S-09と同じ見た目（上に「学内フィードバック｜作品名」、薄い灰色の地）にそろえる。作品名はリンクにしない
   return (
     <div className="min-h-screen bg-gray-50 font-sans leading-body text-gray-900">

@@ -12,7 +12,6 @@ use Fbp\Repository\ReviewRepository;
  */
 final class ReviewPresenter
 {
-    private const TEASER_CHARS = 20;
 
     public function __construct(private ReviewRepository $reviews, private UnlockService $unlock, private BehaviorRepository $behavior)
     {
@@ -114,28 +113,19 @@ final class ReviewPresenter
         return ['reviews' => $reviews, 'locked_count' => count($rows) - count($readable)];
     }
 
-    /** 作者以外向け：件数とgood_pointの冒頭だけ（1.6） @param array<string, mixed> $project @return array{data: list<array<string, mixed>>, meta: array<string, mixed>} */
-    public function forVisitor(array $project): array
-    {
-        $rows = $this->reviews->submittedForProject((int)$project['id']);
-        $data = array_map(static fn ($r) => [
-            'id' => (string)$r['id'],
-            'submitted_at' => Time::iso($r['submitted_at']),
-            'good_point_teaser' => self::teaser($r['good_point']),
-        ], $rows);
-        return ['data' => $data, 'meta' => ['count' => count($rows)]];
-    }
-
     /**
-     * ログインしている作者以外の人向け：作品ページの「みんなのレビュー」（docs/08_business_rules.mdの1.6）。
+     * 作品のメンバー以外の人向け（ログインしていない人も含む）：作品ページの「みんなのレビュー」（docs/08_business_rules.mdの1.6）。
+     * 作者がすでに読めるレビューと、呼んだ人が自分で書いたレビューだけ。まだ読めないものは数だけを返す。
      * 匿名のレビューは名前を出さない。行動ログ、作者の対応状況、役に立ったは出さない
-     * @param array<string, mixed> $project @param array<string, mixed> $viewer
+     * @param array<string, mixed> $project @param array<string, mixed>|null $viewer
      * @return array{data: list<array<string, mixed>>, meta: array<string, mixed>}
      */
-    public function forCommunity(array $project, array $viewer): array
+    public function forCommunity(array $project, ?array $viewer): array
     {
-        $rows = $this->reviews->submittedForProject((int)$project['id']);
-        $rows = array_values(array_filter($rows, fn ($r) => $this->unlock->canReadInComments($r, $viewer, false)));
+        $all = $this->reviews->submittedForProject((int)$project['id']);
+        $state = $this->unlock->state((int)$project['id']);
+        $viewerId = $viewer === null ? null : (int)$viewer['id'];
+        $rows = array_values(array_filter($all, fn ($r) => $this->unlock->canReadInComments($r, $state, $viewerId, false)));
         $ids = array_map(static fn ($r) => (int)$r['id'], $rows);
         $pins = $this->reviews->pinsFor($ids);
         $data = [];
@@ -145,7 +135,7 @@ final class ReviewPresenter
             $data[] = [
                 'id' => (string)$id,
                 'reviewer' => self::reviewer($r),
-                'mine' => (int)$r['reviewer_id'] === (int)$viewer['id'],
+                'mine' => (int)$r['reviewer_id'] === $viewerId,
                 'submitted_at' => Time::iso($r['submitted_at']),
                 'device_type' => $r['device_type'],
                 'one_fix' => $r['one_fix'],
@@ -155,7 +145,7 @@ final class ReviewPresenter
                 'pins' => array_map(static fn ($p) => self::pin($p), $pins[$id] ?? []),
             ];
         }
-        return ['data' => $data, 'meta' => ['count' => count($rows)]];
+        return ['data' => $data, 'meta' => ['count' => count($all), 'locked_count' => count($all) - count($rows)]];
     }
 
     /** @param array<string, mixed> $p @return array<string, mixed> */
@@ -257,12 +247,6 @@ final class ReviewPresenter
             $n += mb_strlen(trim((string)($p['comment'] ?? '')));
         }
         return $n < 80 ? 'short' : ($n < 240 ? 'medium' : 'long');
-    }
-
-    private static function teaser(?string $text): string
-    {
-        $t = trim((string)$text);
-        return mb_strlen($t) > self::TEASER_CHARS ? mb_substr($t, 0, self::TEASER_CHARS) . '…' : $t;
     }
 
     private static function nextAction(string $mode, int $locked): ?string

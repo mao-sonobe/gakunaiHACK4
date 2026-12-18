@@ -132,7 +132,7 @@ final class ReviewService
         return $this->presenter->forWriter($this->reviews->findById($id) ?? throw HttpException::notFound());
     }
 
-    /** 作品のレビュー一覧。作者には解放の状態どおり、学内と承認済みのOB・OGには中身も、それ以外は冒頭だけ @param array<string, mixed>|null $viewer @return array{data: list<array<string, mixed>>, meta: array<string, mixed>} */
+    /** 作品のレビュー一覧。作者には解放の状態どおり、それ以外の人には作者がすでに読めるものだけ @param array<string, mixed>|null $viewer @return array{data: list<array<string, mixed>>, meta: array<string, mixed>} */
     public function listForProject(string $slug, ?array $viewer): array
     {
         $project = $this->projects->findBySlug($slug) ?? throw HttpException::notFound();
@@ -143,8 +143,8 @@ final class ReviewService
         if ($role !== null) {
             return $this->presenter->forAuthor($project);
         }
-        // 学内と承認済みのOB・OGには、コメント欄のように中身も見せる。ログインしていない人と承認待ちの人には件数と冒頭だけ
-        return $this->unlock->canSeeCommunity($viewer) ? $this->presenter->forCommunity($project, (array)$viewer) : $this->presenter->forVisitor($project);
+        // ログインしていない人も含めて、作者がすでに読めるレビューをコメント欄のように見せる（docs/08_business_rules.mdの1.6）
+        return $this->presenter->forCommunity($project, $viewer);
     }
 
     /** 自分の作品ごとの解放状況（GET /me/unlock-status） @param array<string, mixed> $user @return list<array<string, mixed>> */
@@ -163,25 +163,27 @@ final class ReviewService
     }
 
     /**
-     * 付箋の画像を見てよいか。書いた本人か、作品の作者でそのレビューが解放されているときだけ（未解放の中身を画像から読ませない）
+     * 付箋の画像を見てよいか。書いた本人、作品の作者でそのレビューが解放されているとき、
+     * メンバー以外の人（ログインしていなくてもよい）でみんなのレビューに出ているとき（未解放の中身を画像から読ませない）
      * @param array<string, mixed>|null $user
      */
     public function pinScreenshotPath(int $pinId, ?array $user): string
     {
         $pin = $this->reviews->findPinWithReview($pinId);
-        if ($pin === null || $user === null || $pin['screenshot_path'] === null) {
+        if ($pin === null || $pin['screenshot_path'] === null) {
             throw HttpException::notFound();
         }
         $review = $this->reviews->findById((int)$pin['review_id']) ?? throw HttpException::notFound();
-        if ((int)$review['reviewer_id'] === (int)$user['id'] && $review['status'] !== 'hidden') {
+        if ($user !== null && (int)$review['reviewer_id'] === (int)$user['id'] && $review['status'] !== 'hidden') {
             return (string)$pin['screenshot_path'];
         }
-        $isMember = $this->projects->memberRole((int)$review['project_id'], (int)$user['id']) !== null;
+        $isMember = $user !== null && $this->projects->memberRole((int)$review['project_id'], (int)$user['id']) !== null;
+        $state = $this->unlock->state((int)$review['project_id']);
         // 作品ページの「みんなのレビュー」に出る写真
-        if ($this->unlock->canReadInComments($review, $user, $isMember)) {
+        if ($this->unlock->canReadInComments($review, $state, $user === null ? null : (int)$user['id'], $isMember)) {
             return (string)$pin['screenshot_path'];
         }
-        if (!$isMember || !$this->unlock->canRead($review, $this->unlock->state((int)$review['project_id']))) {
+        if (!$isMember || !$this->unlock->canRead($review, $state)) {
             throw HttpException::notFound();
         }
         return (string)$pin['screenshot_path'];
