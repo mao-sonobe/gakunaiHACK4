@@ -388,6 +388,46 @@ describe("S-08 レビュータブ", () => {
     ).not.toBeInTheDocument();
   });
 
+  it("同じ画面でも、緑の束を開くと直した声だけを緑のまま開く", async () => {
+    const [first] = reviews;
+    if (first.locked) throw new Error("読めるレビューを用意してください");
+    const pin = first.pins[0];
+    const both: ProjectReview[] = [
+      {
+        ...first,
+        pins: [
+          { ...pin, fixed: true },
+          { ...pin, id: "302", comment: "入力欄が小さい", fixed: false },
+        ],
+      },
+    ];
+    mockFetch({
+      "GET /auth/me": loggedIn,
+      "GET /projects/ofukuro": () => ({
+        status: 200,
+        body: { data: { ...project, my_role: "owner" } },
+      }),
+      "GET /projects/ofukuro/reviews": () => ({
+        status: 200,
+        body: { data: both, meta: { unlock: { mode: "all_after_one", locked_count: 0 } } },
+      }),
+    });
+    const user = userEvent.setup();
+    renderAt("/projects/ofukuro/dashboard");
+    const done = (await screen.findByRole("heading", { name: /^直した/ })).closest("section")!;
+    await user.click(within(done).getByRole("button", { name: /^\/register：.*を開く$/ }));
+
+    const open = screen.getByRole("region", { name: "ここを押しても反応がない" });
+    expect(within(open).getAllByRole("checkbox")).toHaveLength(1);
+    expect(within(open).getByRole("checkbox")).toBeChecked();
+    expect(open.querySelector(".paper")).toHaveClass("paper-green");
+    // 黄色の束は、開いていないので板に残る
+    const todo = screen.getByRole("heading", { name: /まだ直していない/ }).closest("section")!;
+    expect(
+      within(todo).getByRole("button", { name: "/register：入力欄が小さい（1枚）を開く" }),
+    ).toBeInTheDocument();
+  });
+
   it("メンバーでなければ、レビューを取りに行かない", async () => {
     const calls = mockFetch({
       "GET /auth/me": loggedIn,
