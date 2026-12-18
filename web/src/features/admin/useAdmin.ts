@@ -80,6 +80,19 @@ export function useUpdateUser() {
   });
 }
 
+/** 運営がユーザーを消す。その人だけで作った作品も消えるので、作品の一覧も読み直す */
+export function useDeleteUser() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (id: string) =>
+      (await api.delete<{ deleted_projects: number }>(`/admin/users/${id}`)).data,
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["admin"] });
+      qc.invalidateQueries({ queryKey: ["projects"] });
+    },
+  });
+}
+
 export function useAdminProjects(params: {
   q: string;
   visibility?: "public" | "private";
@@ -102,6 +115,18 @@ export function useUpdateProjectVisibility() {
       api.patch(`/admin/projects/${id}`, { visibility }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["admin", "projects"] });
+      qc.invalidateQueries({ queryKey: ["projects"] });
+    },
+  });
+}
+
+/** 運営が作品を消す。届いたレビューは残る */
+export function useDeleteProject() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (id: string) => api.delete(`/admin/projects/${id}`),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["admin"] });
       qc.invalidateQueries({ queryKey: ["projects"] });
     },
   });

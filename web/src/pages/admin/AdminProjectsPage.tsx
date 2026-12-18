@@ -1,13 +1,17 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { FormAlert } from "../../components/FormAlert";
-import { useAdminProjects, useUpdateProjectVisibility } from "../../features/admin/useAdmin";
+import {
+  useAdminProjects,
+  useDeleteProject,
+  useUpdateProjectVisibility,
+} from "../../features/admin/useAdmin";
 import { formMessage } from "../../lib/errors";
 import { relativeTime } from "../../lib/time";
 import { AdminLayout } from "./AdminLayout";
 import { AdminPager } from "./AdminPager";
 
-/** S-18 運営：作品。問題のある作品を非公開にする、戻す */
+/** S-18 運営：作品。問題のある作品を非公開にする、戻す、消す */
 export function AdminProjectsPage() {
   const [q, setQ] = useState("");
   const [visibility, setVisibility] = useState<"public" | "private" | "">("");
@@ -18,6 +22,8 @@ export function AdminProjectsPage() {
     page,
   });
   const update = useUpdateProjectVisibility();
+  const remove = useDeleteProject();
+  const busy = update.isPending || remove.isPending;
 
   return (
     <AdminLayout title="作品">
@@ -50,7 +56,7 @@ export function AdminProjectsPage() {
           </select>
         </label>
       </div>
-      <FormAlert message={formMessage(update.error)} />
+      <FormAlert message={formMessage(update.error ?? remove.error)} />
       {isPending ? (
         <p>読み込んでいます</p>
       ) : error || !data ? (
@@ -84,7 +90,7 @@ export function AdminProjectsPage() {
                 <button
                   type="button"
                   className="btn btn-outline min-h-11 px-4 text-sm"
-                  disabled={update.isPending}
+                  disabled={busy}
                   onClick={() => {
                     const to = p.visibility === "public" ? "private" : "public";
                     if (
@@ -98,6 +104,22 @@ export function AdminProjectsPage() {
                   }}
                 >
                   {p.visibility === "public" ? "非公開にする" : "公開に戻す"}
+                  <span className="sr-only">（{p.title}）</span>
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-outline min-h-11 px-4 text-sm text-danger"
+                  disabled={busy}
+                  onClick={() => {
+                    if (
+                      window.confirm(
+                        `「${p.title}」を消します。作品のページと一覧から見えなくなり、元に戻せません。届いたレビューは、書いた人のマイページに残ります。よろしいですか？`,
+                      )
+                    )
+                      remove.mutate(p.id);
+                  }}
+                >
+                  消す
                   <span className="sr-only">（{p.title}）</span>
                 </button>
               </li>

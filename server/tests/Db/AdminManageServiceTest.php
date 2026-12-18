@@ -99,4 +99,56 @@ final class AdminManageServiceTest extends ReviewTestCase
         self::assertSame('one_for_one', $mode());
         self::assertSame(1, $this->audits());
     }
+
+    public function test作品を消してもレビューは残る(): void
+    {
+        $admin = $this->user('Admin', 'admin');
+        $this->project('a', [$this->user('A')]);
+        $reviewId = $this->review('a', $this->user('R'));
+        $id = (int)$this->manage()->projects([])['data'][0]['id'];
+        $this->manage()->deleteProject($id, $admin);
+        self::assertSame(0, $this->manage()->projects([])['meta']['total']);
+        self::assertNotNull($this->pdo->query('SELECT deleted_at FROM projects WHERE id = ' . $id)->fetchColumn());
+        self::assertSame(1, (int)$this->pdo->query('SELECT COUNT(*) FROM reviews WHERE id = ' . (int)$reviewId)->fetchColumn());
+        self::assertSame(1, $this->audits());
+        self::assertSame(404, $this->code(fn () => $this->manage()->deleteProject($id, $admin)));
+    }
+
+    public function testユーザーを消すとログインできずその人だけの作品も消えレビューは残る(): void
+    {
+        $admin = $this->user('Admin', 'admin');
+        $taro = $this->user('Taro');
+        $hana = $this->user('Hana');
+        $this->project('solo', [$taro]);
+        $this->project('team', [$taro, $hana]);
+        $reviewId = $this->review('team', $this->user('R'));
+        $mine = $this->review('solo', $hana);
+
+        self::assertSame(['deleted_projects' => 1], $this->manage()->deleteUser((int)$taro['id'], $admin));
+        $users = new \Fbp\Repository\UserRepository($this->pdo);
+        self::assertNull($users->findById((int)$taro['id']));
+        self::assertNull($users->findByEmail('taro@stu.example.ac.jp'));
+        // 同じメールアドレスでまた登録できる
+        self::assertGreaterThan(0, $users->create('taro@stu.example.ac.jp', 'x', 'Taro2', 'campus'));
+        // この人だけの作品は消え、ほかの人もいる作品は残る
+        $left = array_map(static fn ($p) => $p['slug'], $this->manage()->projects([])['data']);
+        self::assertSame(['team'], $left);
+        // 運営のユーザー一覧にも出ない
+        self::assertSame(['Taro2'], array_map(static fn ($u) => $u['display_name'], $this->manage()->users(['q' => 'taro'])['data']));
+        // レビューは消さない
+        self::assertSame(2, (int)$this->pdo->query('SELECT COUNT(*) FROM reviews WHERE id IN (' . (int)$reviewId . ', ' . (int)$mine . ')')->fetchColumn());
+        self::assertSame(404, $this->code(fn () => $this->manage()->deleteUser((int)$taro['id'], $admin)));
+    }
+
+    public function test自分と最後の運営は消せない(): void
+    {
+        $admin = $this->user('Admin', 'admin');
+        $other = $this->user('Other', 'admin');
+        self::assertSame(409, $this->code(fn () => $this->manage()->deleteUser((int)$admin['id'], $admin)));
+        $this->manage()->deleteUser((int)$other['id'], $admin);
+        // 運営が1人だけになったら、その人は消せない（だれも運営の画面に入れなくなるため）
+        $this->pdo->prepare("UPDATE users SET role = 'member' WHERE id = ?")->execute([$admin['id']]);
+        $last = $this->user('Last', 'admin');
+        self::assertSame(409, $this->code(fn () => $this->manage()->deleteUser((int)$last['id'], $admin)));
+    }
 }
