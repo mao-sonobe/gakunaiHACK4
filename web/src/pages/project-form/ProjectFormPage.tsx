@@ -5,7 +5,9 @@ import { Button } from "../../components/Button";
 import { FieldNote } from "../../components/FieldNote";
 import { FormAlert } from "../../components/FormAlert";
 import { TextField } from "../../components/TextField";
+import { NewThumbnailField, ThumbnailField } from "../../features/projects/ThumbnailField";
 import { useProject, useSaveProject, useTags } from "../../features/projects/useProjects";
+import { uploadThumbnail } from "../../features/projects/useThumbnail";
 import { fieldErrors, formMessage } from "../../lib/errors";
 import { originLabels } from "../../lib/labels";
 
@@ -46,6 +48,8 @@ export function ProjectFormPage() {
   const save = useSaveProject(slug);
   const [v, setV] = useState<ProjectInput>(empty);
   const [localErrors, setLocalErrors] = useState<Record<string, string>>({});
+  // 登録のときに選んだサムネイル。作品ができてから送る
+  const [thumbnail, setThumbnail] = useState<File | null>(null);
 
   // 編集のときは、いまの内容を入れておく（一覧のタグは slug で返るので id に直す）
   useEffect(() => {
@@ -79,6 +83,10 @@ export function ProjectFormPage() {
     if (Object.keys(found).length > 0) return;
     try {
       const saved = await save.mutateAsync(v);
+      if (!editing && thumbnail) {
+        // 送れなくても登録はできているので先へ進む。あとで編集から選び直せる
+        await uploadThumbnail(saved.slug, thumbnail).catch(() => undefined);
+      }
       // 登録したら、チームの仲間を招待してから作品のページへ（S-06 → S-06b → S-02）。編集なら作品のページへ戻る
       navigate(editing ? `/projects/${saved.slug}` : `/projects/${saved.slug}/invite`);
     } catch {
@@ -128,6 +136,12 @@ export function ProjectFormPage() {
           error={errors.repo_url}
           hint="公開リポジトリのみ。入れると最終更新日を自動で取ります"
         />
+
+        {editing ? (
+          current && <ThumbnailField project={current} />
+        ) : (
+          <NewThumbnailField file={thumbnail} onChange={setThumbnail} />
+        )}
 
         <div className="flex flex-col gap-1">
           <label htmlFor="description" className="font-bold">

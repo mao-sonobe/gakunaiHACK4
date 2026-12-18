@@ -26,6 +26,9 @@ use Fbp\Controller\WidgetSettingsController;
 use Fbp\Controller\InsightsController;
 use Fbp\Controller\WidgetController;
 use Fbp\Controller\FileController;
+use Fbp\Controller\ThumbnailController;
+use Fbp\External\CurlImageFetcher;
+use Fbp\Service\ThumbnailService;
 use Fbp\GitHub\HttpGitHubClient;
 use Fbp\Controller\ProjectController;
 use Fbp\Controller\RecommendationController;
@@ -246,6 +249,15 @@ try {
         new BehaviorService(new BehaviorRepository($pdo), $config, $clock),
     ), $auth);
     $fileController = new FileController($reviewService, $auth, $uploadDir);
+    $thumbnailController = new ThumbnailController(new ThumbnailService(
+        $projectRepository,
+        new CurlImageFetcher(),
+        new RateLimiter(new RateLimitRepository($pdo), $clock),
+        $config,
+        $clock,
+        $uploadDir,
+        (string)$config->get('github.token', ''),
+    ), $auth);
     $mcpTokens = new McpTokenRepository($pdo);
     $mcpOAuth = new McpOAuthService(new McpGrantRepository($pdo), new RateLimiter(new RateLimitRepository($pdo), $clock), $config, $clock);
     $mcpOAuthController = new McpOAuthController($mcpOAuth, $auth);
@@ -354,6 +366,10 @@ try {
     $router->add('PUT', '/projects/{slug}/origins', [$widgetSettingsController, 'origins']);
     $router->add('POST', '/projects/{slug}/widget-key', [$widgetSettingsController, 'regenerateKey']);
     $router->add('GET', '/files/pins/{name}', [$fileController, 'pin']);
+    $router->add('GET', '/files/projects/{name}', [$thumbnailController, 'file']);
+    $router->add('POST', '/projects/{slug}/thumbnail', [$thumbnailController, 'refresh']);
+    $router->add('POST', '/projects/{slug}/thumbnail/image', [$thumbnailController, 'upload']);
+    $router->add('DELETE', '/projects/{slug}/thumbnail/image', [$thumbnailController, 'remove']);
     foreach (['/widget/session', '/widget/events', '/widget/pins', '/widget/pins/{id}', '/widget/pins/{id}/screenshot'] as $path) {
         $router->add('OPTIONS', $path, [$widgetController, 'preflight']);
     }
