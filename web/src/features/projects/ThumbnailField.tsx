@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import type { ProjectDetail, ThumbnailSource } from "../../api/types";
 import { FieldNote } from "../../components/FieldNote";
+import { Icon } from "../../components/Icon";
 import { Thumbnail } from "../../components/Thumbnail";
 import { fieldErrors, formMessage } from "../../lib/errors";
+import { canCaptureTab, captureTab } from "./captureTab";
 import { useThumbnail } from "./useThumbnail";
 
 const ACCEPT = "image/jpeg,image/png,image/webp";
@@ -39,10 +41,15 @@ interface Layout {
   busy?: string;
   secondary?: { label: string; onClick: () => void };
   error?: string | null;
+  /** 作品のURL。「作品の画面を撮る」の前に開いてもらうリンクにする */
+  workUrl?: string;
 }
 
-function Frame({ slug, url, status, onPick, busy, secondary, error }: Layout) {
+function Frame({ slug, url, status, onPick, busy, secondary, error, workUrl }: Layout) {
   const input = useRef<HTMLInputElement>(null);
+  const [captureError, setCaptureError] = useState<string | null>(null);
+  const canCapture = canCaptureTab();
+  const shown = captureError ?? error;
   return (
     <div className="flex flex-col gap-2">
       <span id="thumbnail-label" className="font-bold">
@@ -69,6 +76,21 @@ function Frame({ slug, url, status, onPick, busy, secondary, error }: Layout) {
             >
               画像を選ぶ
             </button>
+            {canCapture && (
+              <button
+                type="button"
+                className="btn btn-outline min-h-11"
+                disabled={busy !== undefined}
+                onClick={async () => {
+                  setCaptureError(null);
+                  const got = await captureTab();
+                  if (got.error) setCaptureError(got.error);
+                  if (got.file) onPick(got.file);
+                }}
+              >
+                作品の画面を撮る
+              </button>
+            )}
             {secondary && (
               <button
                 type="button"
@@ -80,6 +102,25 @@ function Frame({ slug, url, status, onPick, busy, secondary, error }: Layout) {
               </button>
             )}
           </div>
+          {canCapture && (
+            <p className="text-hint text-gray-600">
+              「作品の画面を撮る」は、作品を別のタブで開いておき、そのタブを選んでください。
+              {workUrl?.startsWith("https://") && (
+                <>
+                  {" "}
+                  <a
+                    href={workUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="link inline-flex items-center gap-1"
+                  >
+                    作品を開く（新しいタブ）
+                    <Icon name="external" size={12} />
+                  </a>
+                </>
+              )}
+            </p>
+          )}
           <input
             ref={input}
             type="file"
@@ -92,9 +133,9 @@ function Frame({ slug, url, status, onPick, busy, secondary, error }: Layout) {
               if (file) onPick(file);
             }}
           />
-          {error && (
+          {shown && (
             <p role="alert" className="text-sm text-danger">
-              {error}
+              {shown}
             </p>
           )}
         </div>
@@ -107,9 +148,11 @@ function Frame({ slug, url, status, onPick, busy, secondary, error }: Layout) {
 export function NewThumbnailField({
   file,
   onChange,
+  workUrl,
 }: {
   file: File | null;
   onChange: (file: File | null) => void;
+  workUrl?: string;
 }) {
   const preview = usePreview(file);
   return (
@@ -118,6 +161,7 @@ export function NewThumbnailField({
       url={preview}
       status={file ? "この画像をサムネイルにします" : AUTO}
       onPick={onChange}
+      workUrl={workUrl}
       secondary={file ? { label: "選んだ画像を外す", onClick: () => onChange(null) } : undefined}
     />
   );
@@ -140,6 +184,7 @@ export function ThumbnailField({ project }: { project: ProjectDetail }) {
       slug={project.slug}
       url={project.thumbnail_url}
       status={status}
+      workUrl={project.deploy_url}
       busy={
         upload.isPending
           ? "画像を送っています"
