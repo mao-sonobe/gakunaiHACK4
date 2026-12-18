@@ -75,6 +75,12 @@ final class MemberService
         ], $this->invites->pending((int)$p['id'], $this->clock->now()->format(self::DB_TIME)));
     }
 
+    /** 1作品のメンバーの上限。招待中も数える（docs/08_business_rules.mdの3.1） */
+    public function maxMembers(): int
+    {
+        return $this->config->int('limits.max_members');
+    }
+
     /** 招待の取り消し（owner） @param array<string, mixed> $user */
     public function cancel(string $slug, array $user, int $inviteId): void
     {

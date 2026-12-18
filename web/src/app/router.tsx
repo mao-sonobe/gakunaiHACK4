@@ -1,6 +1,8 @@
 import { createBrowserRouter, Navigate, useParams, type RouteObject } from "react-router-dom";
 import { DeployGuidePage } from "../pages/guide/DeployGuidePage";
 import { HomePage } from "../pages/home/HomePage";
+import { InvitePage } from "../pages/invite/InvitePage";
+import { TeamInvitePage } from "../pages/team-invite/TeamInvitePage";
 import { SupportingPage } from "../pages/supporting/SupportingPage";
 import { LoginPage } from "../pages/login/LoginPage";
 import { ConnectPage } from "../pages/connect/ConnectPage";
@@ -81,6 +83,7 @@ export const routes: RouteObject[] = [
       { path: "/password/forgot", element: <ForgotPasswordPage /> },
       { path: "/password/reset", element: <ResetPasswordPage /> },
       { path: "/register/complete", element: <RegisterCompletePage /> },
+      { path: "/invites/:token", element: <InvitePage /> },
       {
         path: "/welcome/ai",
         element: (
@@ -119,6 +122,14 @@ export const routes: RouteObject[] = [
         element: (
           <RequireAuth>
             <DashboardPage />
+          </RequireAuth>
+        ),
+      },
+      {
+        path: "/projects/:slug/invite",
+        element: (
+          <RequireAuth>
+            <TeamInvitePage />
           </RequireAuth>
         ),
       },

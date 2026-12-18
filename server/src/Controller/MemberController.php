@@ -22,7 +22,9 @@ final class MemberController
 
     public function pending(Request $request): Response
     {
-        return Response::data($this->members->pending($request->param('slug'), $this->auth->requireCurrentUser()));
+        $list = $this->members->pending($request->param('slug'), $this->auth->requireCurrentUser());
+        // 画面が「あと何人招待できるか」を出せるように、上限も返す
+        return Response::data($list, 200, ['max_members' => $this->members->maxMembers()]);
     }
 
     public function cancel(Request $request): Response
