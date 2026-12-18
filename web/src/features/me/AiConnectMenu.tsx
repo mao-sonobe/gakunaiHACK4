@@ -6,8 +6,12 @@ import { isLocalHost, mcpApps, mcpExamples } from "./McpConnectSteps";
 import { useDisconnectMcp, useMcpConnections, type McpConnection } from "./useMcp";
 
 /** つないだアプリの名前（自分で名乗ったもの）から、どのAIかを当てる */
-const isConnected = (name: string, connections: McpConnection[]) =>
+export const isConnected = (name: string, connections: McpConnection[]) =>
   connections.some((c) => c.name.toLowerCase().includes(name.toLowerCase()));
+
+/** ほかの画面から、右上のAIとつなぐ窓を開く */
+export const OPEN_AI_MENU = "open-ai-menu";
+export const openAiMenu = () => window.dispatchEvent(new Event(OPEN_AI_MENU));
 
 /**
  * ヘッダーの右上に置く、AIとつなぐボタン。押すと小さな窓が開く（docs/05_screens.md のS-12）。
@@ -24,6 +28,12 @@ export function AiConnectButton() {
 
   // ブラウザの戻るなどでページを移ったときも閉じる
   useEffect(() => setOpen(false), [pathname, hash]);
+
+  useEffect(() => {
+    const onOpen = () => setOpen(true);
+    window.addEventListener(OPEN_AI_MENU, onOpen);
+    return () => window.removeEventListener(OPEN_AI_MENU, onOpen);
+  }, []);
 
   useEffect(() => {
     if (!open) return;
