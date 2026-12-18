@@ -406,6 +406,15 @@ S-22の画面が使う形です。表示名は今までどおり`PATCH /me`（`d
 }
 ```
 
+付箋の写真をAIが読み取っていれば（[07_ai.md](07_ai.md)の10章）、その付箋に`insight`を入れます。読み取っていない付箋、読み取りが終わっていない付箋、失敗した付箋は`insight: null`です。
+
+```json
+{ "id": "302", "page_path": "/", "comment": "押せる場所が分からない", "screenshot_url": "...", "page_x": 540, "page_y": 1210, "viewport_w": 1080, "viewport_h": 2340, "fixed": false,
+  "insight": { "screen": "ログイン画面", "screen_key": "ログイン画面", "element": "ログインボタン", "element_key": "ログインボタン", "request": "ボタンを大きくしてほしい", "category": "usability", "confidence": "high" } }
+```
+
+`insight`は作者向けにだけ、`ReviewPresenter`の中で解放されたレビューの付箋にだけ入れます。メンバー以外が呼んだときと、書いた本人（`GET /reviews/{id}`）には入れません。
+
 未解放のレビューには、本文を1字も入れません。`size`は本文4項目の合計の長さの目安（80字未満が`short`、240字未満が`medium`、それ以上が`long`）で、画面はこれでモザイクの行数を決めます。CSSでぼかしても、送った文字は開発者ツールで読めてしまうためです。
 
 作者以外が呼んだ場合は、レビューの件数と`good_point`の冒頭だけを返します（作品を見に来た人が中身を全部読めると、書かずに読めてしまうため）。
@@ -424,7 +433,7 @@ S-22の画面が使う形です。表示名は今までどおり`PATCH /me`（`d
 
 ### GET /reviews/{id}
 
-書いた本人だけが見られます。レビューの中身と付箋のほかに、画面の案内に使う`rules`（`edit_hours`は提出してから直せる時間）を返します。
+書いた本人だけが見られます。レビューの中身と付箋のほかに、画面の案内に使う`rules`（`edit_hours`は提出してから直せる時間、`shot_max_width`と`shot_max_bytes`は付箋の写真の幅と大きさの上限で、`config.php`の`limits.screenshot_max_width`、`limits.screenshot_max_bytes`）を返します。
 
 ### POST /reviews/{id}/pins
 
@@ -434,7 +443,7 @@ S-22の画面が使う形です。表示名は今までどおり`PATCH /me`（`d
 { "comment": "文字が小さい", "page_xy": [120, 80], "viewport": [390, 700] }
 ```
 
-`page_xy`は枠の左上からの位置、`viewport`は枠の大きさ（どちらもpx）です。枠の中やほかのタブの画面のURLは読めないので、`page_path`は任意です。いまのプラットフォームの画面は送らず、登録してある作品のURLになります。`/`で始まるパスだけを受け付け、クエリとハッシュは捨てて、登録してある作品のホストにつなぎます。`//`で始まるもの、空白や改行を含むもの、500字を超えるものは422（`page_path`）です。書かれていなければ、登録してある作品のURLにします。ほかのサイトのURLは送られても使いません。コメントの長さと枚数の上限は、`POST /widget/pins`と同じです。
+`page_xy`は枠の左上からの位置、`viewport`は枠の大きさ（どちらもpx）です。枠に出せない作品で、レビュアーが選んだ写真の上に貼るときは、`page_xy`は写真の左上からの位置、`viewport`は送る写真の大きさにし、写真は続けて`POST /reviews/{id}/pins/{pinId}/screenshot`で送ります（[05_screens.md](05_screens.md)のS-19。APIは同じで、項目は増やしません）。枠の中やほかのタブの画面のURLは読めないので、`page_path`は任意です。いまのプラットフォームの画面は送らず、登録してある作品のURLになります。`/`で始まるパスだけを受け付け、クエリとハッシュは捨てて、登録してある作品のホストにつなぎます。`//`で始まるもの、空白や改行を含むもの、500字を超えるものは422（`page_path`）です。書かれていなければ、登録してある作品のURLにします。ほかのサイトのURLは送られても使いません。コメントの長さと枚数の上限は、`POST /widget/pins`と同じです。
 
 ### POST /reviews/{id}/reports
 
@@ -466,6 +475,7 @@ S-22の画面が使う形です。表示名は今までどおり`PATCH /me`（`d
   4. レビューされた作品の作者全員に`review.received`の通知
   5. `projects.review_count`を1増やす
 - 提出後、AIでの分類（`category`）は非同期で行います（失敗しても提出は成功のまま）
+- 同じトランザクションで、写真があり`selector`が空の付箋ごとに`pin_insights`を`queued`で作ります（[07_ai.md](07_ai.md)の10章。`ai.pin_insight.enabled`が`false`のときや、APIキーがないときは作らない）。読み取りはschedulerの仕事で行い、失敗しても提出は成功のままです
 - レスポンスは、書いた本人向けのレビュー（`ReviewPresenter::forWriter`）です。`editable_until`（編集できる期限）を含みます
 - 提出完了の画面（S-09）で、自分の作品がどうなったかを出すときは、画面が提出の前と後で`GET /me/unlock-status`を呼び、作品ごとの`locked_count`を比べます。提出のレスポンスには入れません
 

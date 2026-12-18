@@ -25,6 +25,9 @@ abstract class ReviewTestCase extends DbTestCase
 {
     protected string $now = '2026-12-16 03:00:00';
 
+    /** ReviewServiceに渡す設定（config.phpの形）。空なら見本の値を使う @var array<string, mixed> */
+    protected array $reviewConfig = [];
+
     protected function service(): ReviewService
     {
         $reviews = new ReviewRepository($this->pdo);
@@ -37,7 +40,7 @@ abstract class ReviewTestCase extends DbTestCase
             $unlock,
             new ReviewPresenter($reviews, $unlock, new BehaviorRepository($this->pdo)),
             $settings,
-            new Config([]),
+            new Config($this->reviewConfig),
             new Clock(new DateTimeImmutable($this->now)),
             new NotificationService(new NotificationRepository($this->pdo), new FileMailer(sys_get_temp_dir(), new Clock()), new Config([]), new Clock(new DateTimeImmutable($this->now))),
         );

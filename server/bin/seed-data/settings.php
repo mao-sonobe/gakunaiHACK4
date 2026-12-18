@@ -10,6 +10,11 @@ return [
     'review.edit_hours' => 24,
     'ai.daily_limit_per_project' => 3,
     'ai.model' => 'claude-sonnet-5-5',
+    // 付箋の写真の読み取り（docs/07_ai.mdの10章）
+    'pin_insight.model' => 'claude-haiku-5-5',
+    'pin_insight.per_run' => 5,
+    'pin_insight.image_max_px' => 1024,
+    'pin_insight.known_screens' => 30,
     'tracking.retention_days' => 180,
     'reminder.days_since_update' => 14,
     'reminder.interval_days' => 30,

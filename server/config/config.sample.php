@@ -189,6 +189,8 @@ return [
         // 作品のサムネイル：登録したばかりの作品と、URLを変えた作品を、1回にこの数まで
         'thumbnail_interval_sec' => 60,
         'thumbnail_per_run' => 5,
+        // 付箋の写真をAIが読み取る（docs/07_ai.mdの10章）。1回の件数はsettingsのpin_insight.per_run
+        'pin_insight_interval_sec' => 60,
     ],
     // 大学のメールのドメイン（docs/04_api.mdのPOST /auth/register）
     'campus_email_domains' => ['stu.example.ac.jp'],
@@ -199,6 +201,10 @@ return [
         'max_output_tokens' => 16000,
         // 返事を待つ秒数。入力が長いと時間がかかる
         'timeout_seconds' => 180,
+        // 付箋の写真から画面を読み取るか（docs/07_ai.mdの10章）。trueにすると、提出のときに写真のある付箋を待ち行列に入れる
+        'pin_insight' => [
+            'enabled' => false,
+        ],
         // AIが安全のために依頼を断ったとき、サーバー側で別のモデルに任せ直すか
         'server_fallback' => true,
         // 月の費用の上限（ドル）。超えたら改善提案を止める（docs/07_ai.mdの7章）
@@ -209,6 +215,8 @@ return [
         'pricing' => [
             'claude-sonnet-5-5' => ['input' => 2.00, 'output' => 10.00],
             'claude-sonnet-5' => ['input' => 2.00, 'output' => 10.00],
+            // 付箋の写真の読み取り（docs/07_ai.mdの10章）。10万トークンまでの料金
+            'claude-haiku-5-5' => ['input' => 0.10, 'output' => 0.50],
         ],
         // 改善提案のプロンプトに入れる量の上限（docs/07_ai.mdの3章）
         'prompt' => [
