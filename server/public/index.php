@@ -304,6 +304,8 @@ try {
     $router->add('PUT', '/reviews/{id}/helpful', [$feedbackController, 'addHelpful']);
     $router->add('DELETE', '/reviews/{id}/helpful', [$feedbackController, 'removeHelpful']);
     $router->add('PATCH', '/reviews/{id}/author-status', [$feedbackController, 'authorStatus']);
+    $router->add('PUT', '/pins/{id}/fixed', [$feedbackController, 'addPinFixed']);
+    $router->add('DELETE', '/pins/{id}/fixed', [$feedbackController, 'removePinFixed']);
     $router->add('GET', '/me/reviews', [$feedbackController, 'myReviews']);
     $router->add('POST', '/mcp', [$mcpController, 'handle']);
     $router->add('GET', '/mcp', [$mcpController, 'noStream']);

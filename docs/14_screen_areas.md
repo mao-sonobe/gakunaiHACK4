@@ -33,12 +33,10 @@
 | Figma | PC | スマホ | 画面 | ファイル |
 | --- | --- | --- | --- | --- |
 | B1 作品の登録 | `55:1079` | `55:773` | S-06 | `pages/project-form/` |
-| B2 ダッシュボード：レビュー | `55:970` | `55:867` | S-08 | `pages/dashboard/`、`features/reviews/ReviewCard.tsx` |
+| B2 ダッシュボード：レビュー | `55:970` | `55:867` | S-08 | `pages/dashboard/`、`features/reviews/VoiceBoard.tsx`、`features/reviews/ReviewCard.tsx` |
 | B3 ダッシュボード：改善 | `51:2243` | `51:2291` | S-08 | `features/improve/` |
 | B4 AI改善提案 | `55:1179` | `55:1262` | S-11 | `pages/suggestion/` |
 | B5 更新ログを書く | `51:2513` | `51:2564` | S-10 | `pages/update-log-form/` |
-| B6 ウィジェットの設定 | `55:1339` | `55:1422` | S-07 | `pages/widget-settings/`、`features/widget/useWidget.ts` |
-| B7 ウィジェットの入れ方 | `55:1499` | `55:1570` | S-15 | `pages/guide/WidgetGuidePage.tsx` |
 | B8 デプロイガイド | `51:2917` | `51:3114` | S-14 | `pages/guide/DeployGuidePage.tsx` |
 
 まだない画面：ダッシュボードのデータタブと設定タブ（S-08、#79）。

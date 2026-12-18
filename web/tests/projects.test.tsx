@@ -199,7 +199,7 @@ describe("S-06 作品の登録", () => {
     await waitFor(() => expect(title).toHaveAccessibleDescription("1〜80文字で入力してください"));
 
     await user.click(screen.getByRole("button", { name: "登録する" }));
-    await waitFor(() => expect(router.state.location.pathname).toBe("/projects/ofukuro/widget"));
+    await waitFor(() => expect(router.state.location.pathname).toBe("/projects/ofukuro"));
     const sent = JSON.parse(String(calls.find((c) => c.key === "POST /projects")?.init?.body));
     expect(sent.tag_ids).toEqual(["1"]);
     expect(sent.origin_type).toBe("hackathon");

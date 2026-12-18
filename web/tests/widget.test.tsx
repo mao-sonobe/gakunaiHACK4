@@ -1,8 +1,7 @@
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { ProjectDetail, WidgetSettings } from "../src/api/types";
-import { normalizeOrigin } from "../src/pages/widget-settings/WidgetSettingsPage";
+import type { ProjectDetail } from "../src/api/types";
 import { guestMe, mockFetch, renderAt, sampleUser } from "./helpers";
 
 const loggedIn = () => ({ status: 200, body: { data: { user: sampleUser, csrf_token: "t" } } });
@@ -26,128 +25,9 @@ const project: ProjectDetail = {
   my_role: null,
 };
 
-const settings: WidgetSettings = {
-  widget_key: "k1",
-  embed_code: '<script async src="https://fbp.example/widget.js" data-fbp-key="k1"></script>',
-  connected: false,
-  connected_at: null,
-  last_received_at: null,
-  origins: ["https://ofukuro.example.app"],
-  tracking_enabled: true,
-};
-
 const member = { ...project, my_role: "owner" as const };
 
 afterEach(() => vi.restoreAllMocks());
-
-describe("許可するオリジンの形", () => {
-  it("https とホストだけ、http は localhost だけを受け付ける", () => {
-    expect(normalizeOrigin("https://ofukuro.example.app/")).toBe("https://ofukuro.example.app");
-    expect(normalizeOrigin("http://localhost:5173")).toBe("http://localhost:5173");
-    expect(normalizeOrigin("https://a.example:443")).toBe("https://a.example");
-    expect(normalizeOrigin("http://ofukuro.example.app")).toBeNull();
-    expect(normalizeOrigin("https://a.example/app")).toBeNull();
-    expect(normalizeOrigin("https://a.example/?x=1")).toBeNull();
-    expect(normalizeOrigin("ofukuro.example.app")).toBeNull();
-  });
-});
-
-describe("S-07 ウィジェットの設定", () => {
-  it("埋め込みコードと、まだつながっていないことを出す。オリジンを足すと一覧ごと送る", async () => {
-    const calls = mockFetch({
-      "GET /auth/me": loggedIn,
-      "GET /projects/ofukuro": () => ({ status: 200, body: { data: member } }),
-      "GET /projects/ofukuro/widget": () => ({ status: 200, body: { data: settings } }),
-      "PUT /projects/ofukuro/origins": (init) => ({
-        status: 200,
-        body: { data: { ...settings, origins: JSON.parse(String(init?.body)).origins } },
-      }),
-    });
-    renderAt("/projects/ofukuro/widget");
-    expect(await screen.findByText(/まだ通信がありません/)).toBeInTheDocument();
-    expect(screen.getByLabelText("作品のHTMLに貼ってください")).toHaveValue(settings.embed_code);
-    // 1つしかないオリジンは外せない
-    expect(
-      screen.getByRole("button", { name: "https://ofukuro.example.appを外す" }),
-    ).toBeDisabled();
-
-    const user = userEvent.setup();
-    await user.type(screen.getByLabelText("足すオリジン"), "http://example.com");
-    await user.click(screen.getByRole("button", { name: "足す" }));
-    expect(screen.getByLabelText("足すオリジン")).toHaveAccessibleDescription(
-      /http:\/\/ は localhost だけ/,
-    );
-    expect(calls.some((c) => c.key === "PUT /projects/ofukuro/origins")).toBe(false);
-
-    await user.clear(screen.getByLabelText("足すオリジン"));
-    await user.type(screen.getByLabelText("足すオリジン"), "http://localhost:5173/");
-    await user.click(screen.getByRole("button", { name: "足す" }));
-    expect(await screen.findByText("http://localhost:5173")).toBeInTheDocument();
-    const sent = JSON.parse(
-      String(calls.find((c) => c.key === "PUT /projects/ofukuro/origins")?.init?.body),
-    );
-    expect(sent.origins).toEqual(["https://ofukuro.example.app", "http://localhost:5173"]);
-  });
-
-  it("行動ログのスイッチを切ると false を送る。鍵の作り直しは確かめてから送る", async () => {
-    const calls = mockFetch({
-      "GET /auth/me": loggedIn,
-      "GET /projects/ofukuro": () => ({ status: 200, body: { data: member } }),
-      "GET /projects/ofukuro/widget": () => ({
-        status: 200,
-        body: {
-          data: { ...settings, connected: true, last_received_at: new Date().toISOString() },
-        },
-      }),
-      "PATCH /projects/ofukuro/widget": () => ({
-        status: 200,
-        body: { data: { ...settings, connected: true, tracking_enabled: false } },
-      }),
-      "POST /projects/ofukuro/widget-key": () => ({
-        status: 200,
-        body: {
-          data: {
-            ...settings,
-            widget_key: "k2",
-            embed_code: settings.embed_code.replace("k1", "k2"),
-          },
-        },
-      }),
-    });
-    renderAt("/projects/ofukuro/widget");
-    expect(await screen.findByText(/接続済み（最終受信：/)).toBeInTheDocument();
-    const user = userEvent.setup();
-    await user.click(screen.getByRole("switch", { name: "どの画面を見たかを記録する" }));
-    await waitFor(() => expect(screen.getByRole("switch")).not.toBeChecked());
-    const patch = calls.find((c) => c.key === "PATCH /projects/ofukuro/widget");
-    expect(JSON.parse(String(patch?.init?.body))).toEqual({ tracking_enabled: false });
-
-    const confirm = vi
-      .spyOn(window, "confirm")
-      .mockReturnValueOnce(false)
-      .mockReturnValueOnce(true);
-    await user.click(screen.getByRole("button", { name: "鍵を作り直す" }));
-    expect(calls.some((c) => c.key === "POST /projects/ofukuro/widget-key")).toBe(false);
-    await user.click(screen.getByRole("button", { name: "鍵を作り直す" }));
-    expect(await screen.findByText(/新しい鍵にしました/)).toBeInTheDocument();
-    expect(screen.getByLabelText("作品のHTMLに貼ってください")).toHaveValue(
-      settings.embed_code.replace("k1", "k2"),
-    );
-    expect(confirm).toHaveBeenCalledTimes(2);
-  });
-
-  it("メンバーでなければ設定を読まない", async () => {
-    const calls = mockFetch({
-      "GET /auth/me": loggedIn,
-      "GET /projects/ofukuro": () => ({ status: 200, body: { data: project } }),
-    });
-    renderAt("/projects/ofukuro/widget");
-    expect(
-      await screen.findByText("このページは作品のメンバーだけが見られます。"),
-    ).toBeInTheDocument();
-    expect(calls.some((c) => c.key === "GET /projects/ofukuro/widget")).toBe(false);
-  });
-});
 
 describe("使ってレビューする", () => {
   const detailHandlers = {
@@ -304,14 +184,15 @@ describe("S-09 作品の上で貼った付箋", () => {
   });
 });
 
-describe("S-15 ウィジェットの入れ方", () => {
-  it("ログインしなくても読め、Next.jsの例と記録しないものを出す", async () => {
-    mockFetch({ "GET /auth/me": guestMe });
-    renderAt("/guide/widget");
-    expect(
-      await screen.findByRole("heading", { name: "ウィジェットの入れ方" }),
-    ).toBeInTheDocument();
-    expect(screen.getByText(/strategy="afterInteractive"/)).toBeInTheDocument();
-    expect(screen.getByText(/入力欄の中身、キー入力、パスワードの欄/)).toBeInTheDocument();
+describe("ウィジェットの設定の画面をなくしたあと", () => {
+  it("前の設定画面のリンクは、ダッシュボードへ移す", async () => {
+    mockFetch({
+      "GET /auth/me": loggedIn,
+      "GET /projects/ofukuro": () => ({ status: 200, body: { data: member } }),
+      "GET /projects/ofukuro/reviews": () => ({ status: 200, body: { data: [] } }),
+    });
+    const router = renderAt("/projects/ofukuro/widget");
+    await waitFor(() => expect(router.state.location.pathname).toBe("/projects/ofukuro/dashboard"));
+    expect(await screen.findByText(/まだレビューは届いていません/)).toBeInTheDocument();
   });
 });
