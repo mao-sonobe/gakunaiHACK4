@@ -113,11 +113,13 @@ interface SlotProps {
   onPick: () => void;
   /** 束からつまんだ付箋が上に来ている */
   over: boolean;
+  /** 型の中の小さな説明。渡さなければ、小窓の言い方にする */
+  hint?: string;
 }
 
 /** 束からはがした付箋が入る、点線の型。何も入っていないときは、押すと作品全体への付箋を書ける */
 export const NoteSlot = forwardRef<HTMLDivElement, SlotProps>(function NoteSlot(
-  { children, live, onPick, over },
+  { children, live, onPick, over, hint },
   ref,
 ) {
   return (
@@ -132,9 +134,10 @@ export const NoteSlot = forwardRef<HTMLDivElement, SlotProps>(function NoteSlot(
         >
           <span className="font-bold">作品全体について書く</span>
           <span className="text-hint text-gray-600">
-            {live
-              ? "場所を決めるときは、上の画面を押すか、下の束からドラッグします"
-              : "画面を共有すると、場所を決めて貼れます"}
+            {hint ??
+              (live
+                ? "場所を決めるときは、上の画面を押すか、下の束からドラッグします"
+                : "画面を共有すると、場所を決めて貼れます")}
           </span>
         </button>
       )}

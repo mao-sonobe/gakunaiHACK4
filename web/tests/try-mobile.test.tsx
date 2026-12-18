@@ -61,13 +61,12 @@ describe("S-19 スマートフォンの枠の形", () => {
     }
     vi.stubGlobal("PointerEvent", FakePointerEvent);
     URL.revokeObjectURL = vi.fn();
-    localStorage.clear();
   });
   afterEach(() => vi.restoreAllMocks());
 
-  it("作品を画面いっぱいに出し、ボタンを押したときだけ付箋モードにする。貼ったら元に戻り、枠は作り直さない", async () => {
+  it("作品を下の帯の上いっぱいに出し、束を押したときだけ付箋モードにする。押した場所に刺した付箋を型で書き、貼ったら元に戻る。枠は作り直さない", async () => {
     vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue(
-      new DOMRect(0, 0, 390, 844),
+      new DOMRect(0, 0, 390, 752),
     );
     let pins: WriterPin[] = [];
     const calls = mockFetch({
@@ -88,7 +87,7 @@ describe("S-19 スマートフォンの枠の形", () => {
             page_x: 195,
             page_y: 400,
             viewport_w: 390,
-            viewport_h: 844,
+            viewport_h: 752,
           },
         ];
         return { status: 201, body: { data: { id: "7" } } };
@@ -96,25 +95,31 @@ describe("S-19 スマートフォンの枠の形", () => {
     });
     renderAt("/projects/ofukuro/try");
     const frame = await screen.findByTitle("おふくろの味の画面");
-    // レビュー欄と付箋の一覧は出さない
+    // レビュー欄と付箋の一覧は出さない。下の帯に束と山だけを置く
     expect(screen.queryByRole("complementary", { name: "レビュー" })).toBeNull();
     expect(screen.queryByRole("button", { name: "付箋を貼る場所を選ぶ" })).toBeNull();
+    expect(
+      screen.getByText("下の束を押すか、作品へドラッグして付箋を貼ります"),
+    ).toBeInTheDocument();
 
-    await userEvent.click(screen.getByRole("button", { name: "付箋を貼る（いま0枚）" }));
-    expect(screen.getByText("付箋を貼りたい場所を押してください")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "付箋を書く" }));
+    expect(screen.getByText("気になる場所を押すと、その場所に貼れます")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "付箋を貼る場所を選ぶ" }), {
       clientX: 195,
       clientY: 400,
       detail: 1,
     });
-    const sheet = await screen.findByRole("dialog", { name: "付箋1を書く" });
+    expect(await screen.findByRole("form", { name: "付箋1" })).toHaveTextContent(
+      "押した場所への付箋",
+    );
     await userEvent.type(screen.getByLabelText("気になったこと"), "文字が小さい");
     await userEvent.click(screen.getByRole("button", { name: "貼る" }));
 
-    expect(
-      await screen.findByRole("button", { name: "付箋を貼る（いま1枚）" }),
-    ).toBeInTheDocument();
-    expect(sheet).not.toBeInTheDocument();
+    // 貼った付箋は山に積み、付箋モードを抜ける
+    expect(await screen.findByRole("button", { name: "付箋1枚を見直して送る" })).toHaveTextContent(
+      "文字が小さい",
+    );
+    expect(screen.queryByRole("region", { name: "付箋を書く" })).toBeNull();
     expect(screen.queryByRole("button", { name: "付箋を貼る場所を選ぶ" })).toBeNull();
     // 同じ枠のまま（作り直していない）
     expect(screen.getByTitle("おふくろの味の画面")).toBe(frame);
@@ -124,11 +129,14 @@ describe("S-19 スマートフォンの枠の形", () => {
     expect(sent).toMatchObject({
       comment: "文字が小さい",
       page_xy: [195, 400],
-      viewport: [390, 844],
+      viewport: [390, 752],
     });
   });
 
-  it("付箋モードは×でやめられ、メニューから見直して送る画面と場所なしの付箋に進める", async () => {
+  it("束から作品へドラッグして離すと、その場所に刺さる", async () => {
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue(
+      new DOMRect(0, 0, 390, 752),
+    );
     mockFetch({
       "GET /auth/me": loggedIn,
       "GET /projects/ofukuro/frame-check": () => ({
@@ -139,45 +147,44 @@ describe("S-19 スマートフォンの枠の形", () => {
       "GET /reviews/120": () => ({ status: 200, body: { data: draft([]) } }),
     });
     renderAt("/projects/ofukuro/try");
-    await userEvent.click(await screen.findByRole("button", { name: "付箋を貼る（いま0枚）" }));
-    // 付箋モードのあいだは、×の丸の上に紙飛行機の丸を出し、押すだけで見直して送る画面へ進める
-    expect(screen.getByRole("link", { name: "付箋0枚を見直して送る" })).toHaveAttribute(
-      "href",
-      "/reviews/120/edit",
-    );
-    await userEvent.click(screen.getByRole("button", { name: "やめる" }));
-    expect(screen.queryByRole("link", { name: "付箋0枚を見直して送る" })).toBeNull();
-    expect(screen.queryByText("付箋を貼りたい場所を押してください")).toBeNull();
+    const deck = await screen.findByRole("button", { name: "付箋を書く" });
+    fireEvent.pointerDown(deck, { clientX: 40, clientY: 800, pointerId: 1, button: 0 });
+    fireEvent.pointerMove(window, { clientX: 120, clientY: 300, pointerId: 1 });
+    expect(screen.getByText("ここで離すと、その場所に貼れます")).toBeInTheDocument();
+    fireEvent.pointerUp(window, { clientX: 120, clientY: 300, pointerId: 1 });
+    // 型の大きさも同じ値を返すので、型の上ではなく作品の上で離したことにする
+    expect(await screen.findByRole("form", { name: "付箋1" })).toBeInTheDocument();
+  });
 
-    fireEvent.contextMenu(screen.getByRole("button", { name: "付箋を貼る（いま0枚）" }));
+  it("型を押すと作品全体への付箋を書ける。×で付箋モードをやめられ、メニューから見直して送る画面へ進める", async () => {
+    mockFetch({
+      "GET /auth/me": loggedIn,
+      "GET /projects/ofukuro/frame-check": () => ({
+        status: 200,
+        body: { data: { frameable: true } },
+      }),
+      "POST /projects/ofukuro/reviews": () => ({ status: 201, body: { data: draft([]) } }),
+      "GET /reviews/120": () => ({ status: 200, body: { data: draft([]) } }),
+    });
+    renderAt("/projects/ofukuro/try");
+    await userEvent.click(await screen.findByRole("button", { name: "付箋を書く" }));
+    await userEvent.click(screen.getByRole("button", { name: /作品全体について書く/ }));
+    expect(await screen.findByRole("form", { name: "付箋1" })).toHaveTextContent(
+      "作品全体への付箋",
+    );
+    // ×で取り消すと型に戻り、付箋モードのまま
+    await userEvent.click(screen.getByRole("button", { name: "取り消す" }));
+    expect(await screen.findByRole("button", { name: /作品全体について書く/ })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "付箋モードをやめる" }));
+    expect(screen.queryByRole("region", { name: "付箋を書く" })).toBeNull();
+
+    // 山は、見直して送る画面へのボタン
+    expect(screen.getByRole("button", { name: "付箋0枚を見直して送る" })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "メニュー" }));
     expect(screen.getByRole("link", { name: /見直して送る（付箋0枚）/ })).toHaveAttribute(
       "href",
       "/reviews/120/edit",
     );
-    await userEvent.click(screen.getByRole("button", { name: "場所を決めずに書く" }));
-    expect(screen.getByRole("dialog", { name: "付箋1を書く（場所なし）" })).toBeInTheDocument();
-  });
-
-  it("引いて離した場所を端末に覚え、近い方の端に寄せる", async () => {
-    mockFetch({
-      "GET /auth/me": loggedIn,
-      "GET /projects/ofukuro/frame-check": () => ({
-        status: 200,
-        body: { data: { frameable: true } },
-      }),
-      "POST /projects/ofukuro/reviews": () => ({ status: 201, body: { data: draft([]) } }),
-      "GET /reviews/120": () => ({ status: 200, body: { data: draft([]) } }),
-    });
-    renderAt("/projects/ofukuro/try");
-    const button = await screen.findByRole("button", { name: "付箋を貼る（いま0枚）" });
-    vi.spyOn(button, "getBoundingClientRect").mockReturnValue(new DOMRect(320, 700, 56, 56));
-    fireEvent.pointerDown(button, { clientX: 340, clientY: 720, pointerId: 1 });
-    fireEvent.pointerMove(button, { clientX: 60, clientY: 200, pointerId: 1 });
-    fireEvent.pointerUp(button, { clientX: 60, clientY: 200, pointerId: 1 });
-    fireEvent.click(button, { detail: 1 });
-    // 引いたあとの離しは、押したことにしない
-    expect(screen.queryByText("付箋を貼りたい場所を押してください")).toBeNull();
-    expect(JSON.parse(localStorage.getItem("fbp.try.note-button") ?? "{}").side).toBe("left");
   });
 
   it("枠に出せない作品は、選んだスクリーンショットの上の場所に付箋を貼り、写真も送る", async () => {
