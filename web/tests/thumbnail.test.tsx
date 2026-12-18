@@ -8,7 +8,11 @@ import { mockFetch, renderAt, sampleUser } from "./helpers";
 vi.mock("../src/lib/toJpeg", () => ({ toJpeg: async (b: Blob) => b }));
 // 画面共有は jsdom にないので、撮った結果だけを差し替える
 const capture = vi.hoisted(() => ({
-  result: { file: null as File | null, error: null as string | null },
+  result: { file: null as File | null, error: null as string | null, cancelled: false } as {
+    file: File | null;
+    error: string | null;
+    cancelled?: boolean;
+  },
 }));
 vi.mock("../src/features/projects/captureTab", () => ({
   canCaptureTab: () => true,
@@ -112,9 +116,9 @@ describe("S-06 サムネイル", () => {
     ).toBeInTheDocument();
 
     await user.upload(screen.getByLabelText("サムネイルの画像"), png());
-    expect(await screen.findByText("選んだ画像を使っています")).toBeInTheDocument();
+    expect(await screen.findByText("撮った画面か、選んだ画像を使っています")).toBeInTheDocument();
 
-    await user.click(screen.getByRole("button", { name: "選んだ画像を外す" }));
+    await user.click(screen.getByRole("button", { name: "この画像を外す" }));
     expect(
       await screen.findByText("作品のページの画像（og:image）から取りました"),
     ).toBeInTheDocument();
@@ -141,8 +145,11 @@ describe("S-06 サムネイル", () => {
     await user.type(screen.getByLabelText(/概要/), "家庭の味");
     await user.type(screen.getByLabelText(/デプロイ先URL/), "https://ofukuro.example.app");
     await user.click(await screen.findByRole("checkbox", { name: "React" }));
-    // 撮る前に開いてもらう作品のリンク
-    expect(screen.getByRole("link", { name: /作品を開く/ })).toHaveAttribute(
+    // 一覧で何も選ばなかったときだけ、作品を開くリンクを出す
+    expect(screen.queryByRole("link", { name: /作品を開いて/ })).not.toBeInTheDocument();
+    capture.result = { file: null, error: null, cancelled: true };
+    await user.click(screen.getByRole("button", { name: "作品の画面を撮る" }));
+    expect(await screen.findByRole("link", { name: /作品を開いて/ })).toHaveAttribute(
       "href",
       "https://ofukuro.example.app",
     );

@@ -8,10 +8,10 @@ import { canCaptureTab, captureTab } from "./captureTab";
 import { useThumbnail } from "./useThumbnail";
 
 const ACCEPT = "image/jpeg,image/png,image/webp";
-const AUTO = "選ばなければ、作品のページ、GitHub、READMEの画像から自動で取ります";
+const AUTO = "撮るか選ばなければ、作品のページ、GitHub、READMEの画像から自動で取ります";
 
 const fromLabels: Record<ThumbnailSource, string> = {
-  upload: "選んだ画像を使っています",
+  upload: "撮った画面か、選んだ画像を使っています",
   og: "作品のページの画像（og:image）から取りました",
   github: "GitHubのSocial previewの画像から取りました",
   readme: "READMEの最初の画像から取りました",
@@ -48,8 +48,11 @@ interface Layout {
 function Frame({ slug, url, status, onPick, busy, secondary, error, workUrl }: Layout) {
   const input = useRef<HTMLInputElement>(null);
   const [captureError, setCaptureError] = useState<string | null>(null);
+  // 一覧で何も選ばなかったときは、作品のタブが開いていなかったかもしれないので、開く場所を出す
+  const [cancelled, setCancelled] = useState(false);
   const canCapture = canCaptureTab();
   const shown = captureError ?? error;
+  const disabled = busy !== undefined;
   return (
     <div className="flex flex-col gap-2">
       <span id="thumbnail-label" className="font-bold">
@@ -67,59 +70,64 @@ function Frame({ slug, url, status, onPick, busy, secondary, error, workUrl }: L
             {busy ?? status}
           </p>
           <div className="flex flex-wrap gap-2">
-            <button
-              type="button"
-              className="btn btn-outline min-h-11"
-              disabled={busy !== undefined}
-              aria-describedby="thumbnail-label"
-              onClick={() => input.current?.click()}
-            >
-              画像を選ぶ
-            </button>
             {canCapture && (
               <button
                 type="button"
                 className="btn btn-outline min-h-11"
-                disabled={busy !== undefined}
+                disabled={disabled}
+                aria-describedby="thumbnail-capture-hint"
                 onClick={async () => {
                   setCaptureError(null);
+                  setCancelled(false);
                   const got = await captureTab();
                   if (got.error) setCaptureError(got.error);
+                  if (got.cancelled) setCancelled(true);
                   if (got.file) onPick(got.file);
                 }}
               >
                 作品の画面を撮る
               </button>
             )}
-            {secondary && (
-              <button
-                type="button"
-                className="btn btn-outline min-h-11"
-                disabled={busy !== undefined}
-                onClick={secondary.onClick}
-              >
-                {secondary.label}
-              </button>
-            )}
+            <button
+              type="button"
+              className="btn btn-outline min-h-11"
+              disabled={disabled}
+              aria-describedby="thumbnail-label"
+              onClick={() => input.current?.click()}
+            >
+              画像ファイルを選ぶ
+            </button>
           </div>
           {canCapture && (
-            <p className="text-hint text-gray-600">
-              「作品の画面を撮る」は、作品を別のタブで開いておき、そのタブを選んでください。
-              {workUrl?.startsWith("https://") && (
+            <p id="thumbnail-capture-hint" className="text-hint text-gray-600">
+              {cancelled && workUrl?.startsWith("https://") ? (
                 <>
-                  {" "}
+                  一覧に作品のタブがなければ、
                   <a
                     href={workUrl}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="link inline-flex items-center gap-1"
                   >
-                    作品を開く（新しいタブ）
+                    作品を開いて
                     <Icon name="external" size={12} />
                   </a>
+                  から、もう一度押してください。
                 </>
+              ) : (
+                "押すと開いているタブの一覧が出ます。作品のタブを選ぶと、その画面を1枚撮ります。"
               )}
             </p>
+          )}
+          {secondary && (
+            <button
+              type="button"
+              className="link min-h-11 text-sm"
+              disabled={disabled}
+              onClick={secondary.onClick}
+            >
+              {secondary.label}
+            </button>
           )}
           <input
             ref={input}
@@ -162,7 +170,7 @@ export function NewThumbnailField({
       status={file ? "この画像をサムネイルにします" : AUTO}
       onPick={onChange}
       workUrl={workUrl}
-      secondary={file ? { label: "選んだ画像を外す", onClick: () => onChange(null) } : undefined}
+      secondary={file ? { label: "この画像を外す", onClick: () => onChange(null) } : undefined}
     />
   );
 }
@@ -200,7 +208,7 @@ export function ThumbnailField({ project }: { project: ProjectDetail }) {
       secondary={
         source === "upload"
           ? {
-              label: "選んだ画像を外す",
+              label: "この画像を外す",
               onClick: () => {
                 reset();
                 remove.mutate(undefined, { onSuccess: () => setTried(true) });

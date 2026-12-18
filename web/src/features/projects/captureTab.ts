@@ -45,9 +45,13 @@ async function grab(
 
 /**
  * ブラウザに共有するタブを聞き、選ばれたタブを1枚撮って JPEG のファイルにする。
- * 押してすぐ（ユーザーの操作の中で）呼ぶ。取りやめたときは file も error も null
+ * 押してすぐ（ユーザーの操作の中で）呼ぶ。取りやめたときは cancelled
  */
-export async function captureTab(): Promise<{ file: File | null; error: string | null }> {
+export async function captureTab(): Promise<{
+  file: File | null;
+  error: string | null;
+  cancelled?: boolean;
+}> {
   if (!canCaptureTab()) return { file: null, error: null };
   let stream: MediaStream;
   try {
@@ -60,7 +64,7 @@ export async function captureTab(): Promise<{ file: File | null; error: string |
     } as DisplayMediaStreamOptions);
   } catch (e) {
     if (e instanceof DOMException && e.name === "NotAllowedError")
-      return { file: null, error: null };
+      return { file: null, error: null, cancelled: true };
     return { file: null, error: FAILED };
   }
   try {
