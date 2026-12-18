@@ -147,7 +147,7 @@ final class ReviewRepository
     /** 提出済みのレビュー（古い順）と、書いた人の表示名 @return list<array<string, mixed>> */
     public function submittedForProject(int $projectId): array
     {
-        $st = $this->pdo->prepare("SELECT r.*, u.display_name AS reviewer_name, u.deleted_at AS reviewer_deleted_at
+        $st = $this->pdo->prepare("SELECT r.*, u.display_name AS reviewer_name, u.affiliation AS reviewer_affiliation, u.deleted_at AS reviewer_deleted_at
             FROM reviews r JOIN users u ON u.id = r.reviewer_id
             WHERE r.project_id = ? AND r.status = 'submitted' ORDER BY r.submitted_at, r.id");
         $st->execute([$projectId]);

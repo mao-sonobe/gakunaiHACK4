@@ -237,12 +237,22 @@ final class ProjectRepository
         if ($projectIds === []) {
             return $out;
         }
-        $st = $this->pdo->prepare('SELECT m.project_id, m.role, u.id, u.display_name FROM project_members m JOIN users u ON u.id = m.user_id
+        // received_reviewsは、その人の作品（チームの作品を含む）に届いたレビューの合計。多い人のアイコンを光らせる
+        $st = $this->pdo->prepare('SELECT m.project_id, m.role, u.id, u.display_name, u.affiliation,
+            (SELECT COALESCE(SUM(p2.review_count), 0) FROM project_members m2 JOIN projects p2 ON p2.id = m2.project_id AND p2.deleted_at IS NULL
+              WHERE m2.user_id = u.id) AS received_reviews
+            FROM project_members m JOIN users u ON u.id = m.user_id
             WHERE m.project_id IN (' . implode(',', array_fill(0, count($projectIds), '?')) . ") AND u.deleted_at IS NULL
             ORDER BY m.role = 'owner' DESC, m.joined_at");
         $st->execute($projectIds);
         foreach ($st->fetchAll() as $r) {
-            $out[(int)$r['project_id']][] = ['id' => (string)$r['id'], 'display_name' => $r['display_name'], 'role' => (string)$r['role']];
+            $out[(int)$r['project_id']][] = [
+                'id' => (string)$r['id'],
+                'display_name' => $r['display_name'],
+                'role' => (string)$r['role'],
+                'affiliation' => (string)$r['affiliation'],
+                'received_reviews' => (int)$r['received_reviews'],
+            ];
         }
         return $out;
     }

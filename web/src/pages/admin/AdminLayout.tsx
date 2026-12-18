@@ -5,6 +5,7 @@ const tabs = [
   { to: "/admin", label: "ダッシュボード", end: true },
   { to: "/admin/reports", label: "通報", end: false },
   { to: "/admin/users", label: "ユーザー", end: false },
+  { to: "/admin/alumni", label: "OB・OGの申請", end: false },
   { to: "/admin/projects", label: "作品", end: false },
   { to: "/admin/settings", label: "設定", end: false },
 ];

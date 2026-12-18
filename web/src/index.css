@@ -94,3 +94,59 @@ h3 {
     transition: none !important;
   }
 }
+
+/* アイコンの縁取り（components/Avatar.tsx、docs/05_screens.mdの3章）。学内は青、OB・OGは虹色、レビューが多い人は外側が青く光る */
+.avatar-frame {
+  padding: 2px;
+}
+.avatar-campus {
+  background: #3758bc;
+}
+.avatar-alumni {
+  background: conic-gradient(
+    from var(--avatar-turn, 0deg),
+    #ef4444,
+    #f59e0b,
+    #eab308,
+    #22c55e,
+    #3b82f6,
+    #8b5cf6,
+    #ef4444
+  );
+  animation: avatar-turn 6s linear infinite;
+}
+.avatar-popular {
+  box-shadow:
+    0 0 0 2px #fff,
+    0 0 10px 3px rgba(55, 88, 188, 0.55);
+  animation: avatar-glow 2.4s ease-in-out infinite;
+}
+.avatar-alumni.avatar-popular {
+  animation:
+    avatar-turn 6s linear infinite,
+    avatar-glow 2.4s ease-in-out infinite;
+}
+@property --avatar-turn {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
+}
+@keyframes avatar-turn {
+  to {
+    --avatar-turn: 360deg;
+  }
+}
+@keyframes avatar-glow {
+  50% {
+    box-shadow:
+      0 0 0 2px #fff,
+      0 0 16px 5px rgba(55, 88, 188, 0.75);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .avatar-alumni,
+  .avatar-popular,
+  .avatar-alumni.avatar-popular {
+    animation: none;
+  }
+}

@@ -37,13 +37,25 @@ final class AuthServiceTest extends DbTestCase
         );
     }
 
-    public function test大学のドメインは学内それ以外は承認待ち(): void
+    public function test登録した人はメールを確かめるまで承認待ち(): void
     {
-        $u = $this->auth()->register(' S2512345@STU.example.ac.jp ', 'correct horse battery', 'まお');
+        // 大学のアドレスでも、確認のリンクを開くまでは学内にしない（他人のアドレスで学内を名乗れないように）
+        $u = $this->auth()->register(' S2512345@STU.example.ac.jp ', 'correct horse battery', 'まお', true);
         self::assertSame('s2512345@stu.example.ac.jp', $u['email']);
-        self::assertSame('campus', $u['affiliation']);
+        self::assertSame('pending', $u['affiliation']);
         self::assertSame(1, $this->regenerated);
         self::assertSame('pending', $this->auth()->register('ob@example.com', 'correct horse battery', 'OB')['affiliation']);
+    }
+
+    public function test在学中を選んだら大学のアドレスでなければ断りほかの欄の誤りとまとめて返す(): void
+    {
+        try {
+            $this->auth()->register('me@gmail.com', 'correct horse battery', '', true, ['graduation_year' => 'x']);
+            self::fail('例外が出ませんでした');
+        } catch (HttpException $e) {
+            self::assertSame(['display_name', 'email', 'graduation_year'], array_keys($e->fields));
+            self::assertSame('在学中の人は大学のメールアドレスで登録してください', $e->fields['email']);
+        }
     }
 
     public function test入力の誤りは項目ごとに返す(): void

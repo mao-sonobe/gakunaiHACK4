@@ -1,3 +1,5 @@
+import { AdminAlumniPage } from "../pages/admin/AdminAlumniPage";
+import { VerifyCampusPage } from "../pages/verify/VerifyCampusPage";
 import { createBrowserRouter, Navigate, useParams, type RouteObject } from "react-router-dom";
 import { DeployGuidePage } from "../pages/guide/DeployGuidePage";
 import { HomePage } from "../pages/home/HomePage";
@@ -183,6 +185,22 @@ export const routes: RouteObject[] = [
           <RequireAdmin>
             <AdminReportsPage />
           </RequireAdmin>
+        ),
+      },
+      {
+        path: "/admin/alumni",
+        element: (
+          <RequireAdmin>
+            <AdminAlumniPage />
+          </RequireAdmin>
+        ),
+      },
+      {
+        path: "/verify/campus",
+        element: (
+          <RequireAuth>
+            <VerifyCampusPage />
+          </RequireAuth>
         ),
       },
       {

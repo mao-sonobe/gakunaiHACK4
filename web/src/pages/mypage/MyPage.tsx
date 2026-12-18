@@ -6,6 +6,7 @@ import { usePickTo } from "../../features/home/PickSheet";
 import { useMyReviews, useMyUnlockStatus } from "../../features/me/useMe";
 import { authorStatusLabels } from "../../features/reviews/ReviewCard";
 import { relativeTime } from "../../lib/time";
+import { AffiliationSection } from "./AffiliationSection";
 import { LoginMethods } from "./LoginMethods";
 import { TeamSection } from "./TeamSection";
 
@@ -14,6 +15,7 @@ export function MyPage() {
   return (
     <div className="flex flex-col gap-12">
       <h1 className="text-2xl font-black">マイページ</h1>
+      <AffiliationSection />
       <MyProjects />
       <MyReviews />
       <LoginMethods />

@@ -84,7 +84,13 @@ export function Header() {
               <AiConnectButton />
               <NotificationBell />
               <Dropdown
-                button={<Avatar name={user.display_name} />}
+                button={
+                  <Avatar
+                    name={user.display_name}
+                    affiliation={user.affiliation}
+                    popular={user.popular}
+                  />
+                }
                 buttonLabel="メニュー"
                 buttonClassName="flex h-11 w-11 items-center justify-center rounded-full hover:bg-gray-100"
                 align="right"

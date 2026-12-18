@@ -18,7 +18,8 @@ final class ProjectService
     /** 画面のパスと重なるので、slugにしない語（docs/05_screens.mdの /projects/new） */
     private const RESERVED_SLUGS = ['new'];
 
-    public function __construct(private ProjectRepository $projects, private Config $config, private ?GitHubClient $github = null)
+    /** @param int $popularReviews 届いたレビューがこの数以上のメンバーを光らせる（settingsのbadge.popular_reviews） */
+    public function __construct(private ProjectRepository $projects, private Config $config, private ?GitHubClient $github = null, private int $popularReviews = 10)
     {
     }
 
@@ -161,6 +162,12 @@ final class ProjectService
         $tags = $this->projects->tagsFor($ids);
         $members = $this->projects->membersFor($ids);
         $improving = array_flip($this->projects->improvingIds($ids));
+        $popular = max(1, $this->popularReviews);
+        $members = array_map(static fn (array $list) => array_map(static function (array $m) use ($popular): array {
+            $m['popular'] = $m['received_reviews'] >= $popular;
+            unset($m['received_reviews']);
+            return $m;
+        }, $list), $members);
         return array_map(static function (array $p) use ($tags, $members, $improving): array {
             $id = (int)$p['id'];
             $times = array_filter([$p['last_commit_at'], $p['last_update_log_at']]);

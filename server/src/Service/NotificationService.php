@@ -142,6 +142,9 @@ final class NotificationService
             'project.invited' => ["「{$title}」のチームに招待されました", (string)($p['accept_path'] ?? "/projects/{$slug}")],
             'project.reminder' => ["「{$title}」の最後の更新から" . (int)($p['days'] ?? 30) . '日たちました。届いたレビューを見直してみませんか', "/projects/{$slug}/dashboard"],
             'admin.report' => ['レビューが通報されました', '/admin/reports'],
+            'alumni.approved' => ['OB・OGとして承認されました', '/mypage'],
+            'alumni.rejected' => ['OB・OGの申請が通りませんでした（' . (string)($p['reason'] ?? '') . '）', '/mypage'],
+            'admin.alumni_application' => ['OB・OGの申請が届きました', '/admin/alumni'],
             default => ['お知らせがあります', '/notifications'],
         };
     }
