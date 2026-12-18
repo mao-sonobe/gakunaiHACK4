@@ -49,6 +49,10 @@ return [
     'limits' => [
         'login_max' => 5,
         'login_window_sec' => 900,
+        // パスワード再設定のメール：1つのアドレスに、この秒数のうちこの回数まで。リンクはこの分数だけ使える（docs/09_security_privacy.mdの2章）
+        'password_reset_max' => 3,
+        'password_reset_window_sec' => 3600,
+        'password_reset_valid_min' => 60,
         'password_min' => 10,
         // DBの列（VARCHAR(50)）に合わせる。これより大きくしても50字までになる
         'display_name_max' => 50,
@@ -115,7 +119,6 @@ return [
         // 運営ダッシュボード（GET /admin/dashboard）の計算結果を使い回す秒数（docs/10_analytics.mdの3.4）
         'dashboard_cache_sec' => 3600,
     ],
-    // メール：開発は 'file'（storage/mail/ に書き出す）、本番は 'smtp'。書かないと、本番（secure_cookieがtrue）では「メールを送れません」になる
     // 作者が見る行動ログの集計（docs/10_analytics.mdの2.1、GET /projects/{slug}/insights）
     'insights' => [
         // 滞在時間はこれより長いものを外す（席を離れたままのタブ）
@@ -127,9 +130,11 @@ return [
         'heatmap_grid' => 20,
         // ファネルに並べる画面の数
         'funnel_steps' => 5,
-        // 1回の集計で読むイベントの上限。超えたら新しいものから読み、truncatedを返す
-        'max_events' => 200000,
+        // 1回の集計で読むイベントの上限。超えたら新しいものから読み、truncatedを返す。
+        // 1件はPHPのメモリで1KBほどなので、5万件で50MBほど。PHPのメモリの上限（既定128MB）を超えないようにする
+        'max_events' => 50000,
     ],
+    // メール：開発は 'file'（storage/mail/ に書き出す）、本番は 'smtp'。書かないと、本番（secure_cookieがtrue）では「メールを送れません」になる
     'mail' => [
         'driver' => 'file',
         'smtp' => [
