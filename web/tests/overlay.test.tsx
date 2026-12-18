@@ -176,7 +176,7 @@ describe("S-19 上から付箋を貼る", () => {
     expect(await screen.findByText(/この作品はここに出せません/)).toBeInTheDocument();
     expect(screen.queryByTitle(/の画面$/)).toBeNull();
     expect(screen.queryByRole("button", { name: "付箋を貼る" })).toBeNull();
-    expect(screen.getByRole("link", { name: /おふくろの味/ })).toHaveAttribute(
+    expect(await screen.findByRole("link", { name: /おふくろの味/ })).toHaveAttribute(
       "href",
       "http://a.example/",
     );

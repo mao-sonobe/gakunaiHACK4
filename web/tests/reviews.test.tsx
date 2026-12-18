@@ -184,7 +184,7 @@ describe("S-09 付箋を見直して送る", () => {
       "href",
       "/projects/ofukuro/try",
     );
-    expect(screen.getByRole("link", { name: /おふくろの味/ })).toHaveAttribute(
+    expect(await screen.findByRole("link", { name: /おふくろの味/ })).toHaveAttribute(
       "href",
       project.deploy_url,
     );
