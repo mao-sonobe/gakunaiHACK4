@@ -35,13 +35,6 @@ function MyProjects() {
         <p>読み込んでいます</p>
       ) : error ? (
         <p className="text-danger">作品を読み込めませんでした。</p>
-      ) : data.length === 0 ? (
-        <p>
-          まだ作品がありません。
-          <Link to="/projects/new" className="link">
-            作品を登録する
-          </Link>
-        </p>
       ) : (
         <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {data.map((p) => (
@@ -82,6 +75,9 @@ function MyProjects() {
               </div>
             </li>
           ))}
+          <li className="flex">
+            <AddProjectCard first={data.length === 0} />
+          </li>
         </ul>
       )}
       {teamProject && (
@@ -110,6 +106,20 @@ function MyProjects() {
         </section>
       )}
     </section>
+  );
+}
+
+/** 作品の並びの最後に置く、点線の枠の「作品を追加」。押すと作品の登録（S-06）へ進む */
+function AddProjectCard({ first }: { first: boolean }) {
+  return (
+    <Link
+      to="/projects/new"
+      className="flex min-h-40 w-full flex-col items-center justify-center gap-2 rounded-lg border-2 border-dashed border-gray-400 p-5 text-center text-gray-700 hover:border-ink hover:text-ink focus-visible:border-ink"
+    >
+      <Icon name="plus" size={28} />
+      <span className="font-bold">作品を追加</span>
+      {first && <span className="text-hint text-gray-600">まだ作品がありません</span>}
+    </Link>
   );
 }
 
