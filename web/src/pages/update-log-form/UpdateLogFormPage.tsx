@@ -1,11 +1,11 @@
-import { useState, type FormEvent } from "react";
-import { Link, useParams } from "react-router-dom";
+import { useEffect, useState, type FormEvent } from "react";
+import { Link, useParams, useSearchParams } from "react-router-dom";
 import type { UnlockedReview, UpdateLogInput } from "../../api/types";
 import { Button } from "../../components/Button";
 import { FormAlert } from "../../components/FormAlert";
 import { TextArea } from "../../components/TextArea";
 import { TextField } from "../../components/TextField";
-import { useCreateUpdateLog } from "../../features/improve/useImprove";
+import { useCreateUpdateLog, useUpdateLogDrafts } from "../../features/improve/useImprove";
 import { useProjectReviews } from "../../features/reviews/useReviews";
 import { fieldErrors, formMessage } from "../../lib/errors";
 
@@ -31,6 +31,23 @@ export function UpdateLogFormPage() {
     review_ids: [],
   });
   const [localErrors, setLocalErrors] = useState<Record<string, string>>({});
+  // 改善タブの「確かめて公開する」から来たときは、AIが書いた下書きを入れておく（docs/05_screens.mdの改善タブ）
+  const [params] = useSearchParams();
+  const draftId = params.get("draft");
+  const drafts = useUpdateLogDrafts(slug);
+  const draft = drafts.data?.find((d) => d.id === draftId) ?? null;
+  const [filled, setFilled] = useState(false);
+  useEffect(() => {
+    if (draft && !filled) {
+      setValues({
+        title: draft.title,
+        body: draft.body,
+        change_url: draft.change_url ?? "",
+        review_ids: draft.review_ids,
+      });
+      setFilled(true);
+    }
+  }, [draft, filled]);
 
   // 読めるレビューのうち、まだ「対応した」になっていないもの
   const candidates = (reviews.data?.reviews ?? []).filter(
@@ -53,6 +70,7 @@ export function UpdateLogFormPage() {
       title: values.title.trim(),
       body: values.body.trim(),
       change_url: values.change_url.trim(),
+      ...(draft ? { draft_id: draft.id } : {}),
     });
   };
 
@@ -83,6 +101,12 @@ export function UpdateLogFormPage() {
     <div className="flex flex-col gap-6">
       <header className="flex flex-col gap-1">
         <h1 className="text-2xl font-black">更新ログを書く</h1>
+        {draft && (
+          <p className="note text-sm">
+            {draft.client_name ?? "AI"}
+            が書いた下書きを入れました。確かめて直してから公開してください。公開すると、もとにしたレビューを書いた人に知らせます。
+          </p>
+        )}
         {back}
       </header>
       <form

@@ -27,6 +27,7 @@ final class FeedbackService
         private NotificationService $notifications,
         private Config $config,
         private Clock $clock,
+        private ?\Fbp\Repository\UpdateLogDraftRepository $drafts = null,
     ) {
     }
 
@@ -80,6 +81,14 @@ final class FeedbackService
             ]);
             return $logId;
         });
+        // AIの下書きから公開したときは、その下書きを消す（docs/04_api.md）
+        $draftId = (int)($b['draft_id'] ?? 0);
+        if ($draftId > 0 && $this->drafts !== null) {
+            $d = $this->drafts->find($draftId);
+            if ($d !== null && (int)$d['project_id'] === (int)$project['id']) {
+                $this->drafts->delete($draftId);
+            }
+        }
         return ['id' => (string)$logId, 'notified_reviewers' => count($reviewers)];
     }
 
