@@ -98,12 +98,14 @@ describe("右上のAIとつなぐボタン", () => {
       "true",
     );
 
-    const steps = within(dialog).getByRole("list", { name: "ChatGPTとのつなぎ方" });
+    const steps = dialog;
     const url = `${window.location.origin}/api/mcp`;
     expect(within(steps).getByText(url)).toBeVisible();
     await user.click(within(steps).getByRole("button", { name: "URLをコピー" }));
     expect(await navigator.clipboard.readText()).toBe(url);
-    expect(within(steps).getByText(/Add custom MCP server/)).toBeVisible();
+    const clicks = within(dialog).getByRole("list", { name: "ChatGPTで押す順" });
+    expect(within(clicks).getAllByRole("listitem")).toHaveLength(3);
+    expect(within(dialog).getByText(/最後に「学内フィードバック に進む」を押すまで/)).toBeVisible();
     expect(within(steps).getByRole("link", { name: "ChatGPTの設定を開く" })).toHaveAttribute(
       "href",
       "https://chatgpt.com/plugins",
@@ -119,6 +121,28 @@ describe("右上のAIとつなぐボタン", () => {
       "href",
       "https://gemini.google.com/customize/connectors",
     );
-    expect(within(dialog).getByText(/アメリカの18歳以上/)).toBeVisible();
+    expect(within(dialog).getByText(/学校や仕事のGoogleアカウントでは使えません/)).toBeVisible();
+  });
+
+  it("Claudeの設定を開いてから戻ると、まだつながっていなければ接続するの押し忘れを知らせる", async () => {
+    mockFetch({ "GET /me/mcp-connections": () => ({ status: 200, body: { data: [] } }) });
+    const user = userEvent.setup();
+    renderButton();
+
+    await user.click(await screen.findByRole("button", { name: "AIとつなぐ" }));
+    const dialog = screen.getByRole("dialog", { name: "AIとつなぐ" });
+    await user.click(within(dialog).getByRole("button", { name: "Claude" }));
+    expect(
+      within(dialog).getByText(/最後に一覧の学内フィードバックで「接続する」を押すまで/),
+    ).toBeVisible();
+    expect(within(dialog).queryByRole("status")).not.toBeInTheDocument();
+
+    const link = within(dialog).getByRole("link", { name: "Claudeの設定を開く" });
+    link.addEventListener("click", (e) => e.preventDefault());
+    await user.click(link);
+    document.dispatchEvent(new Event("visibilitychange"));
+    expect(await within(dialog).findByRole("status")).toHaveTextContent(
+      "まだつながっていません。Claudeの画面で、一覧の学内フィードバックで「接続する」を押しましたか？",
+    );
   });
 });

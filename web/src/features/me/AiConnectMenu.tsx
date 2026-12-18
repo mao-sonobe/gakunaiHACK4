@@ -120,6 +120,17 @@ export function AiConnectMenu({ onClose }: { onClose?: () => void }) {
   const [selected, setSelected] = useState<string | null>(null);
   const app = others.find((a) => a.id === selected) ?? null;
   const local = isLocalHost(window.location.hostname);
+  // AIの設定を開いたあと、このタブに戻ってきたか。まだつながっていなければ押し忘れを知らせる
+  const [opened, setOpened] = useState<string | null>(null);
+  const [returned, setReturned] = useState(false);
+  useEffect(() => {
+    if (!opened) return;
+    const onBack = () => {
+      if (document.visibilityState === "visible") setReturned(true);
+    };
+    document.addEventListener("visibilitychange", onBack);
+    return () => document.removeEventListener("visibilitychange", onBack);
+  }, [opened]);
 
   return (
     <div className="flex flex-col gap-4">
@@ -198,35 +209,56 @@ export function AiConnectMenu({ onClose }: { onClose?: () => void }) {
             ))}
           </div>
           {app && (
-            <ol className="flex flex-col gap-3 pt-2" aria-label={`${app.name}とのつなぎ方`}>
-              <li className="flex flex-col gap-2">
+            <div className="flex flex-col gap-3 pt-2">
+              {app.id === "gemini" && (
+                <p className="note text-sm font-bold text-danger">
+                  Geminiは、学校や仕事のGoogleアカウントでは使えません。個人のアカウントで使ってください。
+                </p>
+              )}
+              <p className="rounded border-2 border-danger bg-white px-3 py-2 text-sm font-bold text-danger">
+                最後に{app.clicks[2]}を押すまで、つながりません。
+              </p>
+              <div className="flex flex-col gap-2">
                 <p className="text-sm font-bold">1. このURLをコピーします</p>
                 <code className="block break-all rounded bg-gray-100 px-3 py-2 text-sm">{url}</code>
                 <div>
                   <CopyButton text={url} label="URLをコピー" />
                 </div>
-              </li>
-              <li className="flex flex-col gap-2">
-                <p className="text-sm font-bold">2. {app.name}の設定に貼ります</p>
-                <p className="text-sm">{app.steps}</p>
+              </div>
+              <div className="flex flex-col gap-2">
+                <p className="text-sm font-bold">2. {app.name}の画面で、この順に押します</p>
+                <ol className="flex flex-col gap-1 text-sm" aria-label={`${app.name}で押す順`}>
+                  {app.clicks.map((c, i) => (
+                    <li key={c} className={i === 2 ? "font-bold text-danger" : ""}>
+                      {i + 1}）{c}
+                    </li>
+                  ))}
+                </ol>
                 <div>
                   <a
                     href={app.settingsUrl}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="btn btn-outline min-h-11 px-5"
+                    onClick={() => {
+                      setOpened(app.id);
+                      setReturned(false);
+                    }}
                   >
                     {app.name}の設定を開く
                   </a>
                 </div>
-              </li>
-              <li className="flex flex-col gap-1">
-                <p className="text-sm font-bold">3. 許可の画面で「許可する」を押します</p>
-                <p className="text-sm">
-                  貼ると、このサイトの許可の画面が開きます。許可すると、ここに✓が付きます。
+              </div>
+              <p className="text-sm">
+                <span className="font-bold">3. 許可の画面で「許可する」を押します。</span>
+                許可すると、ここに✓が付きます。
+              </p>
+              {returned && opened === app.id && (
+                <p role="status" className="note text-sm font-bold text-danger">
+                  まだつながっていません。{app.name}の画面で、{app.clicks[2]}を押しましたか？
                 </p>
-              </li>
-            </ol>
+              )}
+            </div>
           )}
           {app && (
             <>
