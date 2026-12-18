@@ -27,9 +27,9 @@ export function ServiceName() {
     <Link
       to="/"
       aria-label="patch note"
-      className="flex min-h-11 items-center gap-2 whitespace-nowrap text-[17px] font-black sm:text-[21px]"
+      className="flex min-h-11 items-center gap-2 whitespace-nowrap text-[20px] font-black leading-none sm:text-[30px]"
     >
-      <img src="/logo.png" alt="" width={28} height={28} className="h-7 w-7" />
+      <img src="/logo.png" alt="" width={40} height={40} className="h-7 w-7 sm:h-10 sm:w-10" />
       <Wordmark />
     </Link>
   );
