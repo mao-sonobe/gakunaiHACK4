@@ -280,6 +280,8 @@ export interface UpdateLogInput {
   body: string;
   change_url: string;
   review_ids: string[];
+  /** AIの下書きから公開するときの、その下書きのID */
+  draft_id?: string;
 }
 
 // マイページ（S-12）と通知（S-13）

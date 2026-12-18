@@ -159,7 +159,7 @@ export function AiConnectMenu({ onClose }: { onClose?: () => void }) {
         )}
       </div>
       <p className="text-sm">
-        ふだん使っているAIとつなぐと、そのAIに届いたレビューや使われ方を読ませて、相談できます。AIは読むだけで、レビューを書いたり作品を変えたりはしません。
+        ふだん使っているAIとつなぐと、そのAIに届いたレビューや使われ方を読ませて、相談できます。AIは読むことと、改善の記録の下書きを書くことだけをします。公開するのはあなたです。
       </p>
 
       {connections.length > 0 && (

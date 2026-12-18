@@ -93,6 +93,9 @@ use Fbp\Service\McpTokenService;
 use Fbp\Service\WidgetSettingsService;
 use Fbp\Service\InsightsService;
 use Fbp\Controller\SuggestionController;
+use Fbp\Controller\UpdateLogDraftController;
+use Fbp\Repository\UpdateLogDraftRepository;
+use Fbp\Service\UpdateLogDraftService;
 use Fbp\Repository\AiUsageRepository;
 use Fbp\Repository\SuggestionRepository;
 use Fbp\Service\Suggestion\AiQuota;
@@ -271,6 +274,10 @@ try {
     $reportController = new ReportController($reportService, $auth);
     $adminController = new AdminController($reportService, $auth);
     $adminManage = new AdminManageController(new AdminManageService(new AdminRepository($pdo)), $auth);
+    // AIがMCPで書く改善の記録の下書き（docs/07_ai.mdの9.2）
+    $updateLogDraftRepo = new UpdateLogDraftRepository($pdo);
+    $updateLogDrafts = new UpdateLogDraftService($updateLogDraftRepo, $projectRepository, $config);
+    $updateLogDraftController = new UpdateLogDraftController($updateLogDrafts, $auth);
     $feedbackController = new FeedbackController(new FeedbackService(
         new FeedbackRepository($pdo),
         $reviewRepository,
@@ -279,6 +286,7 @@ try {
         $notificationService,
         $config,
         $clock,
+        $updateLogDraftRepo,
     ), $auth);
     $uploadDir = $root . '/storage/uploads';
     $widgetController = new WidgetController(new WidgetService(
@@ -306,7 +314,7 @@ try {
     $mcpOAuth = new McpOAuthService(new McpGrantRepository($pdo), new RateLimiter(new RateLimitRepository($pdo), $clock), $config, $clock);
     $mcpOAuthController = new McpOAuthController($mcpOAuth, $auth);
     $mcpController = new McpController(
-        new McpServer($projectRepository, $reviewRepository, new ReviewPresenter($reviewRepository, $unlockService, new BehaviorRepository($pdo)), new BehaviorRepository($pdo), $mcpTokens),
+        new McpServer($projectRepository, $reviewRepository, new ReviewPresenter($reviewRepository, $unlockService, new BehaviorRepository($pdo)), new BehaviorRepository($pdo), $mcpTokens, $updateLogDrafts),
         new McpTokenService($mcpTokens, $config, $clock),
         $mcpOAuth,
         $auth,
@@ -365,6 +373,8 @@ try {
     $router->add('POST', '/reviews/{id}/reports', [$reportController, 'create']);
     $router->add('GET', '/projects/{slug}/update-logs', [$feedbackController, 'updateLogs']);
     $router->add('POST', '/projects/{slug}/update-logs', [$feedbackController, 'postUpdateLog']);
+    $router->add('GET', '/projects/{slug}/update-log-drafts', [$updateLogDraftController, 'index']);
+    $router->add('DELETE', '/update-log-drafts/{id}', [$updateLogDraftController, 'delete']);
     $router->add('PUT', '/reviews/{id}/helpful', [$feedbackController, 'addHelpful']);
     $router->add('DELETE', '/reviews/{id}/helpful', [$feedbackController, 'removeHelpful']);
     $router->add('PATCH', '/reviews/{id}/author-status', [$feedbackController, 'authorStatus']);
