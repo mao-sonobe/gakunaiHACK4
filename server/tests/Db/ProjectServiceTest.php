@@ -76,14 +76,9 @@ final class ProjectServiceTest extends DbTestCase
         }
     }
 
-    public function testGitHubのリポジトリは必須で技術タグはなくてもよい(): void
+    public function testGitHubのリポジトリと技術タグはなくてもよい(): void
     {
-        try {
-            $this->service()->create($this->user(), $this->body(['repo_url' => ' ']));
-            self::fail('例外が出ませんでした');
-        } catch (HttpException $e) {
-            self::assertSame(['repo_url' => 'GitHubのリポジトリのURLを入力してください'], $e->fields);
-        }
+        self::assertNull($this->service()->create($this->user(), $this->body(['repo_url' => ' ']))['repo_url']);
         self::assertSame([], $this->service()->create($this->user('b@stu.example.ac.jp', 'ほか'), $this->body(['tag_ids' => []]))['tags']);
     }
 

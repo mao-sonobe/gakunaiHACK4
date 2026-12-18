@@ -385,7 +385,7 @@ describe("S-06 作品の登録", () => {
     expect(Object.keys(e).sort()).toEqual(["deploy_url", "repo_url", "summary", "title"].sort());
   });
 
-  it("GitHubのリポジトリは必須にする", () => {
+  it("GitHubのリポジトリは任意にする", () => {
     const e = checkProjectInput({
       title: "おふくろの味",
       summary: "家庭の味",
@@ -397,7 +397,7 @@ describe("S-06 作品の登録", () => {
       origin_label: "",
       visibility: "public",
     });
-    expect(e).toEqual({ repo_url: "GitHubのリポジトリのURLを入力してください" });
+    expect(e).toEqual({});
   });
 
   it("登録できたらウィジェットの設定へ移る。サーバーの入力エラーは項目の下に出す", async () => {
