@@ -32,7 +32,7 @@ final class InsightsService
     }
 
     /**
-     * @param array<string, mixed> $user @param array<string, string> $q days（7、30、all）、path、device（pc、mobile）、pin_path
+     * @param array<string, mixed> $user @param array<string, string> $q days（7、30、all）、path、device（pc、mobile）
      * @return array<string, mixed>
      */
     public function show(string $slug, array $user, array $q): array
@@ -86,7 +86,7 @@ final class InsightsService
             'funnel' => $this->funnel($bySession, $pages),
             'dead_clicks' => $this->deadClicks($bySession),
             'heatmap' => $heatPath === null ? null : $this->heatmap($bySession, $sessions, $heatPath, $device),
-            'reviews' => $this->reviewInsights->summary((int)$p['id'], $from, $now, $device, isset($q['pin_path']) ? (string)$q['pin_path'] : null),
+            'reviews' => $this->reviewInsights->summary((int)$p['id'], $from, $now),
         ];
     }
 

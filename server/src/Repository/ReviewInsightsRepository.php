@@ -7,7 +7,7 @@ namespace Fbp\Repository;
 use PDO;
 
 /**
- * データタブの「レビューから分かること」で数えるレビューと付箋（docs/10_analytics.mdの2.1と6.1）。
+ * データタブの「レビューから分かること」で数えるレビューと付箋（docs/10_analytics.mdの2.1）。
  * 数えるのに要る列だけを読み、文（stuck_pointやcomment）は読まない
  */
 final class ReviewInsightsRepository
@@ -35,12 +35,12 @@ final class ReviewInsightsRepository
     }
 
     /**
-     * 上のレビューに貼られた付箋の位置と時刻
+     * 上のレビューに貼られた付箋の画面と、直したの印
      * @return list<array<string, mixed>>
      */
     public function pinsSince(int $projectId, ?string $from): array
     {
-        $sql = "SELECT p.review_id, p.page_path, p.page_x, p.page_y, p.scroll_x, p.scroll_y, p.viewport_w, p.viewport_h, p.fixed_at, p.created_at
+        $sql = "SELECT p.review_id, p.page_path, p.fixed_at, p.created_at
             FROM review_pins p JOIN reviews r ON r.id = p.review_id
             WHERE r.project_id = ? AND r.status IN ('draft', 'submitted')";
         $params = [$projectId];
