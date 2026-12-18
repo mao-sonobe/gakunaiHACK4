@@ -18,6 +18,8 @@ export const mcpApps: {
   chatUrl: string;
   /** 設定の画面で、どこを押してURLを貼るか */
   steps: string;
+  /** 足したあと、最後に押さないとつながらないボタン。押し忘れやすいので、手順を1つ分ける */
+  connect: { button: string; text: string } | null;
   /** つないだあと、チャットでどう呼び出すか */
   use: string;
   note: string | null;
@@ -31,6 +33,10 @@ export const mcpApps: {
     chatUrl: "https://claude.ai/new",
     steps:
       "開いた画面で「カスタムコネクターを追加」を押し、名前（たとえば学内フィードバック）とURLを入れて「追加」を押します。",
+    connect: {
+      button: "接続する",
+      text: "追加しただけでは、まだつながっていません。一覧に出た学内フィードバックの「接続する」（または「連携」）を押してください。",
+    },
     use: "チャットの入力欄の＋から、学内フィードバックがオンになっているのを確かめて、そのまま頼みます。",
     note: null,
     terminal: {
@@ -46,9 +52,13 @@ export const mcpApps: {
     settingsUrl: "https://chatgpt.com/plugins",
     chatUrl: "https://chatgpt.com/",
     steps:
-      "開いたプラグインの画面で「＋」（または「追加」）から「Add custom MCP server」を選びます。名前とURLを入れ、認証はOAuthにして作り、できたプラグインをインストールします。",
+      "開いたプラグインの画面で、右上の「追加」から「カスタム MCP サーバーを追加」を選びます。名前とURLを入れ、認証はOAuthのまま、「理解したうえで続けます」にチェックを入れて「プラグインとして作成」を押します。",
+    connect: {
+      button: "学内フィードバック に進む",
+      text: "作成のあとに出る「学内フィードバック に進む」を押してください。押さないと、プラグインはできてもつながりません。",
+    },
     use: "チャットの入力欄で＠を打ち、作ったプラグインを選んでから頼みます。",
-    note: "使えるプランが限られます（Business、Enterprise、Eduなど）。スマホのアプリからは足せません。",
+    note: "スマホのアプリからは足せません。プランによっては「カスタム MCP サーバーを追加」が出ないことがあります。",
     terminal: null,
   },
   {
@@ -59,6 +69,7 @@ export const mcpApps: {
     chatUrl: "https://gemini.google.com/app",
     steps:
       "開いたコネクターの画面で「＋カスタム」（または「カスタムアプリを追加」）を押し、URLを貼って「次へ」を押します。",
+    connect: null,
     use: "ふつうのチャット（一時チャットでないもの）の入力欄で＠を打ち、つないだアプリを選んでから頼みます。",
     note: "今は、アメリカの18歳以上の個人のGoogleアカウントで、英語の設定のときだけ使えます。大学のアカウントでは使えません。",
     terminal: {
@@ -125,9 +136,13 @@ export function McpConnectSteps() {
               </code>
               <CopyButton text={url} label="URLをコピー" />
             </div>
-            <p>
-              貼ると、ブラウザでこのサイトの許可の画面が開きます。「許可する」を押すと、つながります。
-            </p>
+            {app.connect && (
+              <p className="note text-sm">
+                <strong>最後に「{app.connect.button}」を押します。</strong>
+                {app.connect.text}
+              </p>
+            )}
+            <p>このサイトの許可の画面が開くので、「許可する」を押すと、つながります。</p>
             {app.note && <p className="text-hint text-gray-600">{app.note}</p>}
             {isLocalHost(window.location.hostname) && (
               <p className="note text-sm">

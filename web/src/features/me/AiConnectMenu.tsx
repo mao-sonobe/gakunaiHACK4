@@ -110,7 +110,7 @@ export function AiConnectButton() {
 
 /**
  * 窓の中身。つないでいるAIと切るボタン、ほかのAIのつなぎ方、つないだあとに頼めること。
- * AIを選ぶと、URLをコピーする、そのAIの設定を開く、許可するの3つの手順を出す
+ * AIを選ぶと、URLをコピーする、そのAIの設定を開く、（AIによっては最後の接続を押す、）許可するの手順を出す
  */
 export function AiConnectMenu({ onClose }: { onClose?: () => void }) {
   const { data: connections = [] } = useMcpConnections();
@@ -220,10 +220,18 @@ export function AiConnectMenu({ onClose }: { onClose?: () => void }) {
                   </a>
                 </div>
               </li>
+              {app.connect && (
+                <li className="note flex flex-col gap-1">
+                  <p className="text-sm font-bold">3. 最後に「{app.connect.button}」を押します</p>
+                  <p className="text-sm">{app.connect.text}</p>
+                </li>
+              )}
               <li className="flex flex-col gap-1">
-                <p className="text-sm font-bold">3. 許可の画面で「許可する」を押します</p>
+                <p className="text-sm font-bold">
+                  {app.connect ? 4 : 3}. 許可の画面で「許可する」を押します
+                </p>
                 <p className="text-sm">
-                  貼ると、このサイトの許可の画面が開きます。許可すると、ここに✓が付きます。
+                  このサイトの許可の画面が開きます。許可すると、ここに✓が付きます。
                 </p>
               </li>
             </ol>
