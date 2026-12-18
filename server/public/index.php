@@ -241,7 +241,7 @@ try {
     $reviewRepository = new ReviewRepository($pdo);
     // 付箋ごとにAIと直すときの会話の記録（docs/07_ai.mdの9.8）
     $improvementChatRepo = new ImprovementChatRepository($pdo);
-    $improvementChats = new ImprovementChatService($improvementChatRepo, $projectRepository, $settingsRepository);
+    $improvementChats = new ImprovementChatService($improvementChatRepo, $reviewRepository, $projectRepository, $unlockService, $settingsRepository);
     $improvementChatController = new ImprovementChatController($improvementChats, $auth);
     $reviewService = new ReviewService(
         $reviewRepository,

@@ -6,7 +6,7 @@ namespace Fbp\Repository;
 
 use PDO;
 
-/** 付箋（画面ごとにまとめた声）について作者とAIが話したやり取りの記録（improvement_chats、improvement_chat_messages） */
+/** 付箋1枚（付箋のない前のレビューは1件）について作者とAIが話したやり取りの記録（improvement_chats、improvement_chat_messages） */
 final class ImprovementChatRepository
 {
     public function __construct(private PDO $pdo)
@@ -26,10 +26,10 @@ final class ImprovementChatRepository
         }
     }
 
-    public function create(int $projectId, string $pagePath, int $userId, ?int $grantId): int
+    public function create(int $projectId, ?int $pinId, ?int $reviewId, int $userId, ?int $grantId): int
     {
-        $st = $this->pdo->prepare('INSERT INTO improvement_chats (project_id, page_path, user_id, mcp_grant_id) VALUES (?, ?, ?, ?)');
-        $st->execute([$projectId, $pagePath, $userId, $grantId]);
+        $st = $this->pdo->prepare('INSERT INTO improvement_chats (project_id, pin_id, review_id, user_id, mcp_grant_id) VALUES (?, ?, ?, ?, ?)');
+        $st->execute([$projectId, $pinId, $reviewId, $userId, $grantId]);
         return (int)$this->pdo->lastInsertId();
     }
 

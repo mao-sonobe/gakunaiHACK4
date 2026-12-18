@@ -527,14 +527,14 @@ S-01の帯とS-09の提出後に出す、レビューを待っている作品で
 
 ### GET /projects/{slug}/improvement-chats、DELETE /improvement-chats/{id}
 
-作品のメンバーだけ。付箋についてAIと話したやり取りの記録（[07_ai.md](07_ai.md)の9.8）と、その削除。返すのは自分が話した会話だけ。メンバーでなければ404。画面は`page_path`で付箋ごとに分けて出す。
+作品のメンバーだけ。付箋についてAIと話したやり取りの記録（[07_ai.md](07_ai.md)の9.8）と、その削除。返すのは自分が話した会話だけ。メンバーでなければ404。画面は`pin_id`（付箋のない前のレビューは`review_id`）で付箋ごとに分けて出す。
 
 ```json
-{ "data": [{ "id": "7", "page_path": "/register", "client_name": "Claude", "created_at": "...", "updated_at": "...", "messages": [{ "role": "user", "text": "...", "created_at": "..." }, { "role": "assistant", "text": "...", "created_at": "..." }] }] }
+{ "data": [{ "id": "7", "pin_id": "301", "review_id": null, "client_name": "Claude", "created_at": "...", "updated_at": "...", "messages": [{ "role": "user", "text": "...", "created_at": "..." }, { "role": "assistant", "text": "...", "created_at": "..." }] }] }
 ```
 
 - 新しい会話から順に、発言は古い順に返す
-- `page_path`は付箋の画面のパス。画面を選ばずに書かれた声の付箋は空
+- `pin_id`はどの付箋の会話か。付箋のない前のレビューの会話は`pin_id`が`null`で、`review_id`に入る
 - 中身は作者とAIの言葉で、レビューの本文は返さない（AIが会話の中で引用していることはある）
 - `DELETE /improvement-chats/{id}`は、自分が話した会話だけを消せる。204
 

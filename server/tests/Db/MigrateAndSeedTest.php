@@ -37,9 +37,10 @@ final class MigrateAndSeedTest extends DbTestCase
             '0014_pin_insights.sql',
             '0015_update_log_drafts.sql',
             '0016_improvement_chats.sql',
+            '0017_improvement_chats_per_pin.sql',
         ], $migrations->migrate($root . '/migrations'));
         self::assertSame([], $migrations->migrate($root . '/migrations'));
-        self::assertSame('0016_improvement_chats', (new SystemRepository($this->pdo))->schemaVersion());
+        self::assertSame('0017_improvement_chats_per_pin', (new SystemRepository($this->pdo))->schemaVersion());
 
         $seed = new SeedRepository($this->pdo);
         for ($i = 0; $i < 2; $i++) {

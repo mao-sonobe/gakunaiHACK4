@@ -243,27 +243,28 @@ describe("S-08 付箋ごとにAIと直す", () => {
         .getAllByRole("tab")
         .map((t) => t.textContent),
     ).toEqual(["レビュー", "データ"]);
-    expect(await screen.findByRole("button", { name: /^\/register：/ })).toBeInTheDocument();
+    // 同じ画面の付箋も、まとめずに1枚ずつ出す
+    expect(await screen.findAllByRole("button", { name: /^\/register：/ })).toHaveLength(2);
     expect(screen.queryByRole("heading", { name: "改善提案を作る" })).toBeNull();
     expect(screen.queryByRole("heading", { name: "更新ログ" })).toBeNull();
   });
 
-  it("AIをつないでいなければ、付箋に1つの「AIとつなぐ」で右上の窓を開く", async () => {
+  it("AIをつないでいなければ、付箋1枚に1つの「AIとつなぐ」で右上の窓を開く", async () => {
     mockFetch(improveRoutes());
     const onOpen = vi.fn();
     window.addEventListener("open-ai-menu", onOpen);
     const user = userEvent.setup();
     renderAt("/projects/ofukuro/dashboard");
-    const note = await openNote(user, /^\/register：.*を開く$/);
+    const note = await openNote(user, /^\/register：登録ボタンを押しても何も出ないを開く$/);
     const buttons = await within(note).findAllByRole("button", { name: "AIとつなぐ" });
     expect(buttons).toHaveLength(1);
-    expect(within(note).getByRole("button", { name: "全部直した" })).toBeInTheDocument();
+    expect(within(note).getByRole("button", { name: "直した" })).toBeInTheDocument();
     await user.click(buttons[0]);
     expect(onOpen).toHaveBeenCalledTimes(1);
     window.removeEventListener("open-ai-menu", onOpen);
   });
 
-  it("つないでいれば、付箋の声のIDを入れた頼む文でAIを開く", async () => {
+  it("つないでいれば、その付箋のIDを入れた頼む文でAIを開く", async () => {
     mockFetch(
       improveRoutes({
         "GET /me/mcp-connections": () => ({ status: 200, body: { data: [conn("1", "Claude")] } }),
@@ -272,12 +273,14 @@ describe("S-08 付箋ごとにAIと直す", () => {
     const open = vi.spyOn(window, "open").mockImplementation(() => null);
     const user = userEvent.setup();
     renderAt("/projects/ofukuro/dashboard");
-    const note = await openNote(user, /^\/register：.*を開く$/);
+    const note = await openNote(user, /^\/register：登録ボタンを押しても何も出ないを開く$/);
     await user.click(await within(note).findByRole("button", { name: "AI改善提案（Claude）↗" }));
     const url = String(open.mock.calls[0][0]);
     expect(url.startsWith("https://claude.ai/new?q=")).toBe(true);
     const prompt = decodeURIComponent(url.slice("https://claude.ai/new?q=".length));
-    expect(prompt).toContain("画面 /register の付箋（付箋のID 301、302）");
+    expect(prompt).toContain("付箋 301（画面 /register）");
+    expect(prompt).toContain("pin_id は 301");
+    expect(prompt).not.toContain("302");
     expect(prompt).toContain("save_improvement_chat");
     // 付箋のコメント（ほかの人の文）はURLに入れない
     expect(prompt).not.toContain("登録ボタンを押しても何も出ない");
@@ -285,7 +288,7 @@ describe("S-08 付箋ごとにAIと直す", () => {
     open.mockRestore();
   });
 
-  it("画面を選ばずに書かれた声の付箋にもボタンを出し、レビューのIDで頼む", async () => {
+  it("付箋のない声にもボタンを出し、レビューのIDで頼む", async () => {
     mockFetch(
       improveRoutes({
         "GET /me/mcp-connections": () => ({ status: 200, body: { data: [conn("1", "ChatGPT")] } }),
@@ -297,8 +300,8 @@ describe("S-08 付箋ごとにAIと直す", () => {
     const note = await openNote(user, /^画面を選ばずに書かれた声：.*を開く$/);
     await user.click(await within(note).findByRole("button", { name: "AI改善提案（ChatGPT）↗" }));
     const prompt = decodeURIComponent(String(open.mock.calls[0][0]).split("?q=")[1]);
-    expect(prompt).toContain("画面を選ばずに書かれた声（レビューのID 90）");
-    expect(prompt).toContain("page_path は空");
+    expect(prompt).toContain("レビュー 90（付箋のない声）");
+    expect(prompt).toContain("review_id は 90");
     open.mockRestore();
   });
 
@@ -321,11 +324,11 @@ describe("S-08 付箋ごとにAIと直す", () => {
               },
               {
                 id: "6",
-                title: "ほかの画面の下書き",
+                title: "ほかの付箋の下書き",
                 body: "b",
                 change_url: null,
                 review_ids: [],
-                pin_ids: ["999"],
+                pin_ids: ["302"],
                 client_name: "Claude",
                 created_at: "2026-12-16T00:00:00Z",
               },
@@ -338,7 +341,8 @@ describe("S-08 付箋ごとにAIと直す", () => {
             data: [
               {
                 id: "7",
-                page_path: "/register",
+                pin_id: "301",
+                review_id: null,
                 client_name: "Claude",
                 created_at: "2026-12-16T00:00:00Z",
                 updated_at: "2026-12-16T00:10:00Z",
@@ -353,7 +357,8 @@ describe("S-08 付箋ごとにAIと直す", () => {
               },
               {
                 id: "8",
-                page_path: "",
+                pin_id: "302",
+                review_id: null,
                 client_name: null,
                 created_at: "2026-12-16T00:00:00Z",
                 updated_at: "2026-12-16T00:00:00Z",
@@ -367,9 +372,9 @@ describe("S-08 付箋ごとにAIと直す", () => {
     );
     const user = userEvent.setup();
     renderAt("/projects/ofukuro/dashboard");
-    const note = await openNote(user, /^\/register：.*を開く$/);
+    const note = await openNote(user, /^\/register：登録ボタンを押しても何も出ないを開く$/);
     expect(await within(note).findByText("完了の表示を出した")).toBeInTheDocument();
-    expect(within(note).queryByText("ほかの画面の下書き")).toBeNull();
+    expect(within(note).queryByText("ほかの付箋の下書き")).toBeNull();
     expect(within(note).getByRole("link", { name: "確かめて公開する" })).toHaveAttribute(
       "href",
       "/projects/ofukuro/update-logs/new?draft=5",
