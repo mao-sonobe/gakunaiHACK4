@@ -52,7 +52,7 @@ function MyProjects() {
               <Thumbnail slug={p.project_slug} url={null} className="aspect-[4/1] w-full" />
               <div className="flex flex-col gap-2 p-5">
                 <Link
-                  to={`/projects/${p.project_slug}/dashboard`}
+                  to={`/projects/${p.project_slug}`}
                   className="text-lg font-bold after:absolute after:inset-0"
                 >
                   {p.project_title}

@@ -78,7 +78,7 @@ describe("S-12 マイページ", () => {
     expect(within(projects).getByText("届いたレビューはすべて読めます")).toBeInTheDocument();
     expect(within(projects).getByRole("link", { name: "おふくろの味" })).toHaveAttribute(
       "href",
-      "/projects/ofukuro/dashboard",
+      "/projects/ofukuro",
     );
     // 作品の並びの最後に、点線の枠の「作品を追加」を置く
     const add = within(projects).getByRole("link", { name: "作品を追加" });
