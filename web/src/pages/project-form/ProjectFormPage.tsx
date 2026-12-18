@@ -32,9 +32,9 @@ export function checkProjectInput(v: ProjectInput): Record<string, string> {
   if (v.summary.trim() === "") e.summary = "概要を入力してください";
   if (!v.deploy_url.trim().startsWith("https://"))
     e.deploy_url = "https://で始まるURLを入力してください";
-  if (v.repo_url.trim() !== "" && !GITHUB_URL.test(v.repo_url.trim()))
+  if (v.repo_url.trim() === "") e.repo_url = "GitHubのリポジトリのURLを入力してください";
+  else if (!GITHUB_URL.test(v.repo_url.trim()))
     e.repo_url = "https://github.com/持ち主/リポジトリ名 の形で入力してください";
-  if (v.tag_ids.length === 0) e.tag_ids = "技術タグを1つ以上選んでください";
   return e;
 }
 
@@ -130,6 +130,7 @@ export function ProjectFormPage() {
         <TextField
           label="GitHubリポジトリ"
           type="url"
+          required
           placeholder="https://github.com/持ち主/リポジトリ名"
           value={v.repo_url}
           onChange={(e) => set("repo_url", e.target.value)}
@@ -165,7 +166,7 @@ export function ProjectFormPage() {
 
         <fieldset className="flex flex-col gap-2" aria-describedby="tags-error">
           <legend className="font-bold">
-            技術タグ<FieldNote required>必須</FieldNote>
+            技術タグ<FieldNote>任意</FieldNote>
           </legend>
           <div className="flex flex-wrap gap-2">
             {(tags ?? []).map((t) => (

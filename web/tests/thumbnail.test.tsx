@@ -57,6 +57,7 @@ describe("S-06 サムネイル", () => {
     await user.type(await screen.findByLabelText(/作品名/), "おふくろの味");
     await user.type(screen.getByLabelText(/概要/), "家庭の味");
     await user.type(screen.getByLabelText(/デプロイ先URL/), "https://ofukuro.example.app");
+    await user.type(screen.getByLabelText(/GitHubリポジトリ/), "https://github.com/mao/ofukuro");
     await user.click(await screen.findByRole("checkbox", { name: "React" }));
     expect(
       screen.getByText(/選ばなければ、作品のページ、GitHub、READMEの画像から自動で取ります/),

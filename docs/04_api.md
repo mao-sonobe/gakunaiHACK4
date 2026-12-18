@@ -272,7 +272,7 @@ S-22の画面が使う形です。表示名は今までどおり`PATCH /me`（`d
 
 - `deploy_url`：`https://`で始まること。登録時に、そのオリジンを`project_origins`に自動で入れる。`PATCH`で変えたときは、前の`deploy_url`のオリジンを新しいものに入れ替える（手放したドメインから送られないように）
 - 作品名からslugを作る。画面のパスと重なる`new`は使わず、後ろに文字を足す
-- `repo_url`：`https://github.com/{owner}/{repo}`の形のみ。GitHub APIで公開かを確認し、非公開か見つからないなら422（`fields.repo_url = "公開リポジトリのみ登録できます"`）。GitHubにつながらないときは登録を止めない
+- `repo_url`：必須。`https://github.com/{owner}/{repo}`の形のみ。GitHub APIで公開かを確認し、非公開か見つからないなら422（`fields.repo_url = "公開リポジトリのみ登録できます"`）。GitHubにつながらないときは登録を止めない
 - 成功：201。`slug`と`widget_key`を含めて返す
 
 ### チームの招待（POST・GET /projects/{slug}/invites、GET /invites/{token}）
