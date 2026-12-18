@@ -17,7 +17,7 @@ export function ServiceName() {
   return (
     <Link
       to="/"
-      className="flex min-h-11 items-center gap-2 whitespace-nowrap font-black sm:text-[19px]"
+      className="flex min-h-11 items-center gap-2 whitespace-nowrap text-[15px] font-black sm:text-[19px]"
     >
       <span
         aria-hidden="true"
@@ -54,7 +54,7 @@ export function Header() {
 
   return (
     <header className="border-b border-gray-200">
-      <div className="mx-auto flex h-[67px] max-w-page items-center gap-3 px-4 sm:gap-5">
+      <div className="mx-auto flex h-[67px] max-w-page items-center gap-2 px-4 sm:gap-5">
         <ServiceName />
         <nav aria-label="メイン" className="hidden items-center gap-7 md:flex">
           {tabs(Boolean(user)).map((t) => (
@@ -63,7 +63,7 @@ export function Header() {
             </NavLink>
           ))}
         </nav>
-        <div className="ml-auto flex items-center gap-2">
+        <div className="ml-auto flex items-center gap-0.5 sm:gap-2">
           <Link
             to={pickTo}
             className="btn btn-ink hidden min-h-[41px] w-[139px] px-2 py-0 text-sm md:inline-flex"
@@ -81,10 +81,7 @@ export function Header() {
           )}
           {user ? (
             <>
-              {/* スマートフォンでは幅が足りないので、AIをつなぐのはマイページから */}
-              <div className="hidden sm:block">
-                <AiConnectButton />
-              </div>
+              <AiConnectButton />
               <NotificationBell />
               <Dropdown
                 button={<Avatar name={user.display_name} />}
