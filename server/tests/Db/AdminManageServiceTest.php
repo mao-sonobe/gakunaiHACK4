@@ -116,14 +116,11 @@ final class AdminManageServiceTest extends ReviewTestCase
 
         $this->manage()->updateSettings($admin, ['unlock.mode' => 'one_for_one']);
         self::assertSame([$r1, $r2], $this->readable($a, $author));
-        // 全解放方式で得たクレジットは1対1方式ではまだ使っていない扱いなので、次に届いた1件はすぐ読める
+        // 切り替えたあとに届いたレビューは、前に書いた分では読めず、届いたあとに書くと読める
         $r3 = $this->review($a, $this->user('R3'));
-        self::assertSame([$r1, $r2, $r3], $this->readable($a, $author));
-        // そのあとは、1件書くごとに1件読める
-        $r4 = $this->review($a, $this->user('R4'));
-        self::assertSame([$r1, $r2, $r3], $this->readable($a, $author));
+        self::assertSame([$r1, $r2], $this->readable($a, $author));
         $this->review($this->project('c', [$this->user('C')]), $author);
-        self::assertSame([$r1, $r2, $r3, $r4], $this->readable($a, $author));
+        self::assertSame([$r1, $r2, $r3], $this->readable($a, $author));
     }
 
     public function testマイグレーションで1対1方式にしても読めていたレビューは読めたまま(): void

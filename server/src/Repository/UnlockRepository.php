@@ -32,14 +32,6 @@ final class UnlockRepository
         return array_fill_keys(array_map('intval', $st->fetchAll(PDO::FETCH_COLUMN)), true);
     }
 
-    /** その作品で使い終わったクレジット @return array<int, true> */
-    public function usedCreditIds(int $projectId): array
-    {
-        $st = $this->pdo->prepare('SELECT credit_review_id FROM review_unlocks WHERE project_id = ? AND credit_review_id IS NOT NULL');
-        $st->execute([$projectId]);
-        return array_fill_keys(array_map('intval', $st->fetchAll(PDO::FETCH_COLUMN)), true);
-    }
-
     /** まだ解放されていない提出済みレビューのうち、いちばん古いもの */
     public function oldestLocked(int $projectId): ?int
     {
