@@ -79,7 +79,7 @@ export function ProjectFormPage() {
     if (Object.keys(found).length > 0) return;
     try {
       const saved = await save.mutateAsync(v);
-      // 登録したら、チームの仲間を招待してから、ウィジェットを入れてもらう（S-06 → S-06b → S-07）
+      // 登録したら、チームの仲間を招待してから作品のページへ（S-06 → S-06b → S-02）。編集なら作品のページへ戻る
       navigate(editing ? `/projects/${saved.slug}` : `/projects/${saved.slug}/invite`);
     } catch {
       // エラーは save.error から画面に出す

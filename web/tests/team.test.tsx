@@ -294,7 +294,7 @@ describe("S-06b チームの仲間を招待", () => {
     // まだだれにも送っていなければ、あとで招待できる
     expect(within(page).getByRole("link", { name: "あとで招待する" })).toHaveAttribute(
       "href",
-      "/projects/ofukuro/widget",
+      "/projects/ofukuro",
     );
     expect(
       within(page).getByText(/マイページの自分の作品の「チーム」から招待できます/),
@@ -311,7 +311,7 @@ describe("S-06b チームの仲間を招待", () => {
 
     expect(within(page).queryByRole("link", { name: "あとで招待する" })).not.toBeInTheDocument();
     await userEvent.click(within(page).getByRole("link", { name: "次へ" }));
-    expect(router.state.location.pathname).toBe("/projects/ofukuro/widget");
+    expect(router.state.location.pathname).toBe("/projects/ofukuro");
   });
 
   it("ownerでなければ招待の欄を出さない", async () => {

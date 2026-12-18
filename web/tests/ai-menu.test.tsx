@@ -81,4 +81,31 @@ describe("右上のAIとつなぐボタン", () => {
     expect(await navigator.clipboard.readText()).toBe(`${window.location.origin}/api/mcp`);
     expect(within(dialog).getByText(/Geminiの設定を開きました/)).toBeVisible();
   });
+
+  it("Claudeをまだつないでいなければ、Claude Codeの1行コマンドを出してコピーできる", async () => {
+    mockFetch({ "GET /me/mcp-connections": () => ({ status: 200, body: { data: [] } }) });
+    const user = userEvent.setup();
+    renderButton();
+
+    await user.click(await screen.findByRole("button", { name: "AIとつなぐ" }));
+    const dialog = screen.getByRole("dialog", { name: "AIとつなぐ" });
+    const command = `claude mcp add --transport http gakunai-feedback ${window.location.origin}/api/mcp`;
+    expect(
+      within(dialog).getByRole("heading", { name: "Claude Codeなら1行でつなげます" }),
+    ).toBeVisible();
+    expect(within(dialog).getByText(command)).toBeVisible();
+
+    await user.click(within(dialog).getByRole("button", { name: "コマンドをコピー" }));
+    expect(await navigator.clipboard.readText()).toBe(command);
+  });
+
+  it("Claudeをつないでいれば、Claude Codeのコマンドは出さない", async () => {
+    mockFetch({ "GET /me/mcp-connections": () => ({ status: 200, body: { data: [claude] } }) });
+    const user = userEvent.setup();
+    renderButton();
+
+    await user.click(await screen.findByRole("button", { name: "AIとつなぐ（つないでいます）" }));
+    const dialog = screen.getByRole("dialog", { name: "AIとつなぐ" });
+    expect(within(dialog).queryByText(/claude mcp add/)).not.toBeInTheDocument();
+  });
 });

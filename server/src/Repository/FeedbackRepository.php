@@ -76,6 +76,12 @@ final class FeedbackRepository
         $this->pdo->prepare("UPDATE reviews SET author_status = ? WHERE id IN ({$in})")->execute([$status, ...$ids]);
     }
 
+    /** 付箋の「直した」の印。$at が null なら外す */
+    public function setPinFixed(int $pinId, ?string $at): void
+    {
+        $this->pdo->prepare('UPDATE review_pins SET fixed_at = ? WHERE id = ?')->execute([$at, $pinId]);
+    }
+
     /** 付けたらtrue（すでに付いていたらfalse） */
     public function addHelpful(int $reviewId, int $userId): bool
     {

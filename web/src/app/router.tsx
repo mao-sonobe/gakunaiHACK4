@@ -6,8 +6,6 @@ import { TeamInvitePage } from "../pages/team-invite/TeamInvitePage";
 import { LoginPage } from "../pages/login/LoginPage";
 import { ConnectPage } from "../pages/connect/ConnectPage";
 import { DashboardPage } from "../pages/dashboard/DashboardPage";
-import { WidgetSettingsPage } from "../pages/widget-settings/WidgetSettingsPage";
-import { WidgetGuidePage } from "../pages/guide/WidgetGuidePage";
 import { MyPage } from "../pages/mypage/MyPage";
 import { NotFoundPage } from "../pages/not-found/NotFoundPage";
 import { NotificationsPage } from "../pages/notifications/NotificationsPage";
@@ -31,6 +29,11 @@ import { ResetPasswordPage } from "../pages/password/ResetPasswordPage";
 import { Layout } from "./Layout";
 import { RequireAdmin } from "./RequireAdmin";
 import { RequireAuth } from "./RequireAuth";
+
+function ToDashboard() {
+  const { slug = "" } = useParams();
+  return <Navigate to={`/projects/${slug}/dashboard`} replace />;
+}
 
 function ToTry() {
   const { slug = "" } = useParams();
@@ -121,14 +124,8 @@ export const routes: RouteObject[] = [
           </RequireAuth>
         ),
       },
-      {
-        path: "/projects/:slug/widget",
-        element: (
-          <RequireAuth>
-            <WidgetSettingsPage />
-          </RequireAuth>
-        ),
-      },
+      // ウィジェットの設定の画面はなくした。前のリンクはダッシュボードへ移す
+      { path: "/projects/:slug/widget", element: <ToDashboard /> },
       // 前のフォームの入口。レビューは付箋だけになったので、使ってレビューする画面へ移す
       { path: "/projects/:slug/review", element: <ToTry /> },
       {
@@ -163,7 +160,6 @@ export const routes: RouteObject[] = [
           </RequireAuth>
         ),
       },
-      { path: "/guide/widget", element: <WidgetGuidePage /> },
       {
         path: "/admin",
         element: (

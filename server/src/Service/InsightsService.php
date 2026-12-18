@@ -15,7 +15,8 @@ use Fbp\Support\Config;
 /**
  * 作者が見る行動ログの集計（GET /projects/{slug}/insights、docs/10_analytics.mdの2.1と6章）。
  * 作品のメンバーだけが見られる。人ごとの記録は返さず、集計した数だけを返す。
- * 集計表（behavior_daily）を作る定期処理はまだないので、生のイベントから毎回数える
+ * 集計表（behavior_daily）を作る定期処理はまだないので、生のイベントから毎回数える。
+ * ウィジェットのない作品のために、レビューと付箋から数えたもの（reviews）も一緒に返す
  */
 final class InsightsService
 {
@@ -26,6 +27,7 @@ final class InsightsService
         private BehaviorRepository $behavior,
         private Config $config,
         private Clock $clock,
+        private ReviewInsightsService $reviewInsights,
     ) {
     }
 
@@ -84,6 +86,7 @@ final class InsightsService
             'funnel' => $this->funnel($bySession, $pages),
             'dead_clicks' => $this->deadClicks($bySession),
             'heatmap' => $heatPath === null ? null : $this->heatmap($bySession, $sessions, $heatPath, $device),
+            'reviews' => $this->reviewInsights->summary((int)$p['id'], $from, $now),
         ];
     }
 

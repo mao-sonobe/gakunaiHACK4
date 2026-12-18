@@ -92,6 +92,8 @@
 | PUT | `/reviews/{id}/helpful` | 作者 | 「役に立った」を付ける |
 | DELETE | `/reviews/{id}/helpful` | 作者 | 外す |
 | PATCH | `/reviews/{id}/author-status` | 作者 | 対応状況 |
+| PUT | `/pins/{id}/fixed` | 作者 | 付箋に「直した」の印を付ける |
+| DELETE | `/pins/{id}/fixed` | 作者 | 外す |
 | POST | `/reviews/{id}/reports` | 要 | 通報 |
 | GET | `/me/reviews` | 要 | 自分が書いたレビュー |
 | GET | `/me/projects` | 要 | 自分の作品 |
@@ -303,7 +305,7 @@ S-05の画面が使う形です。
       "category": "usability",
       "device_type": "mobile",
       "pins": [
-        { "id": "301", "page_path": "/register", "comment": "ここを押しても反応がない", "screenshot_url": "...", "page_x": 120, "page_y": 640, "viewport_w": 390, "viewport_h": 844 }
+        { "id": "301", "page_path": "/register", "comment": "ここを押しても反応がない", "screenshot_url": "...", "page_x": 120, "page_y": 640, "viewport_w": 390, "viewport_h": 844, "fixed": false }
       ],
       "helpful": true,
       "author_status": "planned",
@@ -442,6 +444,11 @@ S-01の帯とS-09の提出後に出す、レビューを待っている作品で
 - 「役に立った」は、初めて付けたときだけ、書いた人に`review.helpful`を通知する（メールなし）
 - `author_status`は`none`・`planned`・`done`・`wontfix`
 
+### PUT・DELETE /pins/{id}/fixed
+
+- 作者が、読める（解放済みの）レビューの付箋にだけ付けられる。読めないものは404
+- 返り値は`{ "id": "301", "fixed": true }`。作者に返すレビューの付箋には`fixed`（真偽値）が入る
+
 ### GET /me/reviews
 
 自分が書いたレビュー（新しい順）と、実績を返します（S-12「あなたのレビューで直った作品」）。
@@ -526,6 +533,8 @@ S-01の帯とS-09の提出後に出す、レビューを待っている作品で
 
 クエリ：`days`（`7`、`30`、`all`。省略すると`30`）、`path`（ヒートマップの画面。省略するとセッション数がいちばん多い画面）、`device`（`pc`か`mobile`。省略すると`pc`）
 
+ウィジェットのない作品のために、レビューと付箋から数えた`reviews`も返します（[10_analytics.md](10_analytics.md)の2.1）。
+
 ```json
 {
   "data": {
@@ -543,7 +552,18 @@ S-01の帯とS-09の提出後に出す、レビューを待っている作品で
     ],
     "funnel": [ { "path": "/", "sessions": 132 }, { "path": "/register", "sessions": 54 }, { "path": "/home", "sessions": 20 } ],
     "dead_clicks": [ { "path": "/register", "selector": "form > button.primary", "sessions": 7 } ],
-    "heatmap": { "path": "/register", "device": "mobile", "grid": 20, "clicks": 95, "cells": [[0,0,1], [5,12,30]] }
+    "heatmap": { "path": "/register", "device": "mobile", "grid": 20, "clicks": 95, "cells": [[0,0,1], [5,12,30]] },
+    "reviews": {
+      "submitted": 6,
+      "drafts": 2,
+      "devices": { "pc": 4, "mobile": 2, "tablet": 0, "unknown": 0 },
+      "pins": 15,
+      "fixed_pins": 5,
+      "median_duration_sec": 420,
+      "flow": { "started": 8, "with_pins": 7, "sent": 6 },
+      "daily": [ { "date": "2026-12-15", "reviews": 2 }, { "date": "2026-12-16", "reviews": 4 } ],
+      "screens": [ { "path": "/register", "pins": 8, "reviewers": 4, "fixed": 3 } ]
+    }
   }
 }
 ```
@@ -557,6 +577,9 @@ S-01の帯とS-09の提出後に出す、レビューを待っている作品で
 - `heatmap`：画面を`grid`×`grid`のマスに分けたクリックの数（`[x, y, 回数]`）。タブレットはスマートフォンに入れます。背景の画像は、まだ返しません（付箋のスクリーンショットはレビューの一部なので、解放のルールを通さずには出せないため）
 - 集計表（`behavior_daily`、`behavior_click_cells`）を作る定期処理はまだないので、毎回生のイベントから数えます。1回に読むのは新しいほうから`insights.max_events`件までで、超えたら`truncated: true`
 - `tracking_enabled`が`false`なら、S-08は「行動ログを取っていません」と出します
+- `reviews`は、行動ログがなくても返します。`submitted`、`devices`、`pins`、`fixed_pins`、`daily`、`screens`は期間内に`submitted_at`がある提出済みレビューから、`drafts`と`flow`は期間内に作られたレビューから数えます
+- `median_duration_sec`は付箋のあるレビューがなければ`null`
+- `reviews`には文や書いた人を入れません。まだ読めないレビューも数に入れます
 
 ### GET /admin/dashboard
 
@@ -623,7 +646,7 @@ S-01の帯とS-09の提出後に出す、レビューを待っている作品で
 
 ### GET・PATCH /projects/{slug}/widget、PUT /projects/{slug}/origins、POST /projects/{slug}/widget-key
 
-S-07（ウィジェットの設定）で使います。作品のメンバーだけ。
+作品のメンバーだけ。ウィジェットの設定の画面（S-07）はなくしたので、今は画面からは使っていません。すでにウィジェットを入れている作品のために残しています。
 
 ```json
 { "data": { "widget_key": "c0a8...", "embed_code": "<script async src=\"https://<platform>/widget.js\" data-fbp-key=\"c0a8...\"></script>", "connected": true, "connected_at": "...", "last_received_at": "...", "origins": ["https://ofukuro.vercel.app", "http://localhost:5173"], "tracking_enabled": true } }

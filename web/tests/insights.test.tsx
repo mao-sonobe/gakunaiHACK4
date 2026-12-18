@@ -1,8 +1,8 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
-import type { Insights, ProjectDetail } from "../src/api/types";
-import { formatDuration, placeWords } from "../src/features/insights/DataTab";
+import type { Insights, InsightsReviews, ProjectDetail } from "../src/api/types";
+import { formatDuration, placeWords, screenRows } from "../src/features/insights/DataTab";
 import { mockFetch, renderAt, sampleUser } from "./helpers";
 
 const loggedIn = () => ({ status: 200, body: { data: { user: sampleUser, csrf_token: "t" } } });
@@ -26,7 +26,38 @@ const project: ProjectDetail = {
   my_role: "owner",
 };
 
+const noReviews: InsightsReviews = {
+  submitted: 0,
+  drafts: 0,
+  devices: { pc: 0, mobile: 0, tablet: 0, unknown: 0 },
+  pins: 0,
+  fixed_pins: 0,
+  median_duration_sec: null,
+  flow: { started: 0, with_pins: 0, sent: 0 },
+  daily: [],
+  screens: [],
+};
+
+const someReviews: InsightsReviews = {
+  submitted: 3,
+  drafts: 1,
+  devices: { pc: 2, mobile: 1, tablet: 0, unknown: 0 },
+  pins: 4,
+  fixed_pins: 1,
+  median_duration_sec: 450,
+  flow: { started: 4, with_pins: 3, sent: 3 },
+  daily: [
+    { date: "2026-12-15", reviews: 1 },
+    { date: "2026-12-16", reviews: 2 },
+  ],
+  screens: [
+    { path: "/register", pins: 3, reviewers: 2, fixed: 1 },
+    { path: "/", pins: 1, reviewers: 1, fixed: 0 },
+  ],
+};
+
 const insights = (over: Partial<Insights> = {}): Insights => ({
+  reviews: noReviews,
   period: { days: "30", from: "2026-11-16", to: "2026-12-16" },
   tracking_enabled: true,
   truncated: false,
@@ -149,6 +180,52 @@ describe("S-08 データタブ", () => {
     ).toBeInTheDocument();
   });
 
+  it("ウィジェットがなくても、数字のカードと、付箋の数の画面ごとの表とレビューの流れを出す", async () => {
+    mockFetch({
+      "GET /auth/me": loggedIn,
+      "GET /projects/ofukuro": () => ({ status: 200, body: { data: project } }),
+      "GET /projects/ofukuro/insights?days=30&device=pc": () => ({
+        status: 200,
+        body: {
+          data: insights({
+            tracking_enabled: false,
+            sessions: 0,
+            pages: [],
+            funnel: [],
+            heatmap: null,
+            reviews: someReviews,
+          }),
+        },
+      }),
+    });
+    renderAt("/projects/ofukuro/dashboard?tab=data");
+    expect(await screen.findByText("3件")).toBeInTheDocument();
+    expect(screen.getByText("1件あたり1.3枚")).toBeInTheDocument();
+    expect(screen.getByText("7分30秒")).toBeInTheDocument();
+    expect(screen.getByText("付箋の25%")).toBeInTheDocument();
+
+    // ウィジェットがないので、画面ごとの表は付箋の列だけ。並べ替えのボタンも出さない
+    const table = screen.getByRole("heading", { name: "画面ごと" }).closest("section")!;
+    expect(
+      within(table)
+        .getAllByRole("columnheader")
+        .map((c) => c.textContent),
+    ).toEqual(["画面", "付箋", "直した"]);
+    expect(
+      within(table)
+        .getAllByRole("rowheader")
+        .map((c) => c.textContent),
+    ).toEqual(["/register", "/"]);
+    expect(within(table).getByText("1/3")).toBeInTheDocument();
+    expect(within(table).queryByRole("group", { name: "並べ方" })).not.toBeInTheDocument();
+
+    expect(screen.getByText(/送らずに止まっている書きかけが1件/)).toBeInTheDocument();
+    expect(screen.getByText(/ウィジェットを入れている作品だけに出ます/)).toBeInTheDocument();
+    // 付箋の場所とタイミングは出さない
+    expect(screen.queryByText("付箋が貼られた場所")).not.toBeInTheDocument();
+    expect(screen.queryByText("付箋が貼られたタイミング")).not.toBeInTheDocument();
+  });
+
   it("行動ログを取っていない作品と、まだ記録がない作品には案内を出す", async () => {
     mockFetch({
       "GET /auth/me": loggedIn,
@@ -167,11 +244,21 @@ describe("S-08 データタブ", () => {
       }),
     });
     renderAt("/projects/ofukuro/dashboard?tab=data");
-    const note = await screen.findByText(/この作品では行動ログを取っていません/);
-    expect(within(note).getByRole("link", { name: "ウィジェットの設定" })).toHaveAttribute(
-      "href",
-      "/projects/ofukuro/widget",
-    );
+    expect(
+      await screen.findByText("この期間に届いたレビューはまだありません。"),
+    ).toBeInTheDocument();
+    // ウィジェットの設定の画面はなくしたので、そこへのリンクは出さない
+    expect(screen.queryByRole("link", { name: /ウィジェット/ })).not.toBeInTheDocument();
+  });
+});
+
+describe("画面ごとの表の行", () => {
+  it("行動ログの画面と付箋の画面をパスでまとめる", () => {
+    const rows = screenRows(insights().pages, someReviews.screens);
+    expect(rows.map((r) => [r.path, r.page?.sessions ?? null, r.pins])).toEqual([
+      ["/", 132, 1],
+      ["/register", 54, 3],
+    ]);
   });
 });
 

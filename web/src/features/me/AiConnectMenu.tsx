@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { Link } from "react-router-dom";
+import { CopyButton } from "../../components/CopyButton";
 import { relativeTime } from "../../lib/time";
 import { isLocalHost, mcpApps } from "./McpConnectSteps";
 import { useDisconnectMcp, useMcpConnections, type McpConnection } from "./useMcp";
@@ -80,7 +81,7 @@ export function AiConnectButton() {
           "fixed inset-x-4 top-16 z-30 rounded-lg border border-gray-200 bg-white p-4 shadow-lg md:absolute md:inset-x-auto md:right-0 md:top-full md:mt-2 md:w-[360px]"
         }
       >
-        <AiConnectMenu />
+        {open && <AiConnectMenu />}
       </div>
     </div>
   );
@@ -93,6 +94,8 @@ export function AiConnectMenu() {
   const [message, setMessage] = useState("");
   const url = `${window.location.origin}/api/mcp`;
   const others = mcpApps.filter((a) => !isConnected(a.name, connections));
+  // Claude Codeは手元のパソコンで動くので、このパソコンの中のURLにもつなげる
+  const claudeCode = others.find((a) => a.id === "claude")?.terminal ?? null;
 
   const connect = async (app: (typeof mcpApps)[number]) => {
     window.open(app.settingsUrl, "_blank", "noopener");
@@ -161,6 +164,23 @@ export function AiConnectMenu() {
               このURLはこのパソコンの中のものなので、AIのサイトやアプリからはつなげません。
             </p>
           )}
+        </section>
+      )}
+      {claudeCode && (
+        <section
+          className="flex flex-col gap-2 border-t border-gray-200 pt-4"
+          aria-labelledby="ai-menu-terminal"
+        >
+          <h3 id="ai-menu-terminal" className="text-sm font-bold">
+            {claudeCode.name}なら1行でつなげます
+          </h3>
+          <code className="block break-all rounded bg-ink px-3 py-2 text-sm text-white">
+            {claudeCode.command(url)}
+          </code>
+          <div>
+            <CopyButton text={claudeCode.command(url)} label="コマンドをコピー" />
+          </div>
+          <p className="text-sm">端末に貼って動かします。{claudeCode.after}</p>
         </section>
       )}
       <Link to="/mypage#mcp" className="link text-sm">

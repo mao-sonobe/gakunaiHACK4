@@ -1,6 +1,13 @@
-import { useState } from "react";
-import { Link } from "react-router-dom";
-import type { HeatmapDevice, Insights, InsightsPage, InsightsPeriod } from "../../api/types";
+import { useId, useState } from "react";
+import type {
+  HeatmapDevice,
+  Insights,
+  InsightsPage,
+  InsightsPeriod,
+  InsightsReviews,
+} from "../../api/types";
+import { screenName } from "../reviews/VoiceBoard";
+import { ReviewFlow, ReviewTiles } from "./ReviewData";
 import { useInsights } from "./useInsights";
 
 const periods: { id: InsightsPeriod; label: string }[] = [
@@ -18,10 +25,10 @@ export function formatDuration(sec: number | null): string {
   return s === 0 ? `${m}分` : `${m}分${s}秒`;
 }
 
-const percent = (r: number) => `${Math.round(r * 100)}%`;
+export const percent = (r: number) => `${Math.round(r * 100)}%`;
 
 /** "2026-12-16" → 「12月16日」 */
-const shortDate = (d: string) => {
+export const shortDate = (d: string) => {
   const [, m, day] = d.split("-");
   return `${Number(m)}月${Number(day)}日`;
 };
@@ -73,65 +80,87 @@ export function DataTab({ slug }: { slug: string }) {
           使われ方を読み込めませんでした。時間をおいて開き直してください。
         </p>
       ) : (
-        <Body slug={slug} data={data} onPickPath={setPath} device={device} onDevice={setDevice} />
+        <Body data={data} onPickPath={setPath} device={device} onDevice={setDevice} />
       )}
     </section>
   );
 }
 
+/**
+ * 上から、数字のカード、画面ごとの表、作品の中での動き（ウィジェットがあるときだけ）、レビューの流れ。
+ * 画面ごとの表は、付箋の数はどの作品でも、セッションや離脱率はウィジェットがあるときだけ出す
+ */
 function Body({
-  slug,
   data,
   onPickPath,
   device,
   onDevice,
 }: {
-  slug: string;
   data: Insights;
   onPickPath: (p: string) => void;
   device: HeatmapDevice;
   onDevice: (d: HeatmapDevice) => void;
 }) {
-  if (!data.tracking_enabled && data.sessions === 0) {
-    return (
-      <p className="note">
-        この作品では行動ログを取っていません。
-        <Link to={`/projects/${slug}/widget`} className="link">
-          ウィジェットの設定
-        </Link>
-        で、行動ログを取るようにできます。
-      </p>
-    );
-  }
-  if (data.sessions === 0) {
-    return (
-      <p className="note">
-        この期間の記録はまだありません。作品にウィジェットを入れると、使った人がどの画面をどれくらい見たかが分かります。
-        <Link to="/guide/widget" className="link">
-          ウィジェットの入れ方
-        </Link>
-      </p>
-    );
+  const r = data.reviews;
+  const hasBehavior = data.sessions > 0;
+  if (!hasBehavior && r.submitted === 0 && r.flow.started === 0) {
+    return <p className="note">この期間に届いたレビューはまだありません。</p>;
   }
 
   return (
     <>
-      {!data.tracking_enabled && (
-        <p className="note">いまは行動ログを止めています。止める前の記録だけを出しています。</p>
-      )}
       {data.truncated && (
         <p className="note">記録が多いので、新しいものから一部だけを数えています。</p>
       )}
-      <Tiles data={data} />
-      <Daily daily={data.daily} />
-      <PagesTable pages={data.pages} onPickPath={onPickPath} />
+      <ReviewTiles data={r} />
+      <PagesTable
+        pages={data.pages}
+        screens={r.screens}
+        hasBehavior={hasBehavior}
+        onPickPath={onPickPath}
+      />
+      <section aria-labelledby="behavior-heading" className="flex flex-col gap-8">
+        <h3 id="behavior-heading" className="text-lg font-black">
+          作品の中での動き
+        </h3>
+        {hasBehavior ? (
+          <>
+            {!data.tracking_enabled && (
+              <p className="note">
+                いまは行動ログを止めています。止める前の記録だけを出しています。
+              </p>
+            )}
+            <Tiles data={data} />
+            <Daily
+              title="日ごとのセッション"
+              unit="セッション"
+              items={data.daily.map((x) => ({ date: x.date, n: x.sessions }))}
+            />
+            <div className="grid gap-8 lg:grid-cols-2">
+              <Funnel funnel={data.funnel} />
+              <DeadClicks items={data.dead_clicks} />
+            </div>
+            <Heatmap data={data} device={device} onDevice={onDevice} onPickPath={onPickPath} />
+            <p className="text-sm text-gray-600">
+              数は、作品に入れたウィジェットで、使った人が同意したときだけ集めています。だれが使ったかは記録しません。
+            </p>
+          </>
+        ) : (
+          <p className="note">
+            どの画面をどれくらい見たか、どこで閉じられたか、エラーが出たかは、ウィジェットを入れている作品だけに出ます。
+          </p>
+        )}
+      </section>
       <div className="grid gap-8 lg:grid-cols-2">
-        <Funnel funnel={data.funnel} />
-        <DeadClicks items={data.dead_clicks} />
+        <ReviewFlow data={r} />
+        <Daily
+          title="日ごとに届いたレビュー"
+          unit="件"
+          items={r.daily.map((x) => ({ date: x.date, n: x.reviews }))}
+        />
       </div>
-      <Heatmap data={data} device={device} onDevice={onDevice} onPickPath={onPickPath} />
       <p className="text-sm text-gray-600">
-        数は、作品に入れたウィジェットで、使った人が同意したときだけ集めています。だれが使ったかは記録しません。レビューを書いた人が見た画面は、レビューのタブのレビューごとに出ます。
+        付箋とレビューの数は、届いたレビューから数えています。まだ読めないレビューも数に入れますが、文や書いた人はここには出しません。
       </p>
     </>
   );
@@ -167,15 +196,24 @@ function Tiles({ data }: { data: Insights }) {
   );
 }
 
-/** 日ごとのセッション数。1つの色の棒で、押さえると日付と数が出る。読み上げには表を使う */
-function Daily({ daily }: { daily: Insights["daily"] }) {
+/** 日ごとの数。1つの色の棒で、押さえると日付と数が出る。読み上げには表を使う */
+export function Daily({
+  title,
+  unit,
+  items: daily,
+}: {
+  title: string;
+  unit: string;
+  items: { date: string; n: number }[];
+}) {
+  const id = useId();
   if (daily.length === 0) return null;
-  const max = Math.max(1, ...daily.map((d) => d.sessions));
+  const max = Math.max(1, ...daily.map((d) => d.n));
   const labels = new Set([0, Math.floor((daily.length - 1) / 2), daily.length - 1]);
   return (
-    <section aria-labelledby="daily-heading" className="flex flex-col gap-3">
-      <h3 id="daily-heading" className="font-bold">
-        日ごとのセッション
+    <section aria-labelledby={id} className="flex flex-col gap-3">
+      <h3 id={id} className="font-bold">
+        {title}
       </h3>
       <div className="card p-4" aria-hidden="true">
         <div className="flex items-end justify-between gap-3">
@@ -185,14 +223,14 @@ function Daily({ daily }: { daily: Insights["daily"] }) {
           {daily.map((d) => (
             <div
               key={d.date}
-              title={`${shortDate(d.date)}：${d.sessions}セッション`}
+              title={`${shortDate(d.date)}：${d.n}${unit}`}
               className="group relative flex h-full flex-1 items-end"
             >
               <div
                 className="w-full rounded-t-[4px] bg-brand group-hover:bg-brand-dark"
                 style={{
-                  height: `${(d.sessions / max) * 100}%`,
-                  minHeight: d.sessions > 0 ? 2 : 0,
+                  height: `${(d.n / max) * 100}%`,
+                  minHeight: d.n > 0 ? 2 : 0,
                 }}
               />
             </div>
@@ -207,18 +245,18 @@ function Daily({ daily }: { daily: Insights["daily"] }) {
         </div>
       </div>
       <table className="sr-only">
-        <caption>日ごとのセッション</caption>
+        <caption>{title}</caption>
         <thead>
           <tr>
             <th scope="col">日付</th>
-            <th scope="col">セッション</th>
+            <th scope="col">{unit}</th>
           </tr>
         </thead>
         <tbody>
           {daily.map((d) => (
             <tr key={d.date}>
               <td>{shortDate(d.date)}</td>
-              <td>{d.sessions}</td>
+              <td>{d.n}</td>
             </tr>
           ))}
         </tbody>
@@ -227,101 +265,164 @@ function Daily({ daily }: { daily: Insights["daily"] }) {
   );
 }
 
-type SortKey = "sessions" | "exit_rate";
+type SortKey = "sessions" | "pins" | "exit_rate";
 
+interface ScreenRow {
+  path: string;
+  page: InsightsPage | null;
+  pins: number;
+  fixed: number;
+}
+
+/** 行動ログの画面と、付箋の画面を、パスでまとめて1つの表にする */
+export function screenRows(
+  pages: InsightsPage[],
+  screens: InsightsReviews["screens"],
+): ScreenRow[] {
+  const rows = new Map<string, ScreenRow>();
+  for (const p of pages) rows.set(p.path, { path: p.path, page: p, pins: 0, fixed: 0 });
+  for (const s of screens) {
+    const row = rows.get(s.path) ?? { path: s.path, page: null, pins: 0, fixed: 0 };
+    rows.set(s.path, { ...row, pins: s.pins, fixed: s.fixed });
+  }
+  return [...rows.values()];
+}
+
+/** 画面ごとの表。データタブでいちばん大事な表なので、数字のカードのすぐ下に置く */
 function PagesTable({
   pages,
+  screens,
+  hasBehavior,
   onPickPath,
 }: {
   pages: InsightsPage[];
+  screens: InsightsReviews["screens"];
+  hasBehavior: boolean;
   onPickPath: (p: string) => void;
 }) {
-  const [sort, setSort] = useState<SortKey>("sessions");
-  const rows = [...pages].sort((a, b) =>
-    sort === "exit_rate" ? b.exit_rate - a.exit_rate || b.sessions - a.sessions : 0,
-  );
+  const [sort, setSort] = useState<SortKey>(hasBehavior ? "sessions" : "pins");
+  const rows = screenRows(hasBehavior ? pages : [], screens);
+  const key = !hasBehavior ? "pins" : sort;
+  rows.sort((a, b) => {
+    const s = (r: ScreenRow) => r.page?.sessions ?? 0;
+    const e = (r: ScreenRow) => r.page?.exit_rate ?? -1;
+    if (key === "pins") return b.pins - a.pins || s(b) - s(a);
+    if (key === "exit_rate") return e(b) - e(a) || s(b) - s(a);
+    return s(b) - s(a) || b.pins - a.pins;
+  });
+  if (rows.length === 0) return null;
+  const sorts: { id: SortKey; label: string }[] = hasBehavior
+    ? [
+        { id: "sessions", label: "よく見られた順" },
+        { id: "exit_rate", label: "離脱率の高い順" },
+        { id: "pins", label: "付箋の多い順" },
+      ]
+    : [];
+  const num = "px-4 py-2 text-right tabular-nums";
+  const head = "px-4 py-2 text-right font-bold";
   return (
     <section aria-labelledby="pages-heading" className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h3 id="pages-heading" className="font-bold">
           画面ごと
         </h3>
-        <div role="group" aria-label="並べ方" className="flex gap-2">
-          <button
-            type="button"
-            aria-pressed={sort === "sessions"}
-            onClick={() => setSort("sessions")}
-            className={`btn min-h-11 px-3 text-sm ${sort === "sessions" ? "btn-ink" : "btn-outline"}`}
-          >
-            よく見られた順
-          </button>
-          <button
-            type="button"
-            aria-pressed={sort === "exit_rate"}
-            onClick={() => setSort("exit_rate")}
-            className={`btn min-h-11 px-3 text-sm ${sort === "exit_rate" ? "btn-ink" : "btn-outline"}`}
-          >
-            離脱率の高い順
-          </button>
-        </div>
+        {sorts.length > 0 && (
+          <div role="group" aria-label="並べ方" className="flex flex-wrap gap-2">
+            {sorts.map((o) => (
+              <button
+                key={o.id}
+                type="button"
+                aria-pressed={sort === o.id}
+                onClick={() => setSort(o.id)}
+                className={`btn min-h-11 px-3 text-sm ${sort === o.id ? "btn-ink" : "btn-outline"}`}
+              >
+                {o.label}
+              </button>
+            ))}
+          </div>
+        )}
       </div>
       <div className="card overflow-x-auto">
-        <table className="w-full min-w-[40rem] text-sm">
+        <table className={`w-full text-sm ${hasBehavior ? "min-w-[48rem]" : "min-w-[24rem]"}`}>
           <thead className="border-b border-gray-200 text-left text-gray-600">
             <tr>
               <th scope="col" className="px-4 py-2 font-bold">
                 画面
               </th>
-              <th scope="col" className="px-4 py-2 text-right font-bold">
-                セッション
+              {hasBehavior && (
+                <>
+                  <th scope="col" className={head}>
+                    セッション
+                  </th>
+                  <th scope="col" className={head}>
+                    平均滞在
+                  </th>
+                  <th scope="col" className={head}>
+                    平均スクロール
+                  </th>
+                  <th scope="col" className={head}>
+                    離脱率
+                  </th>
+                  <th scope="col" className={head}>
+                    エラー
+                  </th>
+                </>
+              )}
+              <th scope="col" className={head}>
+                付箋
               </th>
-              <th scope="col" className="px-4 py-2 text-right font-bold">
-                平均滞在
-              </th>
-              <th scope="col" className="px-4 py-2 text-right font-bold">
-                平均スクロール
-              </th>
-              <th scope="col" className="px-4 py-2 text-right font-bold">
-                離脱率
-              </th>
-              <th scope="col" className="px-4 py-2 text-right font-bold">
-                エラー
+              <th scope="col" className={head}>
+                直した
               </th>
             </tr>
           </thead>
           <tbody>
-            {rows.map((p) => (
-              <tr key={p.path} className="border-b border-gray-100 last:border-0">
+            {rows.map((r) => (
+              <tr key={r.path} className="border-b border-gray-100 last:border-0">
                 <th scope="row" className="px-4 py-2 text-left font-medium">
-                  <button
-                    type="button"
-                    onClick={() => onPickPath(p.path)}
-                    className="link min-h-11 break-all text-left font-mono text-xs"
-                  >
-                    {p.path}
-                    <span className="sr-only">のヒートマップを見る</span>
-                  </button>
+                  {hasBehavior && r.page ? (
+                    <button
+                      type="button"
+                      onClick={() => onPickPath(r.path)}
+                      className="link min-h-11 break-all text-left font-mono text-xs"
+                    >
+                      {r.path}
+                      <span className="sr-only">のヒートマップを見る</span>
+                    </button>
+                  ) : (
+                    <span className="inline-flex min-h-11 items-center break-all font-mono text-xs">
+                      {r.path === "" ? screenName(r.path) : r.path}
+                    </span>
+                  )}
                 </th>
-                <td className="px-4 py-2 text-right tabular-nums">{p.sessions}</td>
-                <td className="px-4 py-2 text-right tabular-nums">
-                  {formatDuration(p.avg_duration_sec)}
-                </td>
-                <td className="px-4 py-2 text-right tabular-nums">
-                  {p.avg_scroll_depth === null ? "—" : `${p.avg_scroll_depth}%`}
-                </td>
-                <td className="px-4 py-2 text-right tabular-nums">{percent(p.exit_rate)}</td>
-                <td
-                  className={`px-4 py-2 text-right tabular-nums ${p.errors > 0 ? "font-bold text-danger" : ""}`}
-                >
-                  {p.errors}
-                </td>
+                {hasBehavior && (
+                  <>
+                    <td className={num}>{r.page ? r.page.sessions : "—"}</td>
+                    <td className={num}>
+                      {r.page ? formatDuration(r.page.avg_duration_sec) : "—"}
+                    </td>
+                    <td className={num}>
+                      {r.page?.avg_scroll_depth == null ? "—" : `${r.page.avg_scroll_depth}%`}
+                    </td>
+                    <td className={num}>{r.page ? percent(r.page.exit_rate) : "—"}</td>
+                    <td
+                      className={`${num} ${r.page && r.page.errors > 0 ? "font-bold text-danger" : ""}`}
+                    >
+                      {r.page ? r.page.errors : "—"}
+                    </td>
+                  </>
+                )}
+                <td className={`${num} ${r.pins > 0 ? "font-bold" : ""}`}>{r.pins}</td>
+                <td className={num}>{r.pins > 0 ? `${r.fixed}/${r.pins}` : "—"}</td>
               </tr>
             ))}
           </tbody>
         </table>
       </div>
       <p className="text-hint text-gray-600">
-        離脱率は、その画面を最後に作品を閉じた割合です。画面の名前を押すと、下のヒートマップがその画面になります。
+        {hasBehavior
+          ? "離脱率は、その画面を最後に作品を閉じた割合です。付箋は、その画面に貼られた付箋の枚数です。画面の名前を押すと、下のヒートマップがその画面になります。"
+          : "その画面に貼られた付箋の枚数と、そのうち直した枚数です。付箋が多い画面ほど、使った人が引っかかっています。"}
       </p>
     </section>
   );

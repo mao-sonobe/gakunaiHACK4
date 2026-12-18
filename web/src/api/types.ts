@@ -91,6 +91,8 @@ export interface ReviewPin {
   viewport_h: number;
   scroll_x?: number;
   scroll_y?: number;
+  /** 作者が「直した」の印を付けた付箋。作者に返すときだけ入る */
+  fixed?: boolean;
 }
 
 /** 作者が読めるレビュー */
@@ -291,17 +293,6 @@ export interface AppNotification {
   created_at: string;
 }
 
-/** S-07 ウィジェットの設定（GET /projects/{slug}/widget） */
-export interface WidgetSettings {
-  widget_key: string;
-  embed_code: string;
-  connected: boolean;
-  connected_at: string | null;
-  last_received_at: string | null;
-  origins: string[];
-  tracking_enabled: boolean;
-}
-
 /** POST /projects/{slug}/review-sessions の返事 */
 export interface ReviewSession {
   review_id: string;
@@ -345,6 +336,20 @@ export interface Insights {
     /** [x, y, 回数] */
     cells: [number, number, number][];
   } | null;
+  /** レビューと付箋から数えたもの。ウィジェットがなくても返る（docs/10_analytics.md の2.1と6.1） */
+  reviews: InsightsReviews;
+}
+
+export interface InsightsReviews {
+  submitted: number;
+  drafts: number;
+  devices: { pc: number; mobile: number; tablet: number; unknown: number };
+  pins: number;
+  fixed_pins: number;
+  median_duration_sec: number | null;
+  flow: { started: number; with_pins: number; sent: number };
+  daily: { date: string; reviews: number }[];
+  screens: { path: string; pins: number; reviewers: number; fixed: number }[];
 }
 
 // 運営（docs/04_api.md の /admin/*）

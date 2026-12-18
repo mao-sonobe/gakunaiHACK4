@@ -40,6 +40,16 @@ final class FeedbackController
         return Response::data($this->feedback->setAuthorStatus((int)$request->param('id'), $this->auth->requireCurrentUser(), $request->json()));
     }
 
+    public function addPinFixed(Request $request): Response
+    {
+        return Response::data($this->feedback->setPinFixed((int)$request->param('id'), $this->auth->requireCurrentUser(), true));
+    }
+
+    public function removePinFixed(Request $request): Response
+    {
+        return Response::data($this->feedback->setPinFixed((int)$request->param('id'), $this->auth->requireCurrentUser(), false));
+    }
+
     public function myReviews(Request $request): Response
     {
         $out = $this->feedback->myReviews($this->auth->requireCurrentUser());

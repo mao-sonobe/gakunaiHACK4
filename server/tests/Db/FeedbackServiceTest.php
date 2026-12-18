@@ -118,4 +118,22 @@ final class FeedbackServiceTest extends ReviewTestCase
             self::assertSame(404, $e->status);
         }
     }
+
+    public function test付箋ごとに直したの印を付け外しできる(): void
+    {
+        [$author, $ids] = $this->setUpReviews();
+        $this->pin($ids[0]);
+        $pinId = (int)$this->pdo->query("SELECT id FROM review_pins WHERE review_id = {$ids[0]}")->fetchColumn();
+        self::assertTrue($this->feedback()->setPinFixed($pinId, $author, true)['fixed']);
+        $pins = fn () => array_values(array_filter($this->service()->listForProject('a', $author)['data'], static fn ($r) => $r['id'] === (string)$ids[0]))[0]['pins'];
+        self::assertTrue($pins()[0]['fixed']);
+        $this->feedback()->setPinFixed($pinId, $author, false);
+        self::assertFalse($pins()[0]['fixed']);
+        try {
+            $this->feedback()->setPinFixed($pinId, $this->user('Stranger'), true);
+            self::fail('例外が出ませんでした');
+        } catch (HttpException $e) {
+            self::assertSame(404, $e->status);
+        }
+    }
 }

@@ -5,7 +5,7 @@ import { usePendingInvites, useTeam } from "../../features/me/useTeam";
 
 /**
  * S-06b チームの仲間を招待（作品の登録のすぐあと、docs/05_screens.md）。
- * 招待の仕組みはマイページの「チーム」と同じ。次へもあとで招待するも、S-07 ウィジェットの設定へ進む
+ * 招待の仕組みはマイページの「チーム」と同じ。次へもあとで招待するも、作品のページ（S-02）へ進む
  */
 export function TeamInvitePage() {
   const { slug = "" } = useParams();
@@ -14,7 +14,7 @@ export function TeamInvitePage() {
   const pending = usePendingInvites(slug, isOwner);
   // この画面で送った人。取り消しはマイページの「チーム」で行う
   const [sent, setSent] = useState<string[]>([]);
-  const next = `/projects/${slug}/widget`;
+  const next = `/projects/${slug}`;
 
   if (team.isPending) return <Frame>読み込んでいます</Frame>;
   if (team.error || !team.data) {
