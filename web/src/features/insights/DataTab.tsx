@@ -1,5 +1,4 @@
 import { useState } from "react";
-import { Link } from "react-router-dom";
 import type { HeatmapDevice, Insights, InsightsPage, InsightsPeriod } from "../../api/types";
 import { useInsights } from "./useInsights";
 
@@ -73,45 +72,28 @@ export function DataTab({ slug }: { slug: string }) {
           使われ方を読み込めませんでした。時間をおいて開き直してください。
         </p>
       ) : (
-        <Body slug={slug} data={data} onPickPath={setPath} device={device} onDevice={setDevice} />
+        <Body data={data} onPickPath={setPath} device={device} onDevice={setDevice} />
       )}
     </section>
   );
 }
 
 function Body({
-  slug,
   data,
   onPickPath,
   device,
   onDevice,
 }: {
-  slug: string;
   data: Insights;
   onPickPath: (p: string) => void;
   device: HeatmapDevice;
   onDevice: (d: HeatmapDevice) => void;
 }) {
   if (!data.tracking_enabled && data.sessions === 0) {
-    return (
-      <p className="note">
-        この作品では行動ログを取っていません。
-        <Link to={`/projects/${slug}/widget`} className="link">
-          ウィジェットの設定
-        </Link>
-        で、行動ログを取るようにできます。
-      </p>
-    );
+    return <p className="note">この作品では行動ログを取っていません。</p>;
   }
   if (data.sessions === 0) {
-    return (
-      <p className="note">
-        この期間の記録はまだありません。作品にウィジェットを入れると、使った人がどの画面をどれくらい見たかが分かります。
-        <Link to="/guide/widget" className="link">
-          ウィジェットの入れ方
-        </Link>
-      </p>
-    );
+    return <p className="note">この期間の記録はまだありません。</p>;
   }
 
   return (

@@ -167,11 +167,9 @@ describe("S-08 データタブ", () => {
       }),
     });
     renderAt("/projects/ofukuro/dashboard?tab=data");
-    const note = await screen.findByText(/この作品では行動ログを取っていません/);
-    expect(within(note).getByRole("link", { name: "ウィジェットの設定" })).toHaveAttribute(
-      "href",
-      "/projects/ofukuro/widget",
-    );
+    expect(await screen.findByText("この作品では行動ログを取っていません。")).toBeInTheDocument();
+    // ウィジェットの設定の画面はなくしたので、そこへのリンクは出さない
+    expect(screen.queryByRole("link", { name: /ウィジェット/ })).not.toBeInTheDocument();
   });
 });
 
