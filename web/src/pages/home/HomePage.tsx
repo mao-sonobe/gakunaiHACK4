@@ -108,7 +108,8 @@ export function HomePage() {
 
 /**
  * 右下に固定した＋ボタン。押すと作品の登録（S-06）へ。
- * おまかせで選ぶの半分の画面（z-40）が開いている間は、その下に隠れる
+ * 開いた窓やメニューの上に出ないよう、重なりはいちばん下（z-10）にする。
+ * ヘッダーのメニューと通知（z-20）、AIとつなぐ窓（z-30）、おまかせで選ぶの半分の画面（z-40）の下に隠れる
  */
 function AddProjectButton() {
   return (
@@ -119,7 +120,7 @@ function AddProjectButton() {
         to="/projects/new"
         aria-label="作品を登録"
         title="作品を登録"
-        className="fixed bottom-[max(1.25rem,env(safe-area-inset-bottom))] right-5 z-30 flex size-14 items-center justify-center rounded-full bg-ink text-white shadow-lg hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink md:bottom-8 md:right-8"
+        className="fixed bottom-[max(1.25rem,env(safe-area-inset-bottom))] right-5 z-10 flex size-14 items-center justify-center rounded-full bg-ink text-white shadow-lg hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink md:bottom-8 md:right-8"
       >
         <Icon name="plus" size={26} />
       </Link>
