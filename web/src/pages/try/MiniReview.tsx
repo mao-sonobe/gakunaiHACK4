@@ -12,6 +12,7 @@ import { openMiniWindow } from "../../features/overlay/miniWindow";
 import { useOverlayPins } from "../../features/overlay/useOverlayPins";
 import { useWorkTab, type Frame } from "../../features/overlay/useWorkTab";
 import { PIN_DRAG_TYPE, PinList } from "../../features/reviews/PinList";
+import { pinRatio } from "../../features/reviews/PinPlace";
 import { StickyComposer } from "../../features/reviews/StickyComposer";
 import { formMessage } from "../../lib/errors";
 import { SendMark, sendClass } from "./TryPage";
@@ -280,6 +281,7 @@ function MiniWindow({ win, review, work, blocked, onFinish }: MiniWindowProps) {
           shot: frame.shot ?? null,
         });
         setReset((r) => r + 1);
+        setDraft(null);
       } catch {
         // エラーは付箋の下に出す
       } finally {
@@ -360,9 +362,25 @@ function MiniWindow({ win, review, work, blocked, onFinish }: MiniWindowProps) {
                 e.preventDefault();
                 void moveHere(id, e.clientX, e.clientY);
               }}
-              className="overflow-hidden rounded border border-gray-200"
+              className="relative overflow-hidden rounded border border-gray-200"
             >
               <video ref={video} autoPlay muted playsInline className="block w-full" />
+              {/* 貼った付箋の印を、貼った場所に残す */}
+              {pins.map((pin, i) => {
+                const at = pinRatio(pin);
+                return (
+                  at && (
+                    <span
+                      key={pin.id}
+                      aria-hidden="true"
+                      className="pointer-events-none absolute -translate-x-1/2 -translate-y-full"
+                      style={{ left: `${at.x * 100}%`, top: `${at.y * 100}%` }}
+                    >
+                      <PlaceMark n={i + 1} size={30} />
+                    </span>
+                  )
+                );
+              })}
             </div>
           )
         ) : (
@@ -406,7 +424,7 @@ function MiniWindow({ win, review, work, blocked, onFinish }: MiniWindowProps) {
             placeable={!!tab.stream && !spot}
           />
         )}
-        {
+        {draft && (
           <StickyComposer
             key={`${pins.length}-${reset}`}
             className="self-center"
@@ -428,12 +446,24 @@ function MiniWindow({ win, review, work, blocked, onFinish }: MiniWindowProps) {
               setDraft(null);
             }}
           />
-        }
+        )}
 
         {(tab.error || add.data === false) && (
           <p role="status" className="text-hint text-gray-600">
             {add.data === false ? "付箋は貼れましたが、写真は送れませんでした" : tab.error}
           </p>
+        )}
+        {!draft && (
+          // 付箋の下の＋で、付箋を足す。書いたら、つまんで作品の画面に落とすと貼れる
+          <button
+            type="button"
+            aria-label="付箋を書く"
+            title="付箋を足す"
+            onClick={() => setDraft({ spot: null })}
+            className="flex h-11 items-center justify-center rounded-md border-2 border-dashed border-note text-ink hover:bg-note-light"
+          >
+            <Icon name="plus" size={20} />
+          </button>
         )}
 
         <div
