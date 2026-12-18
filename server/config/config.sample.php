@@ -106,6 +106,8 @@ return [
         'session_lifetime_sec' => 14 * 24 * 3600,
         'invite_valid_days' => 7,
         'invites_per_day' => 20,
+        // 1作品のメンバーの上限。招待中（まだ受けていない、期限内）も数える（docs/08_business_rules.mdの3.1）
+        'max_members' => 6,
         // GitHubの取り直しは、1つの作品で300秒に1回まで（GitHub APIの回数は全員で共有している）
         'repo_sync_max' => 1,
         'repo_sync_window_sec' => 300,

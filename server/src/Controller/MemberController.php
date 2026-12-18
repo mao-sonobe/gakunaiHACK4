@@ -20,6 +20,28 @@ final class MemberController
         return Response::data($this->members->invite($request->param('slug'), $this->auth->requireCurrentUser(), $request->json()), 201);
     }
 
+    public function pending(Request $request): Response
+    {
+        return Response::data($this->members->pending($request->param('slug'), $this->auth->requireCurrentUser()));
+    }
+
+    public function cancel(Request $request): Response
+    {
+        $this->members->cancel($request->param('slug'), $this->auth->requireCurrentUser(), (int)$request->param('id'));
+        return Response::noContent();
+    }
+
+    public function preview(Request $request): Response
+    {
+        return Response::data($this->members->preview($request->param('token'), $this->auth->currentUser()));
+    }
+
+    public function leave(Request $request): Response
+    {
+        $this->members->leave($request->param('slug'), $this->auth->requireCurrentUser());
+        return Response::noContent();
+    }
+
     public function accept(Request $request): Response
     {
         return Response::data($this->members->accept($request->param('token'), $this->auth->requireCurrentUser()));

@@ -13,10 +13,62 @@ final class InviteRepository
     {
     }
 
-    public function create(int $projectId, string $email, string $tokenHash, int $invitedBy, string $expiresAt): void
+    /**
+     * 招待を作る。同じメールアドレスへの招待中のものは消してから作る（前のURLは使えなくなる）。
+     * メンバーと、まだ受けていない期限内の招待を合わせて$maxSeatsに達していたら、作らずにnullを返す。
+     * 作品の行を押さえてから数えるので、同時に招待しても上限を超えない（docs/08_business_rules.mdの3.1）
+     */
+    public function createWithinLimit(int $projectId, string $email, string $tokenHash, int $invitedBy, string $expiresAt, string $now, int $maxSeats): ?int
     {
-        $this->pdo->prepare('INSERT INTO project_invites (project_id, email, token_hash, invited_by, expires_at) VALUES (?, ?, ?, ?, ?)')
-            ->execute([$projectId, $email, $tokenHash, $invitedBy, $expiresAt]);
+        $this->pdo->beginTransaction();
+        try {
+            $this->pdo->prepare('SELECT id FROM projects WHERE id = ? FOR UPDATE')->execute([$projectId]);
+            $this->pdo->prepare('DELETE FROM project_invites WHERE project_id = ? AND email = ? AND accepted_at IS NULL')
+                ->execute([$projectId, $email]);
+            $st = $this->pdo->prepare('SELECT (SELECT COUNT(*) FROM project_members WHERE project_id = ?)
+                + (SELECT COUNT(*) FROM project_invites WHERE project_id = ? AND accepted_at IS NULL AND expires_at > ?)');
+            $st->execute([$projectId, $projectId, $now]);
+            if ((int)$st->fetchColumn() >= $maxSeats) {
+                $this->pdo->rollBack();
+                return null;
+            }
+            $this->pdo->prepare('INSERT INTO project_invites (project_id, email, token_hash, invited_by, expires_at) VALUES (?, ?, ?, ?, ?)')
+                ->execute([$projectId, $email, $tokenHash, $invitedBy, $expiresAt]);
+            $id = (int)$this->pdo->lastInsertId();
+            $this->pdo->commit();
+            return $id;
+        } catch (\Throwable $e) {
+            $this->pdo->rollBack();
+            throw $e;
+        }
+    }
+
+    /** まだ受けていない期限内の招待。古い順 @return list<array<string, mixed>> */
+    public function pending(int $projectId, string $now): array
+    {
+        $st = $this->pdo->prepare('SELECT i.id, i.email, i.expires_at, i.invited_by, u.display_name AS invited_by_name
+            FROM project_invites i LEFT JOIN users u ON u.id = i.invited_by
+            WHERE i.project_id = ? AND i.accepted_at IS NULL AND i.expires_at > ? ORDER BY i.id');
+        $st->execute([$projectId, $now]);
+        return $st->fetchAll();
+    }
+
+    /** まだ受けていない招待を消す。この作品の招待でなければfalse */
+    public function deletePending(int $projectId, int $inviteId): bool
+    {
+        $st = $this->pdo->prepare('DELETE FROM project_invites WHERE id = ? AND project_id = ? AND accepted_at IS NULL');
+        $st->execute([$inviteId, $projectId]);
+        return $st->rowCount() === 1;
+    }
+
+    /** 状態にかかわらず、トークンの招待と作品、招待した人の表示名。作品が削除されていればnull @return array<string, mixed>|null */
+    public function findWithProject(string $tokenHash): ?array
+    {
+        $st = $this->pdo->prepare('SELECT i.id, i.email, i.expires_at, i.accepted_at, p.slug, p.title, u.display_name AS invited_by_name
+            FROM project_invites i JOIN projects p ON p.id = i.project_id LEFT JOIN users u ON u.id = i.invited_by
+            WHERE i.token_hash = ? AND p.deleted_at IS NULL');
+        $st->execute([$tokenHash]);
+        return $st->fetch() ?: null;
     }
 
     /** 使われておらず期限内で、作品が削除されていない招待 @return array<string, mixed>|null */

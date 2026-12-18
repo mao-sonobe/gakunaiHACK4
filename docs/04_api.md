@@ -186,7 +186,7 @@ S-05の画面が使う形です。
   "review_count": 4,
   "last_activity_at": "2026-12-10T05:00:00.000Z",
   "widget_connected": true,
-  "members": [{ "id": "3", "display_name": "まお" }]
+  "members": [{ "id": "3", "display_name": "まお", "role": "owner" }]
 }
 ```
 
@@ -258,7 +258,7 @@ S-05の画面が使う形です。
 
 `POST /invites/{token}/accept`：成功は200で`{ "slug": "ofukuro-no-aji" }`。画面はS-08へ進む。
 
-`GET /projects/{slug}`の`members`には、`role`（`owner`、`member`）も入れる。
+`GET /projects`と`GET /projects/{slug}`の`members`には、`role`（`owner`、`member`）も入れる。ownerが先に並ぶ。
 
 ```json
 "members": [{ "id": "3", "display_name": "まお", "role": "owner" }]
