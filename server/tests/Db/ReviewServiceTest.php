@@ -11,6 +11,7 @@ final class ReviewServiceTest extends ReviewTestCase
 {
     public function test全解放方式は1件書けば今後の分も全部読める(): void
     {
+        $this->mode('all_after_one');
         $author = $this->user('Author');
         $a = $this->project('a', [$author]);
         $b = $this->project('b', [$this->user('B')]);

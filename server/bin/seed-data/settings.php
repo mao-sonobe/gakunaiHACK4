@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 // settingsの初期値（docs/03_database.mdの3.19）
 return [
-    'unlock.mode' => 'all_after_one',
+    'unlock.mode' => 'one_for_one',
     'unlock.exempt_roles' => ['admin'],
     'unlock.alumni_counts' => true,
     'review.edit_hours' => 24,

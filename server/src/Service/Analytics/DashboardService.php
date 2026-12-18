@@ -108,7 +108,7 @@ final class DashboardService
                 'helpful' => $helpful + ['rate' => self::rate($helpful['helpful'], $helpful['unlocked'])],
             ],
             'post_unlock' => [
-                'mode' => (string)$this->settings->get('unlock.mode', 'all_after_one'),
+                'mode' => (string)$this->settings->get('unlock.mode', 'one_for_one'),
                 'teams' => count($postUnlock['teams']),
                 'total' => $postUnlock['total'],
                 'settled' => $postUnlock['settled'],

@@ -100,6 +100,49 @@ final class AdminManageServiceTest extends ReviewTestCase
         self::assertSame(1, $this->audits());
     }
 
+    public function test1対1方式に切り替えても読めていたレビューは読めたまま(): void
+    {
+        $admin = $this->user('Admin', 'admin');
+        $this->mode('all_after_one');
+        $author = $this->user('Author');
+        $a = $this->project('a', [$author]);
+        $b = $this->project('b', [$this->user('B')]);
+        $r1 = $this->review($a, $this->user('R1'));
+        $r2 = $this->review($a, $this->user('R2'));
+        $this->review($b, $author);
+        // 読むときの保存がまだ済んでいない前のデータを再現する
+        $this->pdo->exec('DELETE FROM review_unlocks');
+        self::assertSame([$r1, $r2], $this->readable($a, $author));
+
+        $this->manage()->updateSettings($admin, ['unlock.mode' => 'one_for_one']);
+        self::assertSame([$r1, $r2], $this->readable($a, $author));
+        // 全解放方式で得たクレジットは1対1方式ではまだ使っていない扱いなので、次に届いた1件はすぐ読める
+        $r3 = $this->review($a, $this->user('R3'));
+        self::assertSame([$r1, $r2, $r3], $this->readable($a, $author));
+        // そのあとは、1件書くごとに1件読める
+        $r4 = $this->review($a, $this->user('R4'));
+        self::assertSame([$r1, $r2, $r3], $this->readable($a, $author));
+        $this->review($this->project('c', [$this->user('C')]), $author);
+        self::assertSame([$r1, $r2, $r3, $r4], $this->readable($a, $author));
+    }
+
+    public function testマイグレーションで1対1方式にしても読めていたレビューは読めたまま(): void
+    {
+        $this->mode('all_after_one');
+        $author = $this->user('Author');
+        $a = $this->project('a', [$author]);
+        $b = $this->project('b', [$this->user('B')]);
+        $r1 = $this->review($a, $this->user('R1'));
+        $this->review($b, $author);
+        $this->pdo->exec('DELETE FROM review_unlocks');
+
+        $this->pdo->exec((string)file_get_contents(__DIR__ . '/../../migrations/0018_unlock_one_for_one.sql'));
+        self::assertSame('"one_for_one"', $this->pdo->query("SELECT value FROM settings WHERE `key` = 'unlock.mode'")->fetchColumn());
+        self::assertSame([$r1], $this->readable($a, $author));
+        // 作品bにはクレジットがないので、届いていたレビューは解放しない
+        self::assertSame(1, (int)$this->pdo->query('SELECT COUNT(*) FROM review_unlocks')->fetchColumn());
+    }
+
     public function test作品を消してもレビューは残る(): void
     {
         $admin = $this->user('Admin', 'admin');
