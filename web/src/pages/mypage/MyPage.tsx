@@ -6,6 +6,7 @@ import { usePickTo } from "../../features/home/PickSheet";
 import { useMyReviews, useMyUnlockStatus } from "../../features/me/useMe";
 import { authorStatusLabels } from "../../features/reviews/ReviewCard";
 import { relativeTime } from "../../lib/time";
+import { AffiliationSection } from "./AffiliationSection";
 import { LoginMethods } from "./LoginMethods";
 import { TeamSection } from "./TeamSection";
 
@@ -19,6 +20,7 @@ export function MyPage() {
           アカウント情報
         </Link>
       </div>
+      <AffiliationSection />
       <MyProjects />
       <MyReviews />
       <LoginMethods />

@@ -56,6 +56,8 @@ erDiagram
 | | `user_tags` | ユーザーの得意な技術 |
 | | `user_identities` | GoogleとGitHubのアカウントとのつながり（[09_security_privacy.md](09_security_privacy.md)の2.1） |
 | | `email_verifications` | メール確認のトークン（メールの確認を作るときのマイグレーションで足す） |
+| | `campus_verifications` | 学内の確認のトークン（大学のメールに送る。3.22） |
+| | `alumni_applications` | OB・OGの申請（3.22） |
 | | `password_resets` | パスワード再設定のトークン（3.21。マイグレーション0009で足した） |
 | 作品 | `projects` | 作品 |
 | | `project_members` | 作品のチームメンバー（作者） |
@@ -445,6 +447,7 @@ IPアドレスとユーザーエージェントの生の値は保存しません
 | `reminder.interval_days` | `30` | 同じ作品への通知の間隔 |
 | `project.dormant_days` | `90` | 最後の活動からこの日数なにもなければ休止中 |
 | `mcp.per_minute` | `30` | MCP（`/api/mcp`）を1人が1分に呼べる回数 |
+| `badge.popular_reviews` | `10` | 自分の作品に届いたレビューの合計がこの数以上の人のアイコンを、青く光らせる（[05_screens.md](05_screens.md)の3章） |
 | `recommend.weight_tech` | `0.5` | レビュアーの推薦で、技術の近さの重み（[10_analytics.md](10_analytics.md)の5章） |
 | `recommend.weight_few_reviews` | `0.3` | レビューの少なさの重み |
 | `recommend.weight_recency` | `0.2` | 新しさの重み |
@@ -553,3 +556,11 @@ MySQLのDDL（`CREATE TABLE`など）は1文ごとに自動でコミットされ
 - スクロールは25%刻みでしか記録しない
 - 1作品1日あたり2万件を超えたら、それ以降はサンプリング（10件に1件）する
 - 保存期間を設定で短くできるようにする
+
+### 3.22 campus_verifications / alumni_applications
+
+学内とOB・OGの確認です（[05_screens.md](05_screens.md)のS-12、S-12c、S-18）。
+
+`campus_verifications`：`id`、`user_id`、`email VARCHAR(255)`（確認のメールを送った大学のアドレス）、`token_hash CHAR(64)`（SHA-256。生のトークンはメールにだけ書く）、`expires_at`（送ってから1時間。`config.php`の`limits.campus_verify_ttl_sec`）、`verified_at`、`created_at`。`UNIQUE(token_hash)`、`KEY(user_id)`。確かめたら`users.affiliation`を`campus`にする。同じ人へ送れるのは1時間に3回まで（`limits.campus_verify_per_hour`）。大学のドメインは`config.php`の`campus_email_domains`から読み、コードやリポジトリに書かない
+
+`alumni_applications`：`id`、`user_id`、`name VARCHAR(50)`（在学中の名前）、`graduation_year SMALLINT`、`status ENUM('pending','approved','rejected')`、`reject_reason VARCHAR(300) NULL`、`reviewed_by`、`reviewed_at`、`created_at`、`updated_at`。`KEY(status, created_at)`、`KEY(user_id)`。申請中（`pending`）は1人1件まで。承認したら`users.affiliation`を`alumni`にし、`audit_logs`に残す

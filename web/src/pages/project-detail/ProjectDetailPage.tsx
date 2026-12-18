@@ -115,7 +115,13 @@ function Summary({ project: p }: { project: ProjectDetail }) {
           <>
             <span className="flex -space-x-2">
               {p.members.map((m) => (
-                <Avatar key={m.id} name={m.display_name} ring />
+                <Avatar
+                  key={m.id}
+                  name={m.display_name}
+                  ring
+                  affiliation={m.affiliation}
+                  popular={m.popular}
+                />
               ))}
             </span>
             <span>

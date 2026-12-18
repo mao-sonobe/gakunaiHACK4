@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useSearchParams } from "react-router-dom";
 import { mcpApps } from "../../features/me/McpConnectSteps";
 
 /** このサイトの中のパスだけを次の行き先にする（//evil.example のような外への移動を防ぐ） */
@@ -20,6 +20,8 @@ export function afterSignupPath(to: string): string {
  */
 export function WelcomeAiPage() {
   const [params] = useSearchParams();
+  // 登録したすぐあとの知らせ（S-04：確認のメールを送った、OB・OGを申請した）
+  const signupNotice = (useLocation().state as { signupNotice?: string } | null)?.signupNotice;
   const next = safeNext(params.get("next"));
   const [message, setMessage] = useState("");
   const url = `${window.location.origin}/api/mcp`;
@@ -36,6 +38,11 @@ export function WelcomeAiPage() {
 
   return (
     <section className="card mx-auto flex w-full max-w-md flex-col gap-6 p-6 sm:p-8">
+      {signupNotice && (
+        <p role="status" className="rounded-2xl bg-pastel-green p-4 font-bold">
+          ✓ {signupNotice}
+        </p>
+      )}
       <h1 className="text-2xl font-black">どのAIをよく使いますか</h1>
       <div role="group" aria-label="つなぐAI" className="flex flex-col gap-3">
         {mcpApps.map((a) => (

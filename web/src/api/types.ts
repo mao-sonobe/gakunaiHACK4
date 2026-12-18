@@ -15,6 +15,20 @@ export interface User {
   password_set: boolean;
   /** プロフィール画像。なければnullで、頭文字の丸を出す */
   avatar_url: string | null;
+  /** 届いたレビューが多い人（アイコンを青く光らせる） */
+  popular?: boolean;
+}
+
+/** OB・OGの申請（GET・POST /me/alumni-application、GET /admin/alumni-applications） */
+export interface AlumniApplication {
+  id: string;
+  name: string;
+  graduation_year: number;
+  status: "pending" | "approved" | "rejected";
+  reject_reason: string | null;
+  created_at: string;
+  reviewed_at: string | null;
+  user?: { id: string; display_name: string; email: string };
 }
 
 /** GET /auth/me、POST /auth/login、POST /auth/register の data */
@@ -35,6 +49,8 @@ export type OriginType = "hackathon" | "personal" | "class" | "other";
 export interface ProjectMember {
   id: string;
   display_name: string;
+  affiliation?: Affiliation;
+  popular?: boolean;
 }
 
 /** GET /projects の1件分 */
@@ -127,7 +143,7 @@ export interface UnlockedReview {
   id: string;
   locked: false;
   /** 匿名や退会したユーザーのときは id が null で、display_name が「匿名」など */
-  reviewer: { id: string | null; display_name: string };
+  reviewer: { id: string | null; display_name: string; affiliation?: Affiliation };
   submitted_at: string;
   one_fix: string;
   stuck_point: string | null;
@@ -193,7 +209,7 @@ export type PinPosition = Pick<
 /** 作品ページの「みんなのレビュー」の1件（GET /projects/{slug}/reviews、作品のメンバー以外。ログインしていない人も含む） */
 export interface CommunityReview {
   id: string;
-  reviewer: { id: string | null; display_name: string };
+  reviewer: { id: string | null; display_name: string; affiliation?: Affiliation };
   mine: boolean;
   submitted_at: string | null;
   device_type: string | null;

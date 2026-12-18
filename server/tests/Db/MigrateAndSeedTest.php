@@ -32,6 +32,7 @@ final class MigrateAndSeedTest extends DbTestCase
             '0009_password_resets.sql',
             '0010_review_pin_fixed.sql',
             '0011_project_thumbnail.sql',
+            '0012_campus_verification.sql',
             '0013_account_settings.sql',
         ], $migrations->migrate($root . '/migrations'));
         self::assertSame([], $migrations->migrate($root . '/migrations'));

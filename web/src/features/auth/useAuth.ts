@@ -24,6 +24,10 @@ export interface LoginInput {
 
 export interface RegisterInput extends LoginInput {
   display_name: string;
+  /** 在学中か卒業したか（S-04） */
+  status?: "student" | "alumni";
+  alumni_name?: string;
+  graduation_year?: number;
 }
 
 function useAuthMutation<I>(path: string) {
