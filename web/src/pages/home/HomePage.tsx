@@ -101,7 +101,29 @@ export function HomePage() {
           もっと見る
         </Button>
       )}
+      {me && <AddProjectButton />}
     </section>
+  );
+}
+
+/**
+ * 右下に固定した＋ボタン。押すと作品の登録（S-06）へ。
+ * おまかせで選ぶの半分の画面（z-40）が開いている間は、その下に隠れる
+ */
+function AddProjectButton() {
+  return (
+    <>
+      {/* 一覧のいちばん下のカードがボタンに隠れないよう、ボタンのぶんの余白を取る */}
+      <div aria-hidden="true" className="h-16" />
+      <Link
+        to="/projects/new"
+        aria-label="作品を登録"
+        title="作品を登録"
+        className="fixed bottom-[max(1.25rem,env(safe-area-inset-bottom))] right-5 z-30 flex size-14 items-center justify-center rounded-full bg-ink text-white shadow-lg hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink md:bottom-8 md:right-8"
+      >
+        <Icon name="plus" size={26} />
+      </Link>
+    </>
   );
 }
 

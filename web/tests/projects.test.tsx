@@ -26,6 +26,43 @@ const tags = [
 const loggedIn = () => ({ status: 200, body: { data: { user: sampleUser, csrf_token: "t" } } });
 
 describe("S-01 作品一覧", () => {
+  it("ログインしていると、タブは応援したい作品とマイページの2つで、右下の＋から作品を登録できる", async () => {
+    mockFetch({
+      "GET /auth/me": () => ({
+        status: 200,
+        body: { data: { user: sampleUser, csrf_token: "t" } },
+      }),
+      "GET /notifications": () => ({ status: 200, body: { data: [], meta: { unread_count: 0 } } }),
+      "GET /me/mcp-connections": () => ({ status: 200, body: { data: [] } }),
+      "GET /projects?sort=recommended": () => ({ status: 200, body: { data: [summary] } }),
+    });
+    renderAt("/");
+    // ヘッダーのメニューの「作品を登録」とは別に、右下に＋だけのボタンを出す
+    const adds = await screen.findAllByRole("link", { name: "作品を登録" });
+    const add = adds.find((a) => a.getAttribute("aria-label") === "作品を登録");
+    expect(add).toHaveAttribute("href", "/projects/new");
+    expect(add?.textContent).toBe("");
+    const nav = screen.getByRole("navigation", { name: "メイン" });
+    expect(
+      within(nav)
+        .getAllByRole("link")
+        .map((a) => a.textContent),
+    ).toEqual(["応援したい作品", "マイページ"]);
+    // 作品の一覧へはロゴで戻る
+    expect(screen.getByRole("link", { name: "学内フィードバック" })).toHaveAttribute("href", "/");
+  });
+
+  it("ログインしていなければ、タブと右下の＋は出さない", async () => {
+    mockFetch({
+      "GET /auth/me": guestMe,
+      "GET /projects?sort=recommended": () => ({ status: 200, body: { data: [summary] } }),
+    });
+    renderAt("/");
+    await screen.findByRole("link", { name: "おふくろの味" });
+    expect(screen.queryByRole("navigation", { name: "メイン" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "作品を登録" })).toBeNull();
+  });
+
   it("おすすめ順に並べ、理由のラベルと作った人を出す", async () => {
     mockFetch({
       "GET /auth/me": guestMe,
