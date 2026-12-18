@@ -146,6 +146,7 @@ describe("S-19 小窓の形（小窓が使えるパソコンのブラウザ）",
     const view = pip.document.defaultView as unknown as typeof window;
     Object.assign(view, { PointerEvent: view.MouseEvent });
     expect(screenArea).toBeInTheDocument();
+    fireEvent.click(mini.getByRole("button", { name: "付箋を書く" }));
     const note = await mini.findByLabelText(/気になったこと/);
     fireEvent.change(note, { target: { value: "文字が小さい" } });
     fireEvent.pointerDown(note, { clientX: 200, clientY: 400 });
@@ -232,6 +233,7 @@ describe("S-19 小窓の形（小窓が使えるパソコンのブラウザ）",
     renderAt("/projects/ofukuro/try");
     await userEvent.click(await screen.findByRole("button", { name: "小窓を開く" }));
     const mini = within(pip.document.body);
+    fireEvent.click(mini.getByRole("button", { name: "付箋を書く" }));
     fireEvent.change(mini.getByLabelText(/気になったこと/), {
       target: { value: "読み込みが遅い" },
     });
