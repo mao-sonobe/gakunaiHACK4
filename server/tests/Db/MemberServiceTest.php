@@ -66,7 +66,7 @@ final class MemberServiceTest extends DbTestCase
     private function project(array $owner, string $visibility = 'public'): array
     {
         return (new ProjectService(new ProjectRepository($this->pdo), new Config([])))->create($owner, [
-            'title' => 'Ofukuro', 'summary' => '家庭の味', 'deploy_url' => 'https://ofukuro.example.app', 'visibility' => $visibility,
+            'title' => 'Ofukuro', 'summary' => '家庭の味', 'deploy_url' => 'https://ofukuro.example.app', 'repo_url' => 'https://github.com/mao/ofukuro', 'visibility' => $visibility,
         ]);
     }
 
