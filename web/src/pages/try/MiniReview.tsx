@@ -424,7 +424,7 @@ function MiniWindow({ win, review, work, blocked, onFinish }: MiniWindowProps) {
             placeable={!!tab.stream && !spot}
           />
         )}
-        {
+        {draft && (
           <StickyComposer
             key={`${pins.length}-${reset}`}
             className="self-center"
@@ -446,7 +446,7 @@ function MiniWindow({ win, review, work, blocked, onFinish }: MiniWindowProps) {
               setDraft(null);
             }}
           />
-        }
+        )}
 
         {(tab.error || add.data === false) && (
           <p role="status" className="text-hint text-gray-600">

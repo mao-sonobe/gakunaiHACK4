@@ -152,6 +152,8 @@ describe("S-19 小窓の形（小窓が使えるパソコンのブラウザ）",
     fireEvent.pointerDown(note, { clientX: 200, clientY: 400 });
     fireEvent.pointerMove(view, { clientX: 100, clientY: 50 });
     fireEvent.pointerUp(view, { clientX: 100, clientY: 50 });
+    expect(await mini.findByRole("button", { name: "付箋を書く" })).toBeInTheDocument();
+    expect(mini.queryByLabelText(/気になったこと/)).toBeNull();
     await waitFor(() => expect(calls.some((c) => c.key === "POST /reviews/120/pins")).toBe(true));
     expect(await mini.findByRole("region", { name: "貼った付箋（1枚）" })).toBeInTheDocument();
     const sent = calls.find((c) => c.key === "POST /reviews/120/pins");
@@ -239,6 +241,9 @@ describe("S-19 小窓の形（小窓が使えるパソコンのブラウザ）",
     });
     fireEvent.click(mini.getByRole("button", { name: "貼る" }));
     await waitFor(() => expect(calls.some((c) => c.key === "POST /reviews/120/pins")).toBe(true));
+    // ✓で貼ったら、書く付箋は閉じて＋に戻る
+    expect(await mini.findByRole("button", { name: "付箋を書く" })).toBeInTheDocument();
+    expect(mini.queryByLabelText(/気になったこと/)).toBeNull();
     const sent = calls.find((c) => c.key === "POST /reviews/120/pins");
     expect(JSON.parse(String(sent?.init?.body))).toEqual({
       comment: "読み込みが遅い",
