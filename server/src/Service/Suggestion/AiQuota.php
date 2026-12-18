@@ -71,6 +71,14 @@ final class AiQuota
         }
     }
 
+    /** 今日（日本時間）あと何回頼めるか。月の上限は見ない（checkで見る） */
+    public function remainingToday(int $projectId): int
+    {
+        $dayStart = $this->clock->now()->setTimezone($this->timezone)->setTime(0, 0);
+        $used = $this->usage->countRequests($projectId, self::utc($dayStart), self::utc($dayStart->modify('+1 day')));
+        return max(0, $this->dailyLimit - $used);
+    }
+
     /** 今月（日本時間）にAIに使ったドル */
     public function monthlySpendUsd(): float
     {

@@ -92,6 +92,11 @@ use Fbp\Service\McpServer;
 use Fbp\Service\McpTokenService;
 use Fbp\Service\WidgetSettingsService;
 use Fbp\Service\InsightsService;
+use Fbp\Controller\SuggestionController;
+use Fbp\Repository\AiUsageRepository;
+use Fbp\Repository\SuggestionRepository;
+use Fbp\Service\Suggestion\AiQuota;
+use Fbp\Service\Suggestion\SuggestionService;
 use Fbp\Service\ReviewInsightsService;
 use Fbp\Service\WidgetService;
 use Fbp\Service\BehaviorService;
@@ -253,6 +258,16 @@ try {
         $config,
         $clock,
     );
+    // AI改善提案（docs/07_ai.md）。キーがないときは依頼を受けない（503）
+    $aiOn = (string)$config->get('ai.api_key', '') !== '';
+    $suggestionController = new SuggestionController(new SuggestionService(
+        new SuggestionRepository($pdo),
+        $projectRepository,
+        new ReviewPresenter($reviewRepository, $unlockService, new BehaviorRepository($pdo)),
+        $settingsRepository,
+        $aiOn ? AiQuota::fromConfig($config, $settingsRepository, new AiUsageRepository($pdo), $clock) : null,
+        $clock,
+    ), $auth);
     $reportController = new ReportController($reportService, $auth);
     $adminController = new AdminController($reportService, $auth);
     $adminManage = new AdminManageController(new AdminManageService(new AdminRepository($pdo)), $auth);
@@ -402,6 +417,10 @@ try {
     $router->add('DELETE', '/reviews/{id}/pins/{pinId}', [$widgetController, 'deleteOwnPin']);
     $router->add('POST', '/reviews/{id}/pins/{pinId}/screenshot', [$widgetController, 'saveOwnScreenshot']);
     $router->add('GET', '/projects/{slug}/insights', [$insightsController, 'show']);
+    $router->add('POST', '/projects/{slug}/suggestions', [$suggestionController, 'create']);
+    $router->add('GET', '/projects/{slug}/suggestions', [$suggestionController, 'index']);
+    $router->add('GET', '/suggestions/{id}', [$suggestionController, 'show']);
+    $router->add('PATCH', '/suggestion-items/{id}', [$suggestionController, 'decide']);
     $router->add('GET', '/projects/{slug}/frame-check', [$frameCheckController, 'show']);
     $router->add('GET', '/projects/{slug}/widget', [$widgetSettingsController, 'show']);
     $router->add('PATCH', '/projects/{slug}/widget', [$widgetSettingsController, 'update']);
