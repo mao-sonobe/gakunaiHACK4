@@ -101,6 +101,8 @@
 | PATCH | `/reviews/{id}/author-status` | 作者 | 対応状況 |
 | PUT | `/pins/{id}/fixed` | 作者 | 付箋に「直した」の印を付ける |
 | DELETE | `/pins/{id}/fixed` | 作者 | 外す |
+| GET | `/projects/{slug}/improvement-chats` | 作者 | 付箋についてAIと話したやり取りの記録 |
+| DELETE | `/improvement-chats/{id}` | 作者 | 会話の記録を消す |
 | POST | `/reviews/{id}/reports` | 要 | 通報 |
 | GET | `/me/reviews` | 要 | 自分が書いたレビュー |
 | GET | `/me/projects` | 要 | 自分の作品 |
@@ -508,10 +510,11 @@ S-01の帯とS-09の提出後に出す、レビューを待っている作品で
 ### POST /projects/{slug}/update-logs
 
 ```json
-{ "title": "登録後に完了メッセージを出すようにした", "body": "...", "change_url": "https://github.com/xxx/ofukuro/pull/12", "review_ids": ["88"] }
+{ "title": "登録後に完了メッセージを出すようにした", "body": "...", "change_url": "https://github.com/xxx/ofukuro/pull/12", "review_ids": ["88"], "pin_ids": ["301"] }
 ```
 
 - `review_ids`はその作品のレビューで、作者が読めるものに限る
+- `pin_ids`（なくてもよい）はその作品の付箋で、作者が読めるものに限る。投稿すると、その付箋に「直した」の印（`fixed_at`）を付け、`update_log_pins`に残す。付箋のレビューは`review_ids`に入れなくても、通知の対象に足す
 - 投稿すると、該当レビューの`author_status`を`done`にし、レビューを書いた人に`update_log.published`を通知する
 - `title`は1〜100字、`body`は1〜5000字（`config.php`の`limits.update_log_body_max`）、`change_url`は`https://`で始まるURL
 - 作品の`last_update_log_at`を更新する（作品一覧の「最近更新された」と、継続の指標に使う）
@@ -520,7 +523,20 @@ S-01の帯とS-09の提出後に出す、レビューを待っている作品で
 
 ### GET /projects/{slug}/update-log-drafts、DELETE /update-log-drafts/{id}
 
-作者だけ。AIがMCPで書いた改善の記録の下書き（新しい順）と、その削除。1件の形は`{ "id", "title", "body", "change_url", "review_ids", "client_name", "created_at" }`。`client_name`は書いたAIの名前（つないだときの名前）
+作者だけ。AIがMCPで書いた改善の記録の下書き（新しい順）と、その削除。1件の形は`{ "id", "title", "body", "change_url", "review_ids", "pin_ids", "client_name", "created_at" }`。`client_name`は書いたAIの名前（つないだときの名前）
+
+### GET /projects/{slug}/improvement-chats、DELETE /improvement-chats/{id}
+
+作品のメンバーだけ。付箋についてAIと話したやり取りの記録（[07_ai.md](07_ai.md)の9.8）と、その削除。返すのは自分が話した会話だけ。メンバーでなければ404。画面は`page_path`で付箋ごとに分けて出す。
+
+```json
+{ "data": [{ "id": "7", "page_path": "/register", "client_name": "Claude", "created_at": "...", "updated_at": "...", "messages": [{ "role": "user", "text": "...", "created_at": "..." }, { "role": "assistant", "text": "...", "created_at": "..." }] }] }
+```
+
+- 新しい会話から順に、発言は古い順に返す
+- `page_path`は付箋の画面のパス。画面を選ばずに書かれた声の付箋は空
+- 中身は作者とAIの言葉で、レビューの本文は返さない（AIが会話の中で引用していることはある）
+- `DELETE /improvement-chats/{id}`は、自分が話した会話だけを消せる。204
 
 ### GET・PATCH /admin/users、/admin/projects、/admin/settings
 

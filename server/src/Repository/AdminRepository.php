@@ -130,6 +130,9 @@ final class AdminRepository
     public function deleteProject(int $id): void
     {
         $this->pdo->prepare('UPDATE projects SET deleted_at = CURRENT_TIMESTAMP(3) WHERE id = ? AND deleted_at IS NULL')->execute([$id]);
+        // 付箋についてAIと話した会話の記録は、作者のためだけのものなので消す（docs/07_ai.mdの9.8）
+        $this->pdo->prepare('DELETE m FROM improvement_chat_messages m JOIN improvement_chats c ON c.id = m.chat_id WHERE c.project_id = ?')->execute([$id]);
+        $this->pdo->prepare('DELETE FROM improvement_chats WHERE project_id = ?')->execute([$id]);
     }
 
     /** この人のほかに、消していないメンバーがいない作品（この人を消すと、だれも直せなくなる作品） @return list<int> */
@@ -151,6 +154,9 @@ final class AdminRepository
     {
         $this->pdo->prepare("UPDATE users SET deleted_at = CURRENT_TIMESTAMP(3), email = CONCAT('deleted-', id, '@deleted.invalid'),
             password_hash = '', role = 'member', avatar_path = NULL WHERE id = ? AND deleted_at IS NULL")->execute([$id]);
+        // この人がAIと話した会話の記録も消す（docs/07_ai.mdの9.8）
+        $this->pdo->prepare('DELETE m FROM improvement_chat_messages m JOIN improvement_chats c ON c.id = m.chat_id WHERE c.user_id = ?')->execute([$id]);
+        $this->pdo->prepare('DELETE FROM improvement_chats WHERE user_id = ?')->execute([$id]);
     }
 
     public function setProjectVisibility(int $id, string $visibility): void

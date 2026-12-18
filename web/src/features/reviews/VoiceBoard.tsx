@@ -4,6 +4,7 @@ import type { LockedReview, ProjectReview, ReviewPin, UnlockedReview } from "../
 import mosaic from "../../assets/mosaic.svg";
 import { Icon } from "../../components/Icon";
 import { StickyPaper } from "../../components/StickyPaper";
+import { NoteAiButton, NoteAiRecords } from "../improve/NoteAi";
 import { usePickTo } from "../home/PickSheet";
 import { relativeTime } from "../../lib/time";
 import { PinShot, pinRatio, placeLabel } from "./PinPlace";
@@ -80,6 +81,8 @@ function countText(voices: Voice[]): string {
 }
 
 interface Props {
+  /** 作品のslug。付箋からAIと直すときに使う */
+  slug: string;
   reviews: ProjectReview[];
   /** 読めないレビューの次にすることの文言（サーバーが解放方式に合わせて返す） */
   nextAction: string | null;
@@ -97,6 +100,7 @@ interface Props {
  * 黄はまだ直していない声、緑は直した声、モザイクはまだ読めない声
  */
 export function VoiceBoard({
+  slug,
   reviews,
   nextAction,
   busy,
@@ -209,6 +213,7 @@ export function VoiceBoard({
     <div className="flex flex-col gap-12 lg:grid lg:grid-cols-[minmax(0,548px)_minmax(0,1fr)] lg:items-start">
       <OpenNote
         key={shown.id}
+        slug={slug}
         path={shown.path}
         voices={openVoices}
         busy={busy}
@@ -343,6 +348,7 @@ function LockedNote({ review, tilt }: { review: LockedReview; tilt: number }) {
 
 /** 開いた付箋：同じ画面の声を全部並べ、1つずつ「直した」の印を付ける（Figma 103:1463） */
 function OpenNote({
+  slug,
   path,
   voices,
   busy,
@@ -350,6 +356,7 @@ function OpenNote({
   onFixed,
   onReadAll,
 }: {
+  slug: string;
   path: string;
   voices: Voice[];
   busy: boolean;
@@ -360,6 +367,7 @@ function OpenNote({
   const heading = useRef<HTMLHeadingElement>(null);
   const todo = voices.filter((v) => !v.fixed);
   const title = (todo[0] ?? voices[0]).comment;
+  const [aiMessage, setAiMessage] = useState("");
 
   useEffect(() => {
     heading.current?.focus();
@@ -425,7 +433,7 @@ function OpenNote({
           ))}
         </ul>
 
-        <div className="flex flex-wrap items-center gap-5 border-t border-ink/20 pt-5">
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-3 border-t border-ink/20 pt-5">
           {todo.length > 0 && (
             <button
               type="button"
@@ -436,6 +444,8 @@ function OpenNote({
               全部直した
             </button>
           )}
+          {/* まだ直していない声は、つないだ自分のAIと直せる（docs/07_ai.mdの9.8） */}
+          <NoteAiButton slug={slug} path={path} todo={todo} onOpened={setAiMessage} />
           <button
             type="button"
             onClick={onReadAll}
@@ -443,6 +453,12 @@ function OpenNote({
           >
             レビューの全文を読む
           </button>
+        </div>
+        <p role="status" className="paper-sub mt-3 text-[13px] empty:hidden">
+          {aiMessage}
+        </p>
+        <div className="mt-5">
+          <NoteAiRecords slug={slug} path={path} voices={voices} />
         </div>
       </StickyPaper>
     </section>

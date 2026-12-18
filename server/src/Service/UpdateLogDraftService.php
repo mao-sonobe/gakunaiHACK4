@@ -41,10 +41,12 @@ final class UpdateLogDraftService
             throw new \InvalidArgumentException('change_urlは https:// で始まるURLにしてください');
         }
         $ids = array_values(array_unique(array_map('strval', array_filter((array)($a['review_ids'] ?? []), 'is_numeric'))));
-        $id = $this->drafts->create((int)$project['id'], (int)$user['id'], isset($user['grant_id']) ? (int)$user['grant_id'] : null, $title, $body, $url === '' ? null : $url, $ids);
+        // 付箋のIDも、公開のときに読めるものか確かめ直す（公開すると、その付箋が「直した」になる）
+        $pins = array_values(array_unique(array_map('strval', array_filter((array)($a['pin_ids'] ?? []), 'is_numeric'))));
+        $id = $this->drafts->create((int)$project['id'], (int)$user['id'], isset($user['grant_id']) ? (int)$user['grant_id'] : null, $title, $body, $url === '' ? null : $url, $ids, $pins);
         return [
             'draft_id' => (string)$id,
-            'message' => '下書きを保存しました。まだ公開していません。作者が作品ダッシュボードの改善タブで確かめて公開します',
+            'message' => '下書きを保存しました。まだ公開していません。作者が作品ダッシュボードで確かめて公開します。公開すると、もとにした付箋が「直した」になります',
         ];
     }
 
@@ -61,6 +63,7 @@ final class UpdateLogDraftService
             'body' => (string)$d['body'],
             'change_url' => $d['change_url'],
             'review_ids' => array_map('strval', (array)json_decode((string)$d['review_ids'], true)),
+            'pin_ids' => array_map('strval', (array)json_decode((string)($d['pin_ids'] ?? '[]'), true)),
             'client_name' => $d['client_name'],
             'created_at' => Time::iso((string)$d['created_at']),
         ], $this->drafts->listForProject((int)$p['id']));

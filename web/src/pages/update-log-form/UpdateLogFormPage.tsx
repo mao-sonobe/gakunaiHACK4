@@ -31,7 +31,7 @@ export function UpdateLogFormPage() {
     review_ids: [],
   });
   const [localErrors, setLocalErrors] = useState<Record<string, string>>({});
-  // 改善タブの「確かめて公開する」から来たときは、AIが書いた下書きを入れておく（docs/05_screens.mdの改善タブ）
+  // 付箋の中の「確かめて公開する」から来たときは、AIが書いた下書きを入れておく（docs/05_screens.mdのS-08）
   const [params] = useSearchParams();
   const draftId = params.get("draft");
   const drafts = useUpdateLogDrafts(slug);
@@ -44,6 +44,7 @@ export function UpdateLogFormPage() {
         body: draft.body,
         change_url: draft.change_url ?? "",
         review_ids: draft.review_ids,
+        pin_ids: draft.pin_ids ?? [],
       });
       setFilled(true);
     }
@@ -75,7 +76,7 @@ export function UpdateLogFormPage() {
   };
 
   const back = (
-    <Link to={`/projects/${slug}/dashboard?tab=improve`} className="link">
+    <Link to={`/projects/${slug}/dashboard`} className="link">
       ダッシュボードに戻る
     </Link>
   );
@@ -105,6 +106,8 @@ export function UpdateLogFormPage() {
           <p className="note text-sm">
             {draft.client_name ?? "AI"}
             が書いた下書きを入れました。確かめて直してから公開してください。公開すると、もとにしたレビューを書いた人に知らせます。
+            {(draft.pin_ids?.length ?? 0) > 0 &&
+              `もとにした付箋${draft.pin_ids?.length}枚は「直した」になり、緑の付箋に移ります。`}
           </p>
         )}
         {back}

@@ -282,6 +282,19 @@ export interface UpdateLogInput {
   review_ids: string[];
   /** AIの下書きから公開するときの、その下書きのID */
   draft_id?: string;
+  /** もとにした付箋。公開すると「直した」になる（AIと直したとき） */
+  pin_ids?: string[];
+}
+
+/** 付箋についてAIと話したやり取りの記録（GET /projects/{slug}/improvement-chats）。AIがMCPで送ったまま */
+export interface ImprovementChat {
+  id: string;
+  /** 付箋の画面のパス。画面を選ばずに書かれた声の付箋は空 */
+  page_path: string;
+  client_name: string | null;
+  created_at: string;
+  updated_at: string;
+  messages: { role: "user" | "assistant"; text: string; created_at: string }[];
 }
 
 // マイページ（S-12）と通知（S-13）

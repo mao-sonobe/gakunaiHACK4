@@ -94,6 +94,9 @@ use Fbp\Service\WidgetSettingsService;
 use Fbp\Service\InsightsService;
 use Fbp\Controller\SuggestionController;
 use Fbp\Controller\UpdateLogDraftController;
+use Fbp\Controller\ImprovementChatController;
+use Fbp\Repository\ImprovementChatRepository;
+use Fbp\Service\ImprovementChatService;
 use Fbp\Repository\UpdateLogDraftRepository;
 use Fbp\Service\UpdateLogDraftService;
 use Fbp\Repository\AiUsageRepository;
@@ -236,6 +239,10 @@ try {
     );
 
     $reviewRepository = new ReviewRepository($pdo);
+    // 付箋ごとにAIと直すときの会話の記録（docs/07_ai.mdの9.8）
+    $improvementChatRepo = new ImprovementChatRepository($pdo);
+    $improvementChats = new ImprovementChatService($improvementChatRepo, $projectRepository, $settingsRepository);
+    $improvementChatController = new ImprovementChatController($improvementChats, $auth);
     $reviewService = new ReviewService(
         $reviewRepository,
         $projectRepository,
@@ -314,7 +321,7 @@ try {
     $mcpOAuth = new McpOAuthService(new McpGrantRepository($pdo), new RateLimiter(new RateLimitRepository($pdo), $clock), $config, $clock);
     $mcpOAuthController = new McpOAuthController($mcpOAuth, $auth);
     $mcpController = new McpController(
-        new McpServer($projectRepository, $reviewRepository, new ReviewPresenter($reviewRepository, $unlockService, new BehaviorRepository($pdo)), new BehaviorRepository($pdo), $mcpTokens, $updateLogDrafts),
+        new McpServer($projectRepository, $reviewRepository, new ReviewPresenter($reviewRepository, $unlockService, new BehaviorRepository($pdo)), new BehaviorRepository($pdo), $mcpTokens, $updateLogDrafts, $improvementChats),
         new McpTokenService($mcpTokens, $config, $clock),
         $mcpOAuth,
         $auth,
@@ -380,6 +387,8 @@ try {
     $router->add('PATCH', '/reviews/{id}/author-status', [$feedbackController, 'authorStatus']);
     $router->add('PUT', '/pins/{id}/fixed', [$feedbackController, 'addPinFixed']);
     $router->add('DELETE', '/pins/{id}/fixed', [$feedbackController, 'removePinFixed']);
+    $router->add('GET', '/projects/{slug}/improvement-chats', [$improvementChatController, 'index']);
+    $router->add('DELETE', '/improvement-chats/{id}', [$improvementChatController, 'delete']);
     $router->add('GET', '/me/reviews', [$feedbackController, 'myReviews']);
     $router->add('POST', '/mcp', [$mcpController, 'handle']);
     $router->add('GET', '/mcp', [$mcpController, 'noStream']);

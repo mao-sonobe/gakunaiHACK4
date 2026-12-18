@@ -20,6 +20,11 @@ return [
     'reminder.interval_days' => 30,
     'project.dormant_days' => 90,
     'mcp.per_minute' => 30,
+    // 付箋ごとにAIと直す会話の記録（docs/07_ai.mdの9.8）
+    'mcp.chat_message_max' => 20000,
+    'mcp.chat_messages_max' => 300,
+    'mcp.chat_turn_messages_max' => 10,
+    'mcp.chat_prompt_max' => 1500,
     // レビュアーの推薦（docs/10_analytics.md の5章）
     'recommend.weight_tech' => 0.5,
     'recommend.weight_few_reviews' => 0.3,

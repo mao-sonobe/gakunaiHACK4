@@ -9,7 +9,7 @@ use Fbp\Http\Response;
 use Fbp\Service\AuthService;
 use Fbp\Service\Suggestion\SuggestionService;
 
-/** AI改善提案（S-08の改善タブ、S-11） */
+/** AI改善提案（S-11） */
 final class SuggestionController
 {
     public function __construct(private SuggestionService $suggestions, private AuthService $auth)
