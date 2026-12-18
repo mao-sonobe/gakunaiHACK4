@@ -230,12 +230,23 @@ final class WidgetServiceTest extends ReviewTestCase
             $this->assertStatus(409, fn () => $this->widget()->reorderPins($reviewId, $reviewer, ['ids' => $ids]));
         }
         $this->assertStatus(404, fn () => $this->widget()->reorderPins($reviewId, $other, ['ids' => [$second, $pinId]]));
+        // 送る前なら、付箋の文を直せる。場所はそのまま。空や他人のときは変えない
+        $this->widget()->updateOwnPin($reviewId, $second, $reviewer, ['comment' => ' 文字が読みにくい ']);
+        $edited = $this->service()->show($reviewId, $reviewer)['pins'][0];
+        self::assertSame('文字が読みにくい', $edited['comment']);
+        self::assertSame(120, (int)$edited['page_x']);
+        $this->assertStatus(422, fn () => $this->widget()->updateOwnPin($reviewId, $second, $reviewer, ['comment' => '  ']));
+        $this->assertStatus(422, fn () => $this->widget()->updateOwnPin($reviewId, $second, $reviewer, ['comment' => ['x']]));
+        $this->assertStatus(404, fn () => $this->widget()->updateOwnPin($reviewId, $second, $other, ['comment' => 'x']));
+        $this->assertStatus(404, fn () => $this->widget()->updateOwnPin($otherReview, $second, $other, ['comment' => 'x']));
         $this->widget()->deleteOwnPin($reviewId, $second, $reviewer);
 
         $this->widget()->deleteOwnPin($reviewId, $pinId, $reviewer);
         self::assertSame([], $this->service()->show($reviewId, $reviewer)['pins']);
         $this->pdo->exec("UPDATE reviews SET status = 'submitted' WHERE id = {$reviewId}");
         $this->assertStatus(409, fn () => $this->widget()->createOverlayPin($reviewId, $reviewer, $body));
+        // 送ったあとは、文も直せない（下書きかを先に確かめる）
+        $this->assertStatus(409, fn () => $this->widget()->updateOwnPin($reviewId, $pinId, $reviewer, ['comment' => 'x']));
     }
 
     public function test上から貼る付箋はレビュアーが書いた画面を作品のホストにつないで残す(): void

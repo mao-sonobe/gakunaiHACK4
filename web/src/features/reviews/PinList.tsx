@@ -31,9 +31,20 @@ export const PIN_DRAG_TYPE = "application/x-gakunai-pin";
 
 /** 貼った付箋を、番号つきの紙の付箋で並べる（S-09 付箋を見直して送る、S-19 の小窓） */
 export function PinList({ reviewId, pins, editable, compact = false, placeable = false }: Props) {
-  const { remove, reorder } = useOverlayPins(reviewId);
+  const { edit, remove, reorder } = useOverlayPins(reviewId);
   const [dragging, setDragging] = useState<number | null>(null);
-  const busy = remove.isPending || reorder.isPending;
+  // 文を直している付箋と、書きかけの文
+  const [editing, setEditing] = useState<{ id: string; text: string } | null>(null);
+  const busy = remove.isPending || reorder.isPending || edit.isPending;
+  const saveEdit = async () => {
+    if (!editing || editing.text.trim() === "") return;
+    try {
+      await edit.mutateAsync({ id: editing.id, comment: editing.text });
+      setEditing(null);
+    } catch {
+      // エラーは下に出す
+    }
+  };
   const sortable = editable && pins.length > 1;
   // 写真が1枚もなければ、写真の列を作らない
   const shots = !compact && pins.some((p) => p.screenshot_url);
@@ -51,7 +62,7 @@ export function PinList({ reviewId, pins, editable, compact = false, placeable =
           return (
             <li
               key={pin.id}
-              draggable={sortable || (editable && placeable)}
+              draggable={editing === null && (sortable || (editable && placeable))}
               onDragStart={(e) => {
                 setDragging(i);
                 e.dataTransfer.effectAllowed = "move";
@@ -94,11 +105,52 @@ export function PinList({ reviewId, pins, editable, compact = false, placeable =
                   {i + 1}
                 </span>
                 <div className="min-w-0 flex-1">
-                  <p
-                    className={`whitespace-pre-wrap break-words font-medium ${compact ? "text-sm leading-[22px]" : "leading-6"}`}
-                  >
-                    {pin.comment}
-                  </p>
+                  {editing?.id === pin.id ? (
+                    <form
+                      noValidate
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        void saveEdit();
+                      }}
+                      onKeyDown={(e) => {
+                        if (e.key === "Escape") setEditing(null);
+                        if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) void saveEdit();
+                      }}
+                      className="flex flex-col gap-2"
+                    >
+                      <textarea
+                        autoFocus
+                        aria-label={`付箋${i + 1}の文`}
+                        maxLength={500}
+                        rows={3}
+                        value={editing.text}
+                        onChange={(e) => setEditing({ id: pin.id, text: e.target.value })}
+                        className="w-full resize-none rounded border border-black/20 bg-white/60 p-2 font-medium leading-6 focus:outline-none"
+                      />
+                      <div className="flex gap-2">
+                        <button
+                          type="submit"
+                          disabled={busy || editing.text.trim() === ""}
+                          className="btn btn-ink min-h-9 px-3 text-sm"
+                        >
+                          直す
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setEditing(null)}
+                          className="btn min-h-9 px-3 text-sm hover:bg-black/5"
+                        >
+                          やめる
+                        </button>
+                      </div>
+                    </form>
+                  ) : (
+                    <p
+                      className={`whitespace-pre-wrap break-words font-medium ${compact ? "text-sm leading-[22px]" : "leading-6"}`}
+                    >
+                      {pin.comment}
+                    </p>
+                  )}
                   {!compact && (
                     <p className="paper-sub mt-1 flex flex-wrap gap-x-2 text-hint">
                       {pin.page_path !== "/" && <code className="font-mono">{pin.page_path}</code>}
@@ -108,6 +160,16 @@ export function PinList({ reviewId, pins, editable, compact = false, placeable =
                 </div>
                 {editable && (
                   <div className="flex shrink-0 flex-col items-center">
+                    <button
+                      type="button"
+                      aria-label={`付箋${i + 1}の文を直す`}
+                      title="文を直す"
+                      disabled={busy || editing?.id === pin.id}
+                      onClick={() => setEditing({ id: pin.id, text: pin.comment })}
+                      className="flex h-10 w-10 items-center justify-center rounded-full text-[#4d4a45] hover:bg-white/50 disabled:opacity-50"
+                    >
+                      <Icon name="pen" size={17} />
+                    </button>
                     <button
                       type="button"
                       aria-label={`付箋${i + 1}をはがす`}
@@ -137,7 +199,9 @@ export function PinList({ reviewId, pins, editable, compact = false, placeable =
           );
         })}
       </ol>
-      <FormAlert message={formMessage(remove.error) ?? formMessage(reorder.error)} />
+      <FormAlert
+        message={formMessage(edit.error) ?? formMessage(remove.error) ?? formMessage(reorder.error)}
+      />
     </section>
   );
 }

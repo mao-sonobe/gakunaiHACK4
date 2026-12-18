@@ -90,6 +90,7 @@
 | GET | `/reviews/{id}` | 要 | レビュー1件 |
 | POST | `/reviews/{id}/pins` | 書いた人 | 枠の中に出した作品に、上から付箋を貼る |
 | PUT | `/reviews/{id}/pins/order` | 書いた人 | 付箋を並べ替える（`{"ids": ["8", "7"]}`。提出前だけ。いまある付箋と合わなければ409） |
+| PATCH | `/reviews/{id}/pins/{pinId}` | 書いた人 | 付箋の文を直す（`{"comment": "..."}`。提出前だけ。場所と写真は変えない。長さの上限は付箋を貼るときと同じ） |
 | DELETE | `/reviews/{id}/pins/{pinId}` | 書いた人 | 付箋をはがす（提出前だけ） |
 | POST | `/reviews/{id}/pins/{pinId}/screenshot` | 書いた人 | 付箋の写真を送る（multipartの`image`、JPEG、1MB以下） |
 | PATCH | `/reviews/{id}` | 書いた人 | 下書きの保存、提出後24時間以内の編集 |

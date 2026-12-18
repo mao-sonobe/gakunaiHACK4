@@ -203,6 +203,40 @@ describe("S-09 付箋を見直して送る", () => {
     );
   });
 
+  it("送る前なら、付箋の文を直したり、はがしたりできる", async () => {
+    let pins = [pin];
+    const calls = mockFetch({
+      "GET /auth/me": loggedIn,
+      "GET /reviews/120": () => ({ status: 200, body: { data: { ...draft, pins } } }),
+      [`PATCH /reviews/120/pins/${pin.id}`]: (init) => {
+        pins = [{ ...pin, comment: String(body(init).comment) }];
+        return { status: 204 };
+      },
+      [`DELETE /reviews/120/pins/${pin.id}`]: () => {
+        pins = [];
+        return { status: 204 };
+      },
+    });
+    const user = userEvent.setup();
+    renderAt("/reviews/120/edit");
+    await user.click(await screen.findByRole("button", { name: "付箋1の文を直す" }));
+    const text = screen.getByRole("textbox", { name: "付箋1の文" });
+    expect(text).toHaveValue("登録ボタンの反応がない");
+    await user.clear(text);
+    await user.type(text, "登録ボタンが押せない");
+    await user.click(screen.getByRole("button", { name: "直す" }));
+    await waitFor(() =>
+      expect(screen.getByRole("region", { name: "貼った付箋（1枚）" })).toHaveTextContent(
+        "登録ボタンが押せない",
+      ),
+    );
+    const sent = calls.find((c) => c.key === `PATCH /reviews/120/pins/${pin.id}`);
+    expect(body(sent?.init)).toEqual({ comment: "登録ボタンが押せない" });
+
+    await user.click(screen.getByRole("button", { name: "付箋1をはがす" }));
+    expect(await screen.findByText("まだ付箋がありません")).toBeInTheDocument();
+  });
+
   it("匿名にするかは選んだらすぐ保存する", async () => {
     const calls = mockFetch({
       "GET /auth/me": loggedIn,

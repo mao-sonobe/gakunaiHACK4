@@ -424,6 +424,7 @@ try {
     $router->add('POST', '/projects/{slug}/review-sessions', [$widgetController, 'startSession']);
     $router->add('POST', '/reviews/{id}/pins', [$widgetController, 'createOverlayPin']);
     $router->add('PUT', '/reviews/{id}/pins/order', [$widgetController, 'reorderPins']);
+    $router->add('PATCH', '/reviews/{id}/pins/{pinId}', [$widgetController, 'updateOwnPin']);
     $router->add('DELETE', '/reviews/{id}/pins/{pinId}', [$widgetController, 'deleteOwnPin']);
     $router->add('POST', '/reviews/{id}/pins/{pinId}/screenshot', [$widgetController, 'saveOwnScreenshot']);
     $router->add('GET', '/projects/{slug}/insights', [$insightsController, 'show']);

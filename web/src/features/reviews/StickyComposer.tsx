@@ -12,6 +12,8 @@ interface Props {
   /** Escで閉じる */
   onCancel: () => void;
   className?: string;
+  /** 紙の上に小さく出す、どこへの付箋か（「作品全体への付箋」など） */
+  label?: string;
   /** 書いた付箋をつまんだとき。渡したときだけ、つまめる */
   onDragOut?: (
     comment: string,
@@ -31,6 +33,7 @@ export function StickyComposer({
   onCancel,
   onDragOut,
   className = "",
+  label,
 }: Props) {
   const [comment, setComment] = useState("");
   const empty = comment.trim() === "";
@@ -73,6 +76,7 @@ export function StickyComposer({
         style={onDragOut && !empty ? { touchAction: "none" } : undefined}
         className={`flex flex-col gap-2 ${onDragOut && !empty ? "cursor-grab active:cursor-grabbing" : ""}`}
       >
+        {label && <p className="paper-sub text-hint">{label}</p>}
         <textarea
           autoFocus
           required

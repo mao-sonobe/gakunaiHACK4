@@ -155,7 +155,10 @@ describe("S-19 小窓の形（小窓が使えるパソコンのブラウザ）",
     expect(await mini.findByRole("button", { name: "付箋を書く" })).toBeInTheDocument();
     expect(mini.queryByLabelText(/気になったこと/)).toBeNull();
     await waitFor(() => expect(calls.some((c) => c.key === "POST /reviews/120/pins")).toBe(true));
-    expect(await mini.findByRole("region", { name: "貼った付箋（1枚）" })).toBeInTheDocument();
+    // 貼った付箋は、右下の山に積む
+    expect(await mini.findByRole("button", { name: "付箋1枚を見直して送る" })).toHaveTextContent(
+      "文字が小さい",
+    );
     const sent = calls.find((c) => c.key === "POST /reviews/120/pins");
     expect(JSON.parse(String(sent?.init?.body))).toEqual({
       comment: "文字が小さい",
@@ -168,6 +171,47 @@ describe("S-19 小窓の形（小窓が使えるパソコンのブラウザ）",
     expect(pip.close).toHaveBeenCalled();
     // 送る画面に戻るときは、作品のタブも閉じる
     expect(work.close).toHaveBeenCalledTimes(1);
+  });
+
+  it("映った画面を押すと、その場所に刺した付箋を型で書ける。点線の型からは作品全体への付箋も書ける", async () => {
+    const pip = fakeMiniWindow();
+    fakeShare("browser");
+    const calls = mockFetch({
+      "GET /auth/me": loggedIn,
+      "POST /projects/ofukuro/reviews": () => ({ status: 201, body: { data: draft([]) } }),
+      "GET /reviews/120": () => ({ status: 200, body: { data: draft([]) } }),
+      "POST /reviews/120/pins": () => ({ status: 201, body: { data: { id: "7" } } }),
+    });
+    renderAt("/projects/ofukuro/try");
+    await userEvent.click(await screen.findByRole("button", { name: "小窓を開く" }));
+    const mini = within(pip.document.body);
+    fireEvent.click(mini.getByRole("button", { name: "作品を開く" }));
+    const screenArea = await mini.findByRole("group", { name: /作品の画面/ });
+    expect(mini.getByRole("button", { name: /作品全体について書く/ })).toBeInTheDocument();
+
+    fireEvent.click(screenArea, { clientX: 200, clientY: 100 });
+    const form = await mini.findByRole("form", { name: "付箋1" });
+    expect(form).toHaveTextContent("押した場所への付箋");
+    // 刺したら画面を止める（映っている画面は下げる）
+    expect(mini.queryByRole("group", { name: /作品の画面/ })).toBeNull();
+    fireEvent.change(mini.getByLabelText(/気になったこと/), {
+      target: { value: "ここが押せない" },
+    });
+    fireEvent.click(mini.getByRole("button", { name: "貼る" }));
+    await waitFor(() => expect(calls.some((c) => c.key === "POST /reviews/120/pins")).toBe(true));
+    const sent = calls.find((c) => c.key === "POST /reviews/120/pins");
+    expect(JSON.parse(String(sent?.init?.body))).toEqual({
+      comment: "ここが押せない",
+      page_xy: [200, 100],
+      viewport: [400, 225],
+    });
+
+    // 型を押すと、作品全体への付箋
+    fireEvent.click(await mini.findByRole("button", { name: /作品全体について書く/ }));
+    expect(await mini.findByRole("form", { name: "付箋1" })).toHaveTextContent("作品全体への付箋");
+    // ×で取り消すと、型に戻る
+    fireEvent.click(mini.getByRole("button", { name: "取り消す" }));
+    expect(await mini.findByRole("button", { name: /作品全体について書く/ })).toBeInTheDocument();
   });
 
   it("タブ以外を共有したら、すぐ止めて選び直してもらう", async () => {
@@ -235,7 +279,10 @@ describe("S-19 小窓の形（小窓が使えるパソコンのブラウザ）",
     renderAt("/projects/ofukuro/try");
     await userEvent.click(await screen.findByRole("button", { name: "小窓を開く" }));
     const mini = within(pip.document.body);
+    // 束を押すと、作品全体への付箋になる
     fireEvent.click(mini.getByRole("button", { name: "付箋を書く" }));
+    const form = await mini.findByRole("form", { name: "付箋1" });
+    expect(form).toHaveTextContent("作品全体への付箋");
     fireEvent.change(mini.getByLabelText(/気になったこと/), {
       target: { value: "読み込みが遅い" },
     });

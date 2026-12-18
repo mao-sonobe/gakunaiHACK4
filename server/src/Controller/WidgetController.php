@@ -81,6 +81,12 @@ final class WidgetController
         return Response::data($this->widget->createOverlayPin((int)$request->param('id'), $user, $request->json()), 201);
     }
 
+    public function updateOwnPin(Request $request): Response
+    {
+        $this->widget->updateOwnPin((int)$request->param('id'), (int)$request->param('pinId'), $this->auth->requireCurrentUser(), $request->json());
+        return Response::noContent();
+    }
+
     public function deleteOwnPin(Request $request): Response
     {
         $this->widget->deleteOwnPin((int)$request->param('id'), (int)$request->param('pinId'), $this->auth->requireCurrentUser());

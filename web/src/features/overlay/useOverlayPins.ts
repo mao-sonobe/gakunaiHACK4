@@ -38,6 +38,12 @@ export function useOverlayPins(reviewId: string) {
     mutationFn: (pinId: string) => api.delete(`/reviews/${reviewId}/pins/${pinId}`),
     onSuccess: refresh,
   });
+  /** 送る前の付箋の文を直す。場所と写真はそのまま */
+  const edit = useMutation({
+    mutationFn: ({ id, comment }: { id: string; comment: string }) =>
+      api.patch(`/reviews/${reviewId}/pins/${id}`, { comment }),
+    onSuccess: refresh,
+  });
   const reorder = useMutation({
     mutationFn: (ids: string[]) => api.put(`/reviews/${reviewId}/pins/order`, { ids }),
     // 失敗しても取り直し、サーバーにある順に戻す
@@ -62,5 +68,5 @@ export function useOverlayPins(reviewId: string) {
     },
     onSettled: refresh,
   });
-  return { add, remove, reorder, relocate };
+  return { add, edit, remove, reorder, relocate };
 }
