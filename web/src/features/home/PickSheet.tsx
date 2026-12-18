@@ -151,8 +151,8 @@ function PickCard({
       <Thumbnail
         slug={project.slug}
         url={project.thumbnail_url}
-        kind="large"
-        className="absolute inset-x-0 top-0 h-[75%] w-full"
+        kind="pick"
+        className="h-full w-full"
       />
       <div className="absolute inset-0 bg-gradient-to-b from-transparent from-25% via-black/60 via-[62%] to-black/85" />
       <span

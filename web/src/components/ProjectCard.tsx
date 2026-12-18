@@ -13,7 +13,6 @@ export function ProjectCard({ project }: { project: ProjectSummary }) {
       <Thumbnail
         slug={project.slug}
         url={project.thumbnail_url}
-        pins={project.widget_connected ? project.review_count : 0}
         className="aspect-[368/145] w-full"
       />
       <div className="flex flex-1 flex-col px-[18px] pb-[21px] pt-[15px]">
