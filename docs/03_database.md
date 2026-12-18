@@ -83,6 +83,7 @@ erDiagram
 | | `update_log_reviews` | 更新ログと対応したレビューの関係 |
 | | `ai_suggestions` | AIへの依頼1回分 |
 | | `ai_suggestion_items` | AIが出した改善候補 |
+| | `improvement_chats` / `improvement_chat_messages` | 付箋について作者とAIが話したやり取りの記録（[07_ai.md](07_ai.md)の9.8） |
 | その他 | `notifications` | 通知 |
 | | `mcp_tokens` | 自分のClaudeからつなぐための個人用トークン（[07_ai.md](07_ai.md)の9.5） |
 | | `oauth_clients` | MCPでつなぐアプリの登録（[07_ai.md](07_ai.md)の9.6） |
@@ -415,7 +416,41 @@ IPアドレスとユーザーエージェントの生の値は保存しません
 | body | TEXT | 直したところ、工夫したことと考えたこと（Markdown） |
 | change_url | VARCHAR(500) NULL | |
 | review_ids | JSON | もとにしたレビューのID。公開のときに、作者が読めるものか確かめ直す |
+| pin_ids | JSON | もとにした付箋のID。公開のときに、作者が読めるものか確かめ直し、`fixed_at`を付ける |
 | created_at | DT(3) | `INDEX(project_id, created_at)` |
+
+`update_log_pins`：`update_log_id`、`pin_id`。主キー`(update_log_id, pin_id)`、`INDEX(pin_id)`。更新ログを公開したときに、もとにした付箋を記録する（どの直しで緑になったかを残すため）
+
+### 3.15.1 improvement_chats / improvement_chat_messages
+
+付箋について作者とAIが話したやり取りを、AIがMCPの`save_improvement_chat`で送ったまま残す（[07_ai.md](07_ai.md)の9.8）。読めるのは作者だけ。
+
+`improvement_chats`：1行が1つの会話
+
+| カラム | 型 | 説明 |
+| --- | --- | --- |
+| id | BIGINT U | |
+| project_id | BIGINT U | |
+| pin_id | BIGINT U | どの付箋の話か |
+| user_id | BIGINT U | 話した作者 |
+| mcp_grant_id | BIGINT U NULL | どのAIのつながりか（AIの名前を出すため。個人用トークンのときはNULL） |
+| message_count | SMALLINT U | 発言の数。上限（`mcp.chat_messages_max`）を見るため |
+| created_at | DT(3) | |
+| updated_at | DT(3) | 最後に記録した時刻 |
+
+`INDEX(pin_id, user_id, updated_at)`、`INDEX(project_id)`
+
+`improvement_chat_messages`
+
+| カラム | 型 | 説明 |
+| --- | --- | --- |
+| id | BIGINT U | |
+| chat_id | BIGINT U | |
+| role | ENUM('user','assistant') | 作者の発言か、AIの答えか |
+| body | MEDIUMTEXT | AIが送った文（`mcp.chat_message_max`字まで） |
+| created_at | DT(3) | |
+
+`INDEX(chat_id, id)`。会話を消すと、その発言も消す。作品を消したときも消す
 
 ### 3.16 ai_suggestions / ai_suggestion_items
 
@@ -495,6 +530,10 @@ IPアドレスとユーザーエージェントの生の値は保存しません
 | `reminder.interval_days` | `30` | 同じ作品への通知の間隔 |
 | `project.dormant_days` | `90` | 最後の活動からこの日数なにもなければ休止中 |
 | `mcp.per_minute` | `30` | MCP（`/api/mcp`）を1人が1分に呼べる回数 |
+| `mcp.chat_message_max` | `20000` | AIとの会話の記録で、1つの発言の文字数の上限（[07_ai.md](07_ai.md)の9.8） |
+| `mcp.chat_messages_max` | `300` | 1つの会話に記録できる発言の数 |
+| `mcp.chat_turn_messages_max` | `10` | `save_improvement_chat`を1回呼ぶときに送れる発言の数 |
+| `mcp.chat_prompt_max` | `1500` | 「AI改善提案」でAIに渡す頼む文の文字数の上限 |
 | `badge.popular_reviews` | `10` | 自分の作品に届いたレビューの合計がこの数以上の人のアイコンを、青く光らせる（[05_screens.md](05_screens.md)の3章） |
 | `recommend.weight_tech` | `0.5` | レビュアーの推薦で、技術の近さの重み（[10_analytics.md](10_analytics.md)の5章） |
 | `recommend.weight_few_reviews` | `0.3` | レビューの少なさの重み |
