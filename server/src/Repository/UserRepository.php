@@ -42,11 +42,12 @@ final class UserRepository
     }
 
     /** 同じメールがすでにあるとき（同時の登録など）はnull */
-    public function create(string $email, string $passwordHash, string $displayName, string $affiliation): ?int
+    /** $passwordSetがfalseなら、パスワードを決めていない人（GoogleやGitHubだけで登録した人） */
+    public function create(string $email, string $passwordHash, string $displayName, string $affiliation, bool $passwordSet = true): ?int
     {
         try {
-            $this->pdo->prepare('INSERT INTO users (email, password_hash, display_name, affiliation) VALUES (?, ?, ?, ?)')
-                ->execute([$email, $passwordHash, $displayName, $affiliation]);
+            $this->pdo->prepare('INSERT INTO users (email, password_hash, password_set, display_name, affiliation) VALUES (?, ?, ?, ?, ?)')
+                ->execute([$email, $passwordHash, $passwordSet ? 1 : 0, $displayName, $affiliation]);
         } catch (\PDOException $e) {
             // 1062 = 重複キー（uq_users_email）
             if (($e->errorInfo[1] ?? null) === 1062) {
@@ -68,12 +69,36 @@ final class UserRepository
         $this->pdo->prepare("UPDATE users SET affiliation = 'campus' WHERE id = ? AND affiliation = 'pending'")->execute([$id]);
     }
 
-    /** 前からあるパスワード、セッション、MCPのトークンをすべて使えなくする */
-    public function resetAccess(int $id, string $passwordHash, string $at): void
+    /**
+     * 前からあるパスワード、セッション、MCPのトークンをすべて使えなくする。
+     * $passwordSetは、新しいパスワードを本人が決めたか（再設定、変更）、使われない乱数か（アカウントを渡し直したとき）
+     */
+    public function resetAccess(int $id, string $passwordHash, string $at, bool $passwordSet = true): void
     {
-        $this->pdo->prepare('UPDATE users SET password_hash = ?, auth_version = auth_version + 1 WHERE id = ?')->execute([$passwordHash, $id]);
+        $this->pdo->prepare('UPDATE users SET password_hash = ?, password_set = ?, auth_version = auth_version + 1 WHERE id = ?')
+            ->execute([$passwordHash, $passwordSet ? 1 : 0, $id]);
         $this->pdo->prepare('UPDATE mcp_tokens SET revoked_at = ? WHERE user_id = ? AND revoked_at IS NULL')->execute([$at, $id]);
         $this->pdo->prepare('UPDATE mcp_grants SET revoked_at = ? WHERE user_id = ? AND revoked_at IS NULL')->execute([$at, $id]);
+    }
+
+    /** メールアドレスを変える。ほかの人がすでに使っていればfalse（同時の登録など） */
+    public function changeEmail(int $id, string $email, string $at): bool
+    {
+        try {
+            $this->pdo->prepare('UPDATE users SET email = ?, email_verified_at = ? WHERE id = ?')->execute([$email, $at, $id]);
+        } catch (\PDOException $e) {
+            if (($e->errorInfo[1] ?? null) === 1062) {
+                return false;
+            }
+            throw $e;
+        }
+        return true;
+    }
+
+    /** プロフィール画像。$pathがnullなら外す */
+    public function setAvatar(int $id, ?string $path, string $at): void
+    {
+        $this->pdo->prepare('UPDATE users SET avatar_path = ?, avatar_updated_at = ? WHERE id = ?')->execute([$path, $path === null ? null : $at, $id]);
     }
 
     public function updateProfile(int $id, string $displayName, ?int $grade, ?string $bio): void

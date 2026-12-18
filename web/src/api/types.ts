@@ -11,6 +11,10 @@ export interface User {
   affiliation: Affiliation;
   grade: number | null;
   email_verified: boolean;
+  /** 自分でパスワードを決めたか。GoogleやGitHubだけで登録した人はfalse（S-22） */
+  password_set: boolean;
+  /** プロフィール画像。なければnullで、頭文字の丸を出す */
+  avatar_url: string | null;
 }
 
 /** GET /auth/me、POST /auth/login、POST /auth/register の data */

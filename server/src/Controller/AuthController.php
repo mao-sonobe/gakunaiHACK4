@@ -7,6 +7,7 @@ namespace Fbp\Controller;
 use Fbp\Http\Csrf;
 use Fbp\Http\Request;
 use Fbp\Http\Response;
+use Fbp\Service\AccountService;
 use Fbp\Service\AuthService;
 
 final class AuthController
@@ -54,6 +55,8 @@ final class AuthController
             'email_verified' => $u['email_verified_at'] !== null,
             'bio' => $u['bio'],
             'notify_email' => (int)$u['notify_email'] === 1,
+            'password_set' => (int)($u['password_set'] ?? 1) === 1,
+            'avatar_url' => AccountService::avatarUrl($u),
         ];
     }
 }

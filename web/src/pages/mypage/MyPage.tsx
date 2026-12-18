@@ -13,7 +13,12 @@ import { TeamSection } from "./TeamSection";
 export function MyPage() {
   return (
     <div className="flex flex-col gap-12">
-      <h1 className="text-2xl font-black">マイページ</h1>
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <h1 className="text-2xl font-black">マイページ</h1>
+        <Link to="/account" className="link">
+          アカウント情報
+        </Link>
+      </div>
       <MyProjects />
       <MyReviews />
       <LoginMethods />

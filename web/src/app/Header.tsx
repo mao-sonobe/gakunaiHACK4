@@ -84,13 +84,16 @@ export function Header() {
               <AiConnectButton />
               <NotificationBell />
               <Dropdown
-                button={<Avatar name={user.display_name} />}
+                button={<Avatar name={user.display_name} src={user.avatar_url} />}
                 buttonLabel="メニュー"
                 buttonClassName="flex h-11 w-11 items-center justify-center rounded-full hover:bg-gray-100"
                 align="right"
                 closeOnSelect
               >
                 <div className="flex w-56 flex-col">
+                  <Link to="/account" className={menuItem}>
+                    アカウント情報
+                  </Link>
                   <Link to="/mypage" className={menuItem}>
                     マイページ（{user.display_name}）
                   </Link>
