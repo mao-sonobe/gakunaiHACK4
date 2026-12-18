@@ -89,9 +89,6 @@ function NotificationPanel({
           ))}
         </ul>
       )}
-      <Link to="/notifications" className="link self-start text-sm">
-        すべての通知を見る
-      </Link>
     </div>
   );
 }

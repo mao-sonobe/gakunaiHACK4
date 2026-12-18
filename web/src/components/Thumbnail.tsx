@@ -6,8 +6,8 @@ interface Props {
   url: string | null | undefined;
   /** 画像に重ねる付箋の番号 */
   pins?: number;
-  /** card：一覧、large：作品詳細、form：レビューの入力の横 */
-  kind?: "card" | "large" | "form";
+  /** card：一覧、large：作品詳細、form：レビューの入力の横、pick：おまかせの半分の画面 */
+  kind?: "card" | "large" | "form" | "pick";
   className?: string;
 }
 
@@ -62,6 +62,19 @@ const large: Bar[] = [
 
 /** 作品の画像。まだないときは、色を付けた絵を出す */
 export function Thumbnail({ slug, url, pins = 0, kind = "card", className = "" }: Props) {
+  if (url && kind === "pick") {
+    // 画像があるときも、絵がないときと同じ場所と大きさに置く
+    return (
+      <div aria-hidden="true" className={`relative ${pastelFor(slug)} ${className}`}>
+        <img
+          src={url}
+          alt=""
+          loading="lazy"
+          className="absolute inset-x-[27px] top-16 aspect-[335/159] rounded-lg object-cover sm:inset-x-2 sm:top-12 sm:aspect-auto sm:h-[75%] sm:rounded-[24px]"
+        />
+      </div>
+    );
+  }
   if (url) {
     return <img src={url} alt="" loading="lazy" className={`object-cover ${className}`} />;
   }
@@ -79,6 +92,30 @@ export function Thumbnail({ slug, url, pins = 0, kind = "card", className = "" }
         <Screen size={[765, 430]} at={[61, 35, 642, 13]}>
           {bars(large)}
         </Screen>
+      )}
+      {kind === "pick" && (
+        // FigmaのA1「レビューする作品をおまかせで選んだ（案・ボタンを両端に）」の「作品の画面（大きく）」。
+        // スマホは縦横の比を保った小さめの画面、PCは横いっぱいの画面
+        <>
+          <span className="absolute inset-x-[27px] top-16 block aspect-[335/159] sm:hidden">
+            <Screen size={[335, 159]} at={[0, 0, 335, 8]}>
+              {bars([
+                [16, 16, 94, 110, 4, G],
+                [120, 16, 94, 110, 4, G],
+                [224, 16, 94, 110, 4, G],
+              ])}
+            </Screen>
+          </span>
+          <span className="absolute inset-x-2 top-12 hidden h-[75%] sm:block">
+            <Screen size={[1309, 392]} at={[0, 0, 1309, 24]}>
+              {bars([
+                [61, 38, 370, 273, 12, G],
+                [465, 38, 370, 273, 12, G],
+                [869, 38, 370, 273, 12, G],
+              ])}
+            </Screen>
+          </span>
+        </>
       )}
       {kind === "form" && (
         <Screen size={[349, 207]} at={[41, 21, 267, 9]}>
@@ -114,6 +151,7 @@ export function Thumbnail({ slug, url, pins = 0, kind = "card", className = "" }
 const spots: Record<NonNullable<Props["kind"]>, [number, number][]> = {
   card: [[241.5 / 368, 64.5 / 145]],
   large: [],
+  pick: [],
   form: [
     [251.5 / 349, 70.5 / 207],
     [90.5 / 349, 138.5 / 207],
