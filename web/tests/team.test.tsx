@@ -267,3 +267,62 @@ describe("S-20 チームへの招待", () => {
     }
   });
 });
+
+describe("S-06b チームの仲間を招待", () => {
+  it("登録のすぐあとに招待でき、送った人を並べて次へ進める", async () => {
+    const calls = mockFetch({
+      "GET /auth/me": loggedIn,
+      "GET /notifications": () => ({ status: 200, body: { data: [], meta: { unread_count: 0 } } }),
+      "GET /projects/ofukuro": () => ({
+        status: 200,
+        body: { data: { ...team("owner"), members: [team("owner").members[0]] } },
+      }),
+      "GET /projects/ofukuro/invites": () => ({
+        status: 200,
+        body: { data: [], meta: { max_members: 6 } },
+      }),
+      "POST /projects/ofukuro/invites": (init) => ({
+        status: 201,
+        body: {
+          data: { id: "6", email: body(init).email, expires_at: "2099-01-01T00:00:00.000Z" },
+        },
+      }),
+    });
+    const router = renderAt("/projects/ofukuro/invite");
+    const page = await screen.findByRole("region", { name: "チームの仲間を招待しますか" });
+    expect(await within(page).findByText("あと5人招待できます")).toBeInTheDocument();
+    // まだだれにも送っていなければ、あとで招待できる
+    expect(within(page).getByRole("link", { name: "あとで招待する" })).toHaveAttribute(
+      "href",
+      "/projects/ofukuro/widget",
+    );
+    expect(
+      within(page).getByText(/マイページの自分の作品の「チーム」から招待できます/),
+    ).toBeInTheDocument();
+
+    await userEvent.type(
+      within(page).getByLabelText(/招待する人のメールアドレス/),
+      "taro@stu.example.ac.jp",
+    );
+    await userEvent.click(within(page).getByRole("button", { name: "招待する" }));
+    const list = await within(page).findByRole("list");
+    expect(within(list).getByText("taro@stu.example.ac.jp")).toBeInTheDocument();
+    expect(calls.map((c) => c.key)).toContain("POST /projects/ofukuro/invites");
+
+    expect(within(page).queryByRole("link", { name: "あとで招待する" })).not.toBeInTheDocument();
+    await userEvent.click(within(page).getByRole("link", { name: "次へ" }));
+    expect(router.state.location.pathname).toBe("/projects/ofukuro/widget");
+  });
+
+  it("ownerでなければ招待の欄を出さない", async () => {
+    const calls = mockFetch({
+      "GET /auth/me": loggedIn,
+      "GET /notifications": () => ({ status: 200, body: { data: [], meta: { unread_count: 0 } } }),
+      "GET /projects/ofukuro": () => ({ status: 200, body: { data: team("member") } }),
+    });
+    renderAt("/projects/ofukuro/invite");
+    expect(await screen.findByText(/招待できるのは、作品を登録した人/)).toBeInTheDocument();
+    expect(screen.queryByLabelText(/招待する人のメールアドレス/)).not.toBeInTheDocument();
+    expect(calls.map((c) => c.key)).not.toContain("GET /projects/ofukuro/invites");
+  });
+});

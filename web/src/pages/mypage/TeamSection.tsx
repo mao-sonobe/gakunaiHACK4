@@ -1,31 +1,20 @@
-import { useState, type FormEvent } from "react";
 import { Button } from "../../components/Button";
 import { FormAlert } from "../../components/FormAlert";
-import { TextField } from "../../components/TextField";
 import { useMe } from "../../features/auth/useAuth";
+import { InviteForm } from "../../features/me/InviteForm";
 import {
   useCancelInvite,
-  useInvite,
   useLeaveTeam,
   usePendingInvites,
   useRemoveMember,
   useTeam,
 } from "../../features/me/useTeam";
-import { ApiError } from "../../api/client";
-import { fieldErrors, formMessage } from "../../lib/errors";
+import { formMessage } from "../../lib/errors";
 
 /** 期限を「12月25日まで」のように日本時間で出す */
 function untilDate(iso: string): string {
   const jst = new Date(new Date(iso).getTime() + 9 * 3_600_000);
   return `${jst.getUTCMonth() + 1}月${jst.getUTCDate()}日まで`;
-}
-
-/** 招待のエラーを、何をすればよいかが分かる文にする（docs/05_screens.md の S-12「チーム」） */
-function inviteError(error: unknown): string | null {
-  if (error instanceof ApiError && error.code === "rate_limited") {
-    return "今日はこれ以上招待できません。明日また送ってください";
-  }
-  return formMessage(error);
 }
 
 /**
@@ -37,12 +26,9 @@ export function TeamSection({ slug, onLeft }: { slug: string; onLeft: () => void
   const team = useTeam(slug);
   const isOwner = team.data?.my_role === "owner";
   const pending = usePendingInvites(slug, isOwner);
-  const invite = useInvite(slug);
   const cancel = useCancelInvite(slug);
   const remove = useRemoveMember(slug);
   const leave = useLeaveTeam(slug);
-  const [email, setEmail] = useState("");
-  const [sent, setSent] = useState<string | null>(null);
 
   if (team.isPending) return <p>読み込んでいます</p>;
   if (team.error || !team.data) {
@@ -54,18 +40,6 @@ export function TeamSection({ slug, onLeft }: { slug: string; onLeft: () => void
   const invites = pending.data?.invites ?? [];
   const max = pending.data?.maxMembers ?? null;
   const left = max === null ? null : Math.max(0, max - members.length - invites.length);
-
-  const onInvite = async (e: FormEvent) => {
-    e.preventDefault();
-    setSent(null);
-    try {
-      const out = await invite.mutateAsync(email.trim());
-      setSent(`${out.email}に招待を送りました。${daysUntil(out.expires_at)}日間使えます`);
-      setEmail("");
-    } catch {
-      // エラーは invite.error から画面に出す
-    }
-  };
 
   const actionError = formMessage(cancel.error ?? remove.error ?? leave.error);
 
@@ -137,41 +111,7 @@ export function TeamSection({ slug, onLeft }: { slug: string; onLeft: () => void
         </div>
       )}
 
-      {isOwner &&
-        left !== null &&
-        (left === 0 ? (
-          <p className="note">チームは{max}人までです</p>
-        ) : (
-          <form onSubmit={onInvite} className="flex flex-col gap-3" noValidate>
-            <FormAlert message={inviteError(invite.error)} />
-            {sent && (
-              <p role="status" className="note">
-                {sent}
-              </p>
-            )}
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
-              <div className="flex-1">
-                <TextField
-                  label="招待する人のメールアドレス"
-                  type="email"
-                  autoComplete="off"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  hint={`あと${left}人招待できます`}
-                  error={fieldErrors(invite.error).email}
-                  required
-                />
-              </div>
-              <Button
-                type="submit"
-                className="min-h-11"
-                disabled={invite.isPending || email.trim() === ""}
-              >
-                招待する
-              </Button>
-            </div>
-          </form>
-        ))}
+      {isOwner && left !== null && max !== null && <InviteForm slug={slug} left={left} max={max} />}
 
       {!isOwner && (
         <div>
@@ -200,9 +140,4 @@ export function TeamSection({ slug, onLeft }: { slug: string; onLeft: () => void
       </p>
     </div>
   );
-}
-
-/** 期限までの日数（招待した直後の案内に使う） */
-function daysUntil(iso: string): number {
-  return Math.max(1, Math.round((new Date(iso).getTime() - Date.now()) / 86_400_000));
 }

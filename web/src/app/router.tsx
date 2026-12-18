@@ -2,6 +2,7 @@ import { createBrowserRouter, Navigate, useParams, type RouteObject } from "reac
 import { DeployGuidePage } from "../pages/guide/DeployGuidePage";
 import { HomePage } from "../pages/home/HomePage";
 import { InvitePage } from "../pages/invite/InvitePage";
+import { TeamInvitePage } from "../pages/team-invite/TeamInvitePage";
 import { LoginPage } from "../pages/login/LoginPage";
 import { ConnectPage } from "../pages/connect/ConnectPage";
 import { DashboardPage } from "../pages/dashboard/DashboardPage";
@@ -109,6 +110,14 @@ export const routes: RouteObject[] = [
         element: (
           <RequireAuth>
             <DashboardPage />
+          </RequireAuth>
+        ),
+      },
+      {
+        path: "/projects/:slug/invite",
+        element: (
+          <RequireAuth>
+            <TeamInvitePage />
           </RequireAuth>
         ),
       },
