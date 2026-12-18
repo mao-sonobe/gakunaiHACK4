@@ -38,9 +38,10 @@ final class MigrateAndSeedTest extends DbTestCase
             '0015_update_log_drafts.sql',
             '0016_improvement_chats.sql',
             '0017_improvement_chats_per_pin.sql',
+            '0018_unlock_one_for_one.sql',
         ], $migrations->migrate($root . '/migrations'));
         self::assertSame([], $migrations->migrate($root . '/migrations'));
-        self::assertSame('0017_improvement_chats_per_pin', (new SystemRepository($this->pdo))->schemaVersion());
+        self::assertSame('0018_unlock_one_for_one', (new SystemRepository($this->pdo))->schemaVersion());
 
         $seed = new SeedRepository($this->pdo);
         for ($i = 0; $i < 2; $i++) {
@@ -55,7 +56,7 @@ final class MigrateAndSeedTest extends DbTestCase
         self::assertNull($seed->roleOf('nobody@example.com'));
 
         self::assertSame(24, (int)$this->pdo->query('SELECT COUNT(*) FROM tags')->fetchColumn());
-        self::assertSame('"all_after_one"', $this->pdo->query("SELECT value FROM settings WHERE `key` = 'unlock.mode'")->fetchColumn());
+        self::assertSame('"one_for_one"', $this->pdo->query("SELECT value FROM settings WHERE `key` = 'unlock.mode'")->fetchColumn());
         self::assertSame('admin', $this->pdo->query("SELECT role FROM users WHERE email = 'admin@example.com'")->fetchColumn());
     }
 }

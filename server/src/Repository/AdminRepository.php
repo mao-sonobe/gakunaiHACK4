@@ -186,6 +186,19 @@ final class AdminRepository
             ->execute([$key, json_encode($value, JSON_UNESCAPED_UNICODE)]);
     }
 
+    /**
+     * 全解放方式で今読めているレビュー（クレジットが1つ以上ある作品の提出済みレビュー）を、解放済みとして保存する。
+     * 1対1方式に切り替える前に呼ぶ（docs/08_business_rules.mdの1.5）
+     */
+    public function keepReadableUnlocks(): void
+    {
+        $this->pdo->exec("INSERT IGNORE INTO review_unlocks (review_id, project_id, reason)
+            SELECT r.id, r.project_id, 'all_mode' FROM reviews r
+            WHERE r.status = 'submitted' AND EXISTS (
+                SELECT 1 FROM reviews c JOIN project_members m ON m.user_id = c.reviewer_id AND m.project_id = r.project_id
+                WHERE c.status = 'submitted' AND c.counts_for_credit = 1 AND c.project_id <> r.project_id)");
+    }
+
     /** @param array<string, mixed> $meta */
     public function audit(int $actorId, string $action, string $targetType, ?int $targetId, array $meta): void
     {

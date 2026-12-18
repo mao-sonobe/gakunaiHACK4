@@ -28,6 +28,13 @@ abstract class ReviewTestCase extends DbTestCase
     /** ReviewServiceに渡す設定（config.phpの形）。空なら見本の値を使う @var array<string, mixed> */
     protected array $reviewConfig = [];
 
+    /** 前からのテストは全解放方式で書いてあるので、既定を全解放方式にする。1対1方式のテストはmode()で切り替える */
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->mode('all_after_one');
+    }
+
     protected function service(): ReviewService
     {
         $reviews = new ReviewRepository($this->pdo);

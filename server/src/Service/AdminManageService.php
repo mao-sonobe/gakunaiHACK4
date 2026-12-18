@@ -231,6 +231,10 @@ final class AdminManageService
         }
         $this->repo->transaction(function () use ($clean, $admin): void {
             $before = $this->repo->settings(array_keys($clean));
+            // 全解放方式から1対1方式に変えるときは、それまで読めていたレビューを読めたままにする（docs/08_business_rules.mdの1.5）
+            if (($clean['unlock.mode'] ?? null) === 'one_for_one' && ($before['unlock.mode'] ?? null) !== 'one_for_one') {
+                $this->repo->keepReadableUnlocks();
+            }
             foreach ($clean as $k => $v) {
                 $this->repo->putSetting($k, $v);
             }

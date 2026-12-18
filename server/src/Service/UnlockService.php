@@ -22,7 +22,7 @@ final class UnlockService
 
     public function mode(): string
     {
-        return $this->settings->get('unlock.mode', self::ALL) === self::ONE ? self::ONE : self::ALL;
+        return $this->settings->get('unlock.mode', self::ONE) === self::ALL ? self::ALL : self::ONE;
     }
 
     /** 書かれた時点で解放するレビューか（1.3） @param array<string, mixed> $reviewer usersの行 */
