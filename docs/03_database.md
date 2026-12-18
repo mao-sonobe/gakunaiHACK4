@@ -19,6 +19,7 @@ erDiagram
   projects ||--o{ reviews : "レビューされる"
   users ||--o{ reviews : "書く"
   reviews ||--o{ review_pins : ""
+  review_pins ||--o| pin_insights : "AIの読み取り"
   reviews ||--o{ review_helpful : ""
   reviews ||--o| review_unlocks : ""
   reviews ||--o{ review_reports : ""
@@ -69,6 +70,7 @@ erDiagram
 | | `repo_snapshots` | GitHubから取った情報の履歴 |
 | レビュー | `reviews` | レビュー本体 |
 | | `review_pins` | 付箋 |
+| | `pin_insights` | 付箋の写真をAIが読み取った結果（[07_ai.md](07_ai.md)の10章） |
 | | `review_helpful` | 「役に立った」 |
 | | `review_unlocks` | どのレビューが解放されたか |
 | | `review_reports` | 通報 |
@@ -266,6 +268,34 @@ erDiagram
 
 `INDEX(review_id)`
 
+S-19で写真を選んで貼った付箋も、この表に入れます。`page_x`、`page_y`は写真の左上からの位置、`viewport_w`、`viewport_h`は送った写真の大きさ（どちらもpx）で、写真は`screenshot_path`です。列は足しません。
+
+### 3.8.1 pin_insights
+
+付箋の写真をAIが読み取った結果です（[07_ai.md](07_ai.md)の10章）。1枚の付箋に1行です。0014で追加します。
+
+| カラム | 型 | 説明 |
+| --- | --- | --- |
+| pin_id | BIGINT U | 主キー。`review_pins.id` |
+| project_id | BIGINT U | まとめるときに使う |
+| status | ENUM('queued','running','done','failed') | |
+| screen | VARCHAR(40) NULL | どんな画面か |
+| screen_key | VARCHAR(40) NULL | `screen`の空白をつめ、英字を小文字にしたもの。まとめる鍵 |
+| element | VARCHAR(40) NULL | 指摘の対象のUI要素 |
+| element_key | VARCHAR(40) NULL | `element`を同じように整えたもの |
+| request | VARCHAR(120) NULL | どう直してほしいのか |
+| category | ENUM('bug','usability','feature','performance','other') NULL | |
+| confidence | ENUM('high','low') NULL | |
+| model | VARCHAR(64) NULL | 実際に使ったモデル |
+| input_tokens | INT U | 月の費用を数えるため。失敗しても、AIに届いていれば入れる |
+| output_tokens | INT U | |
+| error | VARCHAR(255) NULL | 失敗した理由（運営が見る） |
+| started_at | DATETIME(3) NULL | `running`にした時刻 |
+| created_at | DATETIME(3) | |
+| updated_at | DATETIME(3) | |
+
+`INDEX(status, created_at)`、`INDEX(project_id, screen_key)`。付箋をはがしたら一緒に消します。
+
 ### 3.9 review_helpful / review_reports
 
 `review_helpful`：`review_id`、`user_id`、`created_at`。主キー`(review_id, user_id)`。作者だけが付けられます。
@@ -442,6 +472,10 @@ IPアドレスとユーザーエージェントの生の値は保存しません
 | `review.edit_hours` | `24` | |
 | `ai.daily_limit_per_project` | `3` | |
 | `ai.model` | `"claude-sonnet-5-5"` | 導入時にAnthropicのドキュメントで最新のモデル名を確認する |
+| `pin_insight.model` | `"claude-haiku-5-5"` | 付箋の写真を読み取るモデル（[07_ai.md](07_ai.md)の10章）。画像を読める小さいモデル |
+| `pin_insight.per_run` | `5` | 1分ごとの仕事で読み取る件数の上限 |
+| `pin_insight.image_max_px` | `1024` | AIに送る写真の長い辺 |
+| `pin_insight.known_screens` | `30` | AIに渡す、これまでの画面の名前の数 |
 | `tracking.retention_days` | `180` | |
 | `reminder.days_since_update` | `14` | 最後の活動からこの日数なにもなければ、止まりそうな作品として通知する（[08_business_rules.md](08_business_rules.md)の4.1） |
 | `reminder.interval_days` | `30` | 同じ作品への通知の間隔 |

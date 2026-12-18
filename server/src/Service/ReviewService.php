@@ -44,6 +44,9 @@ final class ReviewService
     {
         return $this->presenter->forWriter($this->ownReview($id, $user)) + ['rules' => [
             'edit_hours' => (int)$this->settings->get('review.edit_hours', 24),
+            // S-19で選んだ写真を、ブラウザで縮めるときの上限（docs/05_screens.mdのS-19）
+            'shot_max_width' => $this->config->int('limits.screenshot_max_width'),
+            'shot_max_bytes' => $this->config->int('limits.screenshot_max_bytes'),
         ]];
     }
 
@@ -109,6 +112,10 @@ final class ReviewService
                 $gotCredit,
             );
             $this->reviews->incrementReviewCount($projectId);
+            // 写真のある付箋をAIの読み取りの待ち行列へ（docs/07_ai.mdの10.1）。読み取りはschedulerの仕事
+            if ($this->config->get('ai.pin_insight.enabled', false) === true && (string)$this->config->get('ai.api_key', '') !== '') {
+                $this->reviews->queuePinInsights($id, $projectId);
+            }
             $submitted = $this->reviews->findById($id) ?? $r;
             $unlocked = $this->unlock->afterSubmit($submitted, $user, $gotCredit, $reviewerProjects);
             // 作品のメンバー全員に「レビューが届いた」（docs/08_business_rules.mdの4章）

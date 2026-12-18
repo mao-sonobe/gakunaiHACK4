@@ -5,6 +5,7 @@ import { FormAlert } from "../../components/FormAlert";
 import { Icon, type IconName } from "../../components/Icon";
 import { PlaceMark } from "../../components/StickyPaper";
 import { frameUrl } from "../../features/overlay/frame";
+import type { ShotLimits } from "../../features/overlay/shotFile";
 import { clearLaunch, peekLaunch, useFrameCheck } from "../../features/overlay/launch";
 import { canUseMiniWindow } from "../../features/overlay/miniWindow";
 import { useOverlayPins } from "../../features/overlay/useOverlayPins";
@@ -15,6 +16,32 @@ import { PinList } from "../../features/reviews/PinList";
 import { useReview, useStartedReview } from "../../features/reviews/useReviews";
 import { formMessage } from "../../lib/errors";
 import { MiniReview } from "./MiniReview";
+import { MobileOverlay } from "./MobileOverlay";
+import { PinForm, type Spot } from "./PinForm";
+import { ShotBoard } from "./ShotBoard";
+
+/**
+ * スマートフォンの枠の形にするか（docs/05_screens.md の S-19）。開いたときに1回だけ決める。
+ * 向きを変えるたびに形を変えると、枠（iframe）が作り直されて作品の続きが消えるため
+ */
+function isPhone(): boolean {
+  if (typeof window.matchMedia !== "function") return false;
+  if (window.matchMedia("(max-width: 767px)").matches) return true;
+  // 横向きのスマートフォン：指で操作し、画面の短い辺が768px未満
+  return (
+    window.matchMedia("(pointer: coarse)").matches &&
+    Math.min(window.screen.width, window.screen.height) < 768
+  );
+}
+
+/** 選んだ写真を縮める上限。サーバーが rules で返す（docs/04_api.md の GET /reviews/{id}） */
+function shotLimits(review: MyReview): ShotLimits {
+  const rules = review.rules as { shot_max_width?: number; shot_max_bytes?: number } | undefined;
+  return {
+    maxWidth: rules?.shot_max_width ?? 1280,
+    maxBytes: rules?.shot_max_bytes ?? 1024 * 1024,
+  };
+}
 
 /**
  * S-19 作品の上から付箋を貼る（docs/05_screens.md、docs/06_widget.md の1.1）。
@@ -27,6 +54,7 @@ export function TryPage() {
   useEffect(() => () => clearLaunch(slug), [slug]);
   const { draft, error: startError } = useStartedReview(slug);
   const { data: review, error } = useReview(draft?.id);
+  const [phone] = useState(isPhone);
   const frame = useFrameCheck(
     slug,
     review?.project?.deploy_url,
@@ -36,18 +64,30 @@ export function TryPage() {
   if (review && (launch || canUseMiniWindow() || !frame.isPending)) {
     // 小窓が使えるパソコンは、作品のページ（ふつうのタブ）で使ってもらう
     const mini = launch ? launch.mode === "mini" : canUseMiniWindow();
-    return mini ? (
-      <MiniReview
+    const frameable = launch ? true : frame.data !== false;
+    if (mini) {
+      return (
+        <MiniReview
+          review={review}
+          slug={slug}
+          pip={launch?.pip ?? null}
+          work={launch?.work ?? null}
+        />
+      );
+    }
+    return phone ? (
+      <MobileOverlay
         review={review}
-        slug={slug}
-        pip={launch?.pip ?? null}
-        work={launch?.work ?? null}
+        frameable={frameable}
+        stream={launch?.stream ?? null}
+        shareError={launch?.shareError ?? null}
+        limits={shotLimits(review)}
       />
     ) : (
       <Overlay
         review={review}
         slug={slug}
-        frameable={launch ? true : frame.data !== false}
+        frameable={frameable}
         stream={launch?.stream ?? null}
         shareError={launch?.shareError ?? null}
       />
@@ -122,13 +162,6 @@ export function ToolButton({
       <Icon name={icon} size={19} />
     </button>
   );
-}
-
-interface Spot {
-  x: number;
-  y: number;
-  viewport: [number, number];
-  shot: Blob | null;
 }
 
 /** 付箋の層や印が写真に入らないよう、消してから画面に反映されるまで待つ時間 */
@@ -224,9 +257,16 @@ function Overlay({ review, frameable, stream, shareError }: OverlayProps) {
               className="h-full w-full border-0"
             />
           ) : (
-            <div className="flex h-full flex-col items-center justify-center gap-3 p-6 text-center text-gray-600">
-              <p>この作品はここに出せません。右の作品名から開いて使ってください。</p>
-            </div>
+            // 枠に出せない作品は、自分で撮った写真の上に貼れる（写真は付けなくてもよい）
+            <ShotBoard
+              sheet={false}
+              limits={shotLimits(review)}
+              {...composer}
+              onFree={() => setFree(true)}
+              // 写真の上に貼るあいだは、右の場所なしの付箋を閉じる（付箋が2枚並ばないように）
+              onShotChange={(has) => has && setFree(false)}
+              onSave={(comment, at) => save(comment, at)}
+            />
           )}
           {placing && (
             <div className={shooting ? "invisible" : ""}>
@@ -392,40 +432,5 @@ function Overlay({ review, frameable, stream, shareError }: OverlayProps) {
         </div>
       </aside>
     </main>
-  );
-}
-
-interface PinFormProps {
-  spot: Spot;
-  n: number;
-  busy: boolean;
-  error: string | null;
-  onSave: (comment: string) => Promise<void>;
-  onCancel: () => void;
-}
-
-/** 押した場所に印を立て、そのすぐ横に黄色い付箋を出す（Figmaのコメントと同じ） */
-function PinForm({ spot, ...props }: PinFormProps) {
-  // 下の方を押したときは、枠からはみ出さないよう上に出す
-  const below = spot.y < spot.viewport[1] / 2;
-  return (
-    <>
-      <span
-        aria-hidden="true"
-        className="pointer-events-none absolute -translate-x-1/2 -translate-y-full"
-        style={{ left: spot.x, top: spot.y }}
-      >
-        <PlaceMark n={props.n} />
-      </span>
-      <div
-        className="absolute"
-        style={{
-          left: `clamp(0.5rem, ${spot.x + 18}px, max(0.5rem, calc(100% - 18.5rem)))`,
-          ...(below ? { top: spot.y - 20 } : { bottom: spot.viewport[1] - spot.y }),
-        }}
-      >
-        <StickyComposer {...props} />
-      </div>
-    </>
   );
 }

@@ -48,10 +48,12 @@ final class ClaudeClient
 
     /**
      * @param list<array{role: string, content: string|list<array<string, mixed>>}> $messages
+     * @param array<string, mixed> $outputConfig 出力の形（format）や考える深さ（effort）。空なら送らない
+     * @param bool $fallback 断られたときに別のモデルへ任せ直すか。任せ直しのないモデル（Haiku）ではfalseにする
      * @throws ClaudeUnavailableException 届かなかった、または混んでいた
      * @throws ClaudeRequestFailedException 届いたが、提案を受け取れなかった
      */
-    public function send(string $model, string $system, array $messages): ClaudeResponse
+    public function send(string $model, string $system, array $messages, array $outputConfig = [], bool $fallback = true): ClaudeResponse
     {
         $request = [
             'model' => $model,
@@ -59,8 +61,11 @@ final class ClaudeClient
             'system' => $system,
             'messages' => $messages,
         ];
+        if ($outputConfig !== []) {
+            $request['output_config'] = $outputConfig;
+        }
         $headers = $this->headers();
-        if ($this->serverFallback) {
+        if ($this->serverFallback && $fallback) {
             // 断られた理由に合わせて、任せ直す先のモデルをAPIが選ぶ
             $request['fallbacks'] = 'default';
             $headers['anthropic-beta'] = self::FALLBACK_BETA;

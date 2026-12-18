@@ -161,7 +161,12 @@ final class ReviewRepository
             return [];
         }
         $in = implode(',', array_fill(0, count($reviewIds), '?'));
-        $st = $this->pdo->prepare("SELECT * FROM review_pins WHERE review_id IN ({$in}) ORDER BY review_id, sort_order, id");
+        // AIの読み取り（docs/07_ai.mdの10章）も一緒に取る。返すかどうかはReviewPresenterが決める
+        $st = $this->pdo->prepare("SELECT p.*, i.status AS insight_status, i.screen AS insight_screen, i.screen_key AS insight_screen_key,
+                i.element AS insight_element, i.element_key AS insight_element_key, i.request AS insight_request,
+                i.category AS insight_category, i.confidence AS insight_confidence
+            FROM review_pins p LEFT JOIN pin_insights i ON i.pin_id = p.id
+            WHERE p.review_id IN ({$in}) ORDER BY p.review_id, p.sort_order, p.id");
         $st->execute($reviewIds);
         $out = [];
         foreach ($st->fetchAll() as $p) {
@@ -198,6 +203,19 @@ final class ReviewRepository
         $st = $this->pdo->prepare('SELECT display_name FROM users WHERE id = ?');
         $st->execute([$userId]);
         return (string)$st->fetchColumn();
+    }
+
+    /**
+     * 写真のあるS-19の付箋（selectorが空）を、AIの読み取りの待ち行列に入れる（docs/07_ai.mdの10.1）
+     * 提出のトランザクションの中で呼ぶ。同じ付箋は2回入れない
+     */
+    public function queuePinInsights(int $reviewId, int $projectId): int
+    {
+        $st = $this->pdo->prepare("INSERT IGNORE INTO pin_insights (pin_id, project_id, status)
+            SELECT id, ?, 'queued' FROM review_pins
+            WHERE review_id = ? AND selector = '' AND screenshot_path IS NOT NULL");
+        $st->execute([$projectId, $reviewId]);
+        return $st->rowCount();
     }
 
     /** @return array<string, mixed>|null */

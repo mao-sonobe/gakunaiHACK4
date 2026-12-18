@@ -132,6 +132,7 @@ final class WidgetRepository
 
     public function deletePin(int $id): void
     {
+        $this->pdo->prepare('DELETE FROM pin_insights WHERE pin_id = ?')->execute([$id]);
         $this->pdo->prepare('DELETE FROM review_pins WHERE id = ?')->execute([$id]);
     }
 

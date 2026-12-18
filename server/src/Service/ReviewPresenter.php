@@ -66,6 +66,8 @@ final class ReviewPresenter
                     'scroll_x' => (int)$p['scroll_x'],
                     'scroll_y' => (int)$p['scroll_y'],
                     'fixed' => ($p['fixed_at'] ?? null) !== null,
+                    // AIが付箋の写真から読み取ったもの（docs/07_ai.mdの10.4）。解放したレビューの付箋にだけ入れる
+                    'insight' => self::insight($p),
                 ], $pins[$id] ?? []),
                 'helpful' => isset($helpful[$id]),
                 'author_status' => $r['author_status'],
@@ -262,5 +264,22 @@ final class ReviewPresenter
         return $mode === UnlockService::ONE
             ? 'まだレビューしていない作品に1件書くと、古い順にもう1件読めます。'
             : 'チームのだれかが、ほかの作品にレビューを1件書くと、届いたレビューがすべて読めます。';
+    }
+
+    /** @param array<string, mixed> $p @return array<string, string|null>|null */
+    private static function insight(array $p): ?array
+    {
+        if (($p['insight_status'] ?? null) !== 'done') {
+            return null;
+        }
+        return [
+            'screen' => $p['insight_screen'],
+            'screen_key' => $p['insight_screen_key'],
+            'element' => $p['insight_element'],
+            'element_key' => $p['insight_element_key'],
+            'request' => $p['insight_request'],
+            'category' => $p['insight_category'],
+            'confidence' => $p['insight_confidence'],
+        ];
     }
 }

@@ -222,7 +222,7 @@ final class WidgetServiceTest extends ReviewTestCase
         $this->assertStatus(404, fn () => $this->widget()->deleteOwnPin($otherReview, $pinId, $other));
 
         // 並べ替え。足りない、余分、他人のときは変えない
-        self::assertSame(['edit_hours' => 24], $review['rules']);
+        self::assertSame(24, $review['rules']['edit_hours']);
         $second = (int)$this->widget()->createOverlayPin($reviewId, $reviewer, $body)['id'];
         $this->widget()->reorderPins($reviewId, $reviewer, ['ids' => [(string)$second, (string)$pinId]]);
         self::assertSame([(string)$second, (string)$pinId], array_column($this->service()->show($reviewId, $reviewer)['pins'], 'id'));
