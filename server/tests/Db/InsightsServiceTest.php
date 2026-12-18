@@ -8,8 +8,10 @@ use DateTimeImmutable;
 use Fbp\Http\HttpException;
 use Fbp\Repository\BehaviorRepository;
 use Fbp\Repository\ProjectRepository;
+use Fbp\Repository\ReviewInsightsRepository;
 use Fbp\Service\BehaviorService;
 use Fbp\Service\InsightsService;
+use Fbp\Service\ReviewInsightsService;
 use Fbp\Support\Clock;
 use Fbp\Support\Config;
 
@@ -31,7 +33,8 @@ final class InsightsServiceTest extends ReviewTestCase
     private function insights(array $settings = []): InsightsService
     {
         return new InsightsService(new ProjectRepository($this->pdo), new BehaviorRepository($this->pdo),
-            new Config(['insights' => $settings]), new Clock(new DateTimeImmutable($this->now)));
+            new Config(['insights' => $settings]), new Clock(new DateTimeImmutable($this->now)),
+            new ReviewInsightsService(new ReviewInsightsRepository($this->pdo), new Config(['insights' => $settings])));
     }
 
     /** @param list<array<string, mixed>> $events 時刻は NOW_MS からのミリ秒 */
@@ -161,5 +164,74 @@ final class InsightsServiceTest extends ReviewTestCase
         $out = $this->insights(['max_events' => 1])->show('a', $this->author, []);
         self::assertTrue($out['truncated']);
         self::assertSame(['/new'], array_column($out['pages'], 'path'));
+    }
+
+    /** レビューを直接入れる。時刻は now からの秒 */
+    private function addReview(string $status, string $device, int $createdSec, ?int $submittedSec): int
+    {
+        $pid = (int)$this->pdo->query("SELECT id FROM projects WHERE slug = 'a'")->fetchColumn();
+        $reviewer = $this->user('R' . bin2hex(random_bytes(3)));
+        $at = fn (?int $sec) => $sec === null ? null : (new DateTimeImmutable($this->now))->modify("{$sec} seconds")->format('Y-m-d H:i:s.v');
+        $this->pdo->prepare('INSERT INTO reviews (project_id, reviewer_id, status, device_type, created_at, submitted_at) VALUES (?, ?, ?, ?, ?, ?)')
+            ->execute([$pid, $reviewer['id'], $status, $device, $at($createdSec), $at($submittedSec)]);
+        return (int)$this->pdo->lastInsertId();
+    }
+
+    /** 付箋を直接入れる。xとyは見えていた範囲（1000×500）の中の位置 */
+    private function addPin(int $reviewId, string $path, int $x, int $y, int $createdSec, bool $fixed = false): void
+    {
+        $at = (new DateTimeImmutable($this->now))->modify("{$createdSec} seconds")->format('Y-m-d H:i:s.v');
+        $this->pdo->prepare("INSERT INTO review_pins (review_id, page_url, page_path, selector, page_x, page_y, scroll_y, viewport_w, viewport_h, comment, fixed_at, created_at)
+            VALUES (?, '', ?, '', ?, ?, 100, 1000, 500, 'ひみつの文', ?, ?)")
+            ->execute([$reviewId, $path, $x, $y + 100, $fixed ? $at : null, $at]);
+    }
+
+    public function testウィジェットがなくても、レビューと付箋から数える(): void
+    {
+        // 送ったレビュー2件（PCとスマホ）、付箋のない前のレビュー1件、書きかけ1件、期間より前のレビュー1件
+        $a = $this->addReview('submitted', 'pc', -3600, -3000);       // 10分で送った
+        $b = $this->addReview('submitted', 'mobile', -1800, -1500);   // 5分で送った
+        $this->addReview('submitted', 'pc', -600, -600);              // 付箋なし
+        $draft = $this->addReview('draft', 'pc', -300, null);
+        $old = $this->addReview('submitted', 'pc', -864000, -863000); // 10日前
+        $this->addPin($a, '/register', 500, 250, -3570, true);        // 30秒後
+        $this->addPin($a, '/register', 100, 50, -3300);               // 5分後
+        $this->addPin($a, '/', 900, 450, -3060);                      // 9分後
+        $this->addPin($b, '/register', 200, 400, -1000);              // 13分後。スマホ
+        $this->addPin($draft, '/', 10, 10, -200);
+        $this->addPin($old, '/old', 10, 10, -863500);
+
+        $r = $this->insights()->show('a', $this->author, ['days' => '7'])['reviews'];
+
+        self::assertSame(3, $r['submitted']);
+        self::assertSame(1, $r['drafts']);
+        self::assertSame(['pc' => 2, 'mobile' => 1, 'tablet' => 0, 'unknown' => 0], $r['devices']);
+        self::assertSame(4, $r['pins']);
+        self::assertSame(1, $r['fixed_pins']);
+        // 付箋のある2件（600秒と300秒）の中央値。付箋のない前のレビューは外す
+        self::assertSame(450, $r['median_duration_sec']);
+        self::assertSame(['started' => 4, 'with_pins' => 3, 'sent' => 3], $r['flow']);
+        self::assertSame(['/register', '/'], array_column($r['screens'], 'path'));
+        self::assertSame(['path' => '/register', 'pins' => 3, 'reviewers' => 2, 'fixed' => 1], $r['screens'][0]);
+        // スクロールを引いて、見えていた範囲に対する割合にする。スマホの付箋は入れない
+        self::assertSame(['path' => '/register', 'device' => 'pc', 'pins' => 2, 'points' => [[0.5, 0.5], [0.1, 0.1]]], $r['pin_map']);
+        self::assertSame([[60, 1], [180, 0], [600, 2], [null, 1]], array_map(static fn ($t) => [$t['until_sec'], $t['pins']], $r['timing']));
+        self::assertCount(8, $r['daily']);
+        self::assertSame(3, array_sum(array_column($r['daily'], 'reviews')));
+        // 文は返さない
+        self::assertStringNotContainsString('ひみつの文', json_encode($r, JSON_UNESCAPED_UNICODE));
+
+        $m = $this->insights()->show('a', $this->author, ['days' => '7', 'device' => 'mobile', 'pin_path' => '/register'])['reviews']['pin_map'];
+        self::assertSame([[0.2, 0.8]], $m['points']);
+    }
+
+    public function testレビューがなければ空で返す(): void
+    {
+        $r = $this->insights()->show('a', $this->author, ['days' => 'all'])['reviews'];
+        self::assertSame(0, $r['submitted']);
+        self::assertNull($r['median_duration_sec']);
+        self::assertNull($r['pin_map']);
+        self::assertSame([], $r['daily']);
+        self::assertSame([], $r['timing']);
     }
 }

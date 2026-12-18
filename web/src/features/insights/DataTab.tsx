@@ -1,5 +1,6 @@
-import { useState } from "react";
+import { useId, useState } from "react";
 import type { HeatmapDevice, Insights, InsightsPage, InsightsPeriod } from "../../api/types";
+import { ReviewData } from "./ReviewData";
 import { useInsights } from "./useInsights";
 
 const periods: { id: InsightsPeriod; label: string }[] = [
@@ -17,10 +18,10 @@ export function formatDuration(sec: number | null): string {
   return s === 0 ? `${m}分` : `${m}分${s}秒`;
 }
 
-const percent = (r: number) => `${Math.round(r * 100)}%`;
+export const percent = (r: number) => `${Math.round(r * 100)}%`;
 
 /** "2026-12-16" → 「12月16日」 */
-const shortDate = (d: string) => {
+export const shortDate = (d: string) => {
   const [, m, day] = d.split("-");
   return `${Number(m)}月${Number(day)}日`;
 };
@@ -41,7 +42,8 @@ export function DataTab({ slug }: { slug: string }) {
   const [days, setDays] = useState<InsightsPeriod>("30");
   const [path, setPath] = useState<string | null>(null);
   const [device, setDevice] = useState<HeatmapDevice>("pc");
-  const insights = useInsights(slug, { days, path, device });
+  const [pinPath, setPinPath] = useState<string | null>(null);
+  const insights = useInsights(slug, { days, path, device, pinPath });
   const data = insights.data;
 
   return (
@@ -72,7 +74,20 @@ export function DataTab({ slug }: { slug: string }) {
           使われ方を読み込めませんでした。時間をおいて開き直してください。
         </p>
       ) : (
-        <Body data={data} onPickPath={setPath} device={device} onDevice={setDevice} />
+        <>
+          <ReviewData
+            data={data.reviews}
+            onPickPath={setPinPath}
+            device={device}
+            onDevice={setDevice}
+          />
+          <section aria-labelledby="behavior-heading" className="flex flex-col gap-8">
+            <h3 id="behavior-heading" className="text-lg font-black">
+              作品の中での動き
+            </h3>
+            <Body data={data} onPickPath={setPath} device={device} onDevice={setDevice} />
+          </section>
+        </>
       )}
     </section>
   );
@@ -89,11 +104,12 @@ function Body({
   device: HeatmapDevice;
   onDevice: (d: HeatmapDevice) => void;
 }) {
-  if (!data.tracking_enabled && data.sessions === 0) {
-    return <p className="note">この作品では行動ログを取っていません。</p>;
-  }
   if (data.sessions === 0) {
-    return <p className="note">この期間の記録はまだありません。</p>;
+    return (
+      <p className="note">
+        どの画面をどれくらい見たかは、ウィジェットを入れている作品だけに出ます。
+      </p>
+    );
   }
 
   return (
@@ -105,7 +121,11 @@ function Body({
         <p className="note">記録が多いので、新しいものから一部だけを数えています。</p>
       )}
       <Tiles data={data} />
-      <Daily daily={data.daily} />
+      <Daily
+        title="日ごとのセッション"
+        unit="セッション"
+        items={data.daily.map((x) => ({ date: x.date, n: x.sessions }))}
+      />
       <PagesTable pages={data.pages} onPickPath={onPickPath} />
       <div className="grid gap-8 lg:grid-cols-2">
         <Funnel funnel={data.funnel} />
@@ -149,15 +169,24 @@ function Tiles({ data }: { data: Insights }) {
   );
 }
 
-/** 日ごとのセッション数。1つの色の棒で、押さえると日付と数が出る。読み上げには表を使う */
-function Daily({ daily }: { daily: Insights["daily"] }) {
+/** 日ごとの数。1つの色の棒で、押さえると日付と数が出る。読み上げには表を使う */
+export function Daily({
+  title,
+  unit,
+  items: daily,
+}: {
+  title: string;
+  unit: string;
+  items: { date: string; n: number }[];
+}) {
+  const id = useId();
   if (daily.length === 0) return null;
-  const max = Math.max(1, ...daily.map((d) => d.sessions));
+  const max = Math.max(1, ...daily.map((d) => d.n));
   const labels = new Set([0, Math.floor((daily.length - 1) / 2), daily.length - 1]);
   return (
-    <section aria-labelledby="daily-heading" className="flex flex-col gap-3">
-      <h3 id="daily-heading" className="font-bold">
-        日ごとのセッション
+    <section aria-labelledby={id} className="flex flex-col gap-3">
+      <h3 id={id} className="font-bold">
+        {title}
       </h3>
       <div className="card p-4" aria-hidden="true">
         <div className="flex items-end justify-between gap-3">
@@ -167,14 +196,14 @@ function Daily({ daily }: { daily: Insights["daily"] }) {
           {daily.map((d) => (
             <div
               key={d.date}
-              title={`${shortDate(d.date)}：${d.sessions}セッション`}
+              title={`${shortDate(d.date)}：${d.n}${unit}`}
               className="group relative flex h-full flex-1 items-end"
             >
               <div
                 className="w-full rounded-t-[4px] bg-brand group-hover:bg-brand-dark"
                 style={{
-                  height: `${(d.sessions / max) * 100}%`,
-                  minHeight: d.sessions > 0 ? 2 : 0,
+                  height: `${(d.n / max) * 100}%`,
+                  minHeight: d.n > 0 ? 2 : 0,
                 }}
               />
             </div>
@@ -189,18 +218,18 @@ function Daily({ daily }: { daily: Insights["daily"] }) {
         </div>
       </div>
       <table className="sr-only">
-        <caption>日ごとのセッション</caption>
+        <caption>{title}</caption>
         <thead>
           <tr>
             <th scope="col">日付</th>
-            <th scope="col">セッション</th>
+            <th scope="col">{unit}</th>
           </tr>
         </thead>
         <tbody>
           {daily.map((d) => (
             <tr key={d.date}>
               <td>{shortDate(d.date)}</td>
-              <td>{d.sessions}</td>
+              <td>{d.n}</td>
             </tr>
           ))}
         </tbody>
