@@ -12,9 +12,12 @@ export const mcpApps: {
   id: string;
   name: string;
   where: string;
-  /** コネクターを足す設定の画面。登録のあとの画面（S-04c）で、URLをコピーしてから開く */
+  /** コネクターを足す設定の画面 */
   settingsUrl: string;
+  /** 設定の画面で、どこを押してURLを貼るか */
   steps: string;
+  /** つないだあと、チャットでどう呼び出すか */
+  use: string;
   note: string | null;
   terminal: Terminal | null;
 }[] = [
@@ -23,7 +26,9 @@ export const mcpApps: {
     name: "Claude",
     where: "claude.ai、Claude Desktop",
     settingsUrl: "https://claude.ai/settings/connectors",
-    steps: "設定のコネクターで、カスタムコネクターを追加し、URLを貼ります。",
+    steps:
+      "開いた画面で「カスタムコネクターを追加」を押し、名前（たとえば学内フィードバック）とURLを入れて「追加」を押します。",
+    use: "チャットの入力欄の＋から、学内フィードバックがオンになっているのを確かめて、そのまま頼みます。",
     note: null,
     terminal: {
       name: "Claude Code",
@@ -34,26 +39,36 @@ export const mcpApps: {
   {
     id: "chatgpt",
     name: "ChatGPT",
-    where: "chatgpt.com、ChatGPTのアプリ",
-    settingsUrl: "https://chatgpt.com/#settings/Connectors",
+    where: "chatgpt.com",
+    settingsUrl: "https://chatgpt.com/plugins",
     steps:
-      "設定のアプリ（コネクター）で、自分のMCPサーバーを足し、URLを貼ります。認証はOAuthを選びます。",
-    note: "プランによっては使えないことや、先に開発者モードをオンにする必要があることがあります。",
+      "開いたプラグインの画面で「＋」（または「追加」）から「Add custom MCP server」を選びます。名前とURLを入れ、認証はOAuthにして作り、できたプラグインをインストールします。",
+    use: "チャットの入力欄で＠を打ち、作ったプラグインを選んでから頼みます。",
+    note: "使えるプランが限られます（Business、Enterprise、Eduなど）。スマホのアプリからは足せません。",
     terminal: null,
   },
   {
     id: "gemini",
     name: "Gemini",
     where: "ブラウザのGemini",
-    settingsUrl: "https://gemini.google.com/",
-    steps: "設定のコネクター（接続済みのアプリ）から「＋カスタム」を選び、URLを貼ります。",
-    note: "個人のGoogleアカウントで使えます。大学のアカウントでは使えないことがあります。国や言語によっては、まだ出ていないことがあります。",
+    settingsUrl: "https://gemini.google.com/customize/connectors",
+    steps:
+      "開いたコネクターの画面で「＋カスタム」（または「カスタムアプリを追加」）を押し、URLを貼って「次へ」を押します。",
+    use: "ふつうのチャット（一時チャットでないもの）の入力欄で＠を打ち、つないだアプリを選んでから頼みます。",
+    note: "今は、アメリカの18歳以上の個人のGoogleアカウントで、英語の設定のときだけ使えます。大学のアカウントでは使えません。",
     terminal: {
       name: "Gemini CLI",
       command: (url) => `gemini mcp add --transport http gakunai-feedback ${url}`,
       after: "Geminiの中で/mcp auth gakunai-feedbackを入れると、ブラウザで許可の画面が開きます。",
     },
   },
+];
+
+/** つないだあと、AIにこう頼める例。どれもMCPの読むだけの道具で答えられる（docs/07_ai.md の9.6） */
+export const mcpExamples = [
+  "届いたレビューをまとめて、次に直すところを3つ挙げて",
+  "自分の作品は、どの画面で人が離れているか教えて",
+  "まだレビューが少ない作品を教えて",
 ];
 
 /** AIとつなぐ手順。最初にAIを選び、そのAIでできることと貼り方を出す。マイページと、ダッシュボードの改善タブで使う（docs/07_ai.md の9.6、9.7） */
@@ -115,6 +130,20 @@ export function McpConnectSteps() {
                 のサイトやアプリからはつなげません。公開したサイトで試してください。
               </p>
             )}
+          </section>
+
+          <section className="flex flex-col gap-2" aria-labelledby="mcp-use">
+            <h3 id="mcp-use" className="font-bold">
+              つないだあと
+            </h3>
+            <p>
+              {app.use}たとえば次のように頼むと、AIがこのサイトから作品やレビューを読んで答えます。
+            </p>
+            <ul className="flex list-disc flex-col gap-1 pl-6">
+              {mcpExamples.map((e) => (
+                <li key={e}>{e}</li>
+              ))}
+            </ul>
           </section>
 
           {app.terminal && (
