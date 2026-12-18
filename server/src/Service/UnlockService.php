@@ -62,24 +62,18 @@ final class UnlockService
     }
 
     /**
-     * 作品ページの「みんなのレビュー」を読める人か（docs/08_business_rules.mdの1.6）。
-     * 学内か承認済みのOB・OGだけ。承認待ちのアカウントは学外のアドレスですぐ作れるので、
-     * 作者が別のアカウントで自分の作品のレビューを読む抜け道にならないよう、読ませない
-     * @param array<string, mixed>|null $viewer
+     * 作品ページの「みんなのレビュー」で、このレビューの中身を見せてよいか（docs/08_business_rules.mdの1.6）。
+     * 作品のメンバーでない人には、ログインしていなくても、作者がすでに読めるレビューだけを見せる。書いた本人には自分のレビューを見せる。
+     * 作者がまだ読めないレビューを見せると、作者がログアウトや別のアカウントで、書かずに読めてしまうため。
+     * メンバーは、作品ページではなくダッシュボードで、解放のルールどおりに読む
+     * @param array<string, mixed> $review @param array{mode: string, credits: list<int>, unlocked: array<int, true>, used: array<int, true>} $state
      */
-    public function canSeeCommunity(?array $viewer): bool
+    public function canReadInComments(array $review, array $state, ?int $viewerId, bool $viewerIsMember): bool
     {
-        return $viewer !== null && in_array($viewer['affiliation'] ?? '', ['campus', 'alumni'], true);
-    }
-
-    /**
-     * 作品ページの「みんなのレビュー」で、このレビューの本文を読めるか（docs/08_business_rules.mdの1.6）。
-     * 読める人（canSeeCommunity）で、その作品のメンバーでない人だけ。メンバーは、作品ページではなくダッシュボードで、解放のルールどおりに読む
-     * @param array<string, mixed> $review @param array<string, mixed>|null $viewer
-     */
-    public function canReadInComments(array $review, ?array $viewer, bool $viewerIsMember): bool
-    {
-        return $this->canSeeCommunity($viewer) && !$viewerIsMember && ($review['status'] ?? '') === 'submitted';
+        if ($viewerIsMember || ($review['status'] ?? '') !== 'submitted') {
+            return false;
+        }
+        return ($viewerId !== null && (int)$review['reviewer_id'] === $viewerId) || $this->canRead($review, $state);
     }
 
     /** 画面に出す残りのクレジット（全解放方式はクレジットの数、1対1方式は未使用の数） @param array{mode: string, credits: list<int>, unlocked: array<int, true>, used: array<int, true>} $state */

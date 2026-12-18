@@ -173,7 +173,7 @@ final class WidgetServiceTest extends ReviewTestCase
         $this->widget()->saveScreenshot($id, ['widget_key' => $key, 'review_token' => $token], ['error' => UPLOAD_ERR_OK, 'size' => 13, 'tmp_name' => $tmp], self::ORIGIN);
     }
 
-    public function test付箋の画像は書いた人と解放された作者と作者以外のログインした人が見られる(): void
+    public function test付箋の画像は書いた人と、作者が読めるようになってからはだれでも見られる(): void
     {
         [$key, $reviewer, $reviewId, $token] = $this->setUpReview();
         $pinId = (int)$this->widget()->createPin($this->pinBody($key, $token, $reviewId), self::ORIGIN)['id'];
@@ -183,8 +183,8 @@ final class WidgetServiceTest extends ReviewTestCase
         $svc = $this->service();
         $svc->update((int)$reviewId, $reviewer, ['one_fix' => '登録ボタンを押したあと何も出ず、登録できたか分からない', 'good_point' => '見た目']);
         $svc->submit((int)$reviewId, $reviewer);
-        // 作者は解放されるまで見られない。ログインしていない人も見られない
-        foreach ([$author, null] as $u) {
+        // 作者が読めるようになるまでは、作者も、ほかの人も、ログインしていない人も見られない（作者の別アカウントやログアウトの抜け道を塞ぐ）
+        foreach ([$author, null, $this->user('Stranger'), $this->user('Pending', 'member', 'pending')] as $u) {
             try {
                 $this->service()->pinScreenshotPath($pinId, $u);
                 self::fail('例外が出ませんでした');
@@ -192,17 +192,9 @@ final class WidgetServiceTest extends ReviewTestCase
                 self::assertSame(404, $e->status);
             }
         }
-        // 作者以外の学内の人は、作品ページの「みんなのレビュー」で見られる
-        self::assertSame("pins/{$pinId}.jpg", $this->service()->pinScreenshotPath($pinId, $this->user('Stranger')));
-        // 承認待ちのアカウントは見られない（作者の別アカウントの抜け道を塞ぐ）
-        try {
-            $this->service()->pinScreenshotPath($pinId, $this->user('Pending', 'member', 'pending'));
-            self::fail('例外が出ませんでした');
-        } catch (HttpException $e) {
-            self::assertSame(404, $e->status);
-        }
-        // 作者が他の作品に1件書くと（全解放方式）見られる
+        // 作者が他の作品に1件書くと（全解放方式）、作者も、作品ページの「みんなのレビュー」を見る人も見られる
         $this->review($this->project('b', [$this->user('B')]), $author);
+        self::assertSame("pins/{$pinId}.jpg", $this->service()->pinScreenshotPath($pinId, null));
         self::assertSame("pins/{$pinId}.jpg", $this->service()->pinScreenshotPath($pinId, $author));
     }
 

@@ -226,8 +226,7 @@ S-05の画面が使う形です。
 呼んだ人によって中身が変わります（[08_business_rules.md](08_business_rules.md)の1.6）。
 
 - 作品のメンバー：下のとおり、解放状態によって中身が変わります
-- メンバー以外で、学内か承認済みのOB・OGの人（`affiliation`が`campus`か`alumni`）：作品ページの「みんなのレビュー」。送られたレビューを新しい順に、`id`、`reviewer`（匿名なら`{ "id": null, "display_name": "匿名" }`）、`mine`（自分のレビューか）、`submitted_at`、`device_type`、`one_fix`、`stuck_point`、`good_point`、`free_text`、`pins`で返します。`meta.count`は件数です。付箋の写真（`GET /reviews/{id}/pins/{pin_id}/screenshot`）も、この人たちは開けます
-- ログインしていない人と承認待ちの人（`pending`）：`id`、`submitted_at`、`good_point_teaser`（冒頭20字）と`meta.count`だけです。承認待ちのアカウントは学外のアドレスですぐ作れるので、作者が別のアカウントで自分の作品のレビューを読めないようにするためです
+- メンバー以外（ログインしていない人も含む）：作品ページの「みんなのレビュー」。作者がすでに読めるレビューと、呼んだ人が自分で書いたレビューを新しい順に、`id`、`reviewer`（匿名なら`{ "id": null, "display_name": "匿名" }`）、`mine`（自分のレビューか）、`submitted_at`、`device_type`、`one_fix`、`stuck_point`、`good_point`、`free_text`、`pins`で返します。`meta.count`は届いたレビューの数、`meta.locked_count`はそのうち作者がまだ読めないため中身を返さなかった数です。返したレビューの付箋の写真（`GET /api/files/pins/{pin_id}.jpg`）は、ログインしていなくても開けます。作者がまだ読めないレビューは、だれにも中身を返しません（作者がログアウトや別のアカウントで、書かずに読めないようにするため）
 
 作者が呼んだ場合は、次のようになります。
 
