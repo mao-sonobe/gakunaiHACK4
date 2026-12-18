@@ -103,18 +103,29 @@ describe("右上のAIとつなぐボタン", () => {
     expect(within(steps).getByText(url)).toBeVisible();
     await user.click(within(steps).getByRole("button", { name: "URLをコピー" }));
     expect(await navigator.clipboard.readText()).toBe(url);
-    expect(within(steps).getByText(/Add custom MCP server/)).toBeVisible();
+    expect(within(steps).getByText(/カスタム MCP サーバーを追加/)).toBeVisible();
+    expect(
+      within(steps).getByText("3. 最後に「学内フィードバック に進む」を押します"),
+    ).toBeVisible();
     expect(within(steps).getByRole("link", { name: "ChatGPTの設定を開く" })).toHaveAttribute(
       "href",
       "https://chatgpt.com/plugins",
     );
-    expect(within(steps).getByText(/「許可する」を押します/)).toBeVisible();
+    expect(within(steps).getByText("4. 許可の画面で「許可する」を押します")).toBeVisible();
 
     expect(within(dialog).getByRole("heading", { name: "つないだら、こう頼めます" })).toBeVisible();
     expect(within(dialog).getByText(/＠を打ち、作ったプラグインを選んで/)).toBeVisible();
     expect(within(dialog).getByText(/届いたレビューをまとめて/)).toBeVisible();
 
+    // Claudeは、追加のあとに一覧の「接続する」を押さないとつながらない
+    await user.click(within(dialog).getByRole("button", { name: "Claude" }));
+    const claude = within(dialog).getByRole("list", { name: "Claudeとのつなぎ方" });
+    expect(within(claude).getByText("3. 最後に「接続する」を押します")).toBeVisible();
+    expect(within(claude).getByText(/追加しただけでは、まだつながっていません/)).toBeVisible();
+
     await user.click(within(dialog).getByRole("button", { name: "Gemini" }));
+    const gemini = within(dialog).getByRole("list", { name: "Geminiとのつなぎ方" });
+    expect(within(gemini).getByText("3. 許可の画面で「許可する」を押します")).toBeVisible();
     expect(within(dialog).getByRole("link", { name: "Geminiの設定を開く" })).toHaveAttribute(
       "href",
       "https://gemini.google.com/customize/connectors",
