@@ -80,9 +80,7 @@ describe("S-06 サムネイル", () => {
     expect(screen.getByText("この画像をサムネイルにします")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "登録する" }));
 
-    await waitFor(() => expect(router.state.location.pathname).toBe("/projects/ofukuro/invite"), {
-      timeout: 5000,
-    });
+    await waitFor(() => expect(router.state.location.pathname).toBe("/projects/ofukuro/invite"));
     const keys = calls.map((c) => c.key);
     expect(keys.indexOf("POST /projects/ofukuro/thumbnail/image")).toBeGreaterThan(
       keys.indexOf("POST /projects"),
@@ -150,7 +148,7 @@ describe("S-06 サムネイル", () => {
     // デプロイ先URLがなければ撮れない
     expect(screen.getByRole("button", { name: "作品の画面を撮る" })).toBeDisabled();
     await user.type(screen.getByLabelText(/デプロイ先URL/), "https://ofukuro.example.app");
-    await user.click(await screen.findByRole("checkbox", { name: "React" }));
+    await user.type(screen.getByLabelText(/GitHubリポジトリ/), "https://github.com/mao/ofukuro");
 
     await user.click(screen.getByRole("button", { name: "作品の画面を撮る" }));
     const dialog = screen.getByRole("dialog", { name: "作品の画面を撮る" });
@@ -167,9 +165,7 @@ describe("S-06 サムネイル", () => {
     expect(screen.getByText("この画像をサムネイルにします")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "登録する" }));
 
-    await waitFor(() => expect(router.state.location.pathname).toBe("/projects/ofukuro/invite"), {
-      timeout: 5000,
-    });
+    await waitFor(() => expect(router.state.location.pathname).toBe("/projects/ofukuro/invite"));
     const form = calls.find((c) => c.key === "POST /projects/ofukuro/thumbnail/image")?.init?.body;
     expect((form as FormData).get("image")).toBeInstanceOf(Blob);
   });
